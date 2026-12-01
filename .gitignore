@@ -4,3 +4,5 @@ e2e-shots/
 __pycache__/
 tools/packs/
 tools/listen-bank/spec_all.json
+tools/read-bank/spec.json
+tools/trans-bank/spec.json

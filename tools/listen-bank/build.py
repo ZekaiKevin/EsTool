@@ -9,7 +9,7 @@ from pathlib import Path
 from pools import NAMES, TOPICS
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / 'packs'
+OUT = HERE.parent / 'packs' / 'listen'
 SPEC = json.loads((HERE / 'spec_all.json').read_text(encoding='utf-8'))
 TASKS = {t['id']: t for lv in SPEC['TASKS'].values() for t in lv}
 N = 30

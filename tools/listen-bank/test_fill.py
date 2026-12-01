@@ -4,7 +4,7 @@ import shutil
 import sys
 from pathlib import Path
 
-PACKS = Path(__file__).resolve().parent.parent / 'packs'
+PACKS = Path(__file__).resolve().parent.parent / 'packs' / 'listen'
 TMP = Path(sys.argv[1])
 K = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 SENT = [
