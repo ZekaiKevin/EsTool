@@ -1,7 +1,8 @@
-// 单词默写出题：按课 / 错题 / 今日复习。按课与错题的抽题规则沿用旧版（加权、去重、错题按频次取前 N 再打乱）。
+// 单词默写出题：按课 / 错题 / 今日复习。按课沿用旧版（加权、去重）；错题按复习到期先后轮换，见 pickMistakes。
 import { shuffle } from '../../lib/spanish/text';
 import { getVocabCategory, type Word } from '../../lib/spanish/vocab';
 import { store, vocabCardId, type ParsedLibrary } from '../../lib/db/store';
+import { pickMistakes } from '../../lib/db/mistakes';
 import type { VocabPrefs } from '../../lib/db/types';
 import type { TodayQueue } from '../../lib/db/stats';
 import { newId, type ActiveSession, type VocabQ } from '../../app/session';
@@ -32,11 +33,6 @@ export const buildVocabSession = (prefs: VocabPrefs, libs: LibRange[]): ActiveSe
     for (const { p } of libs) for (const w of p.words) pool.push({ w, p });
     pool = pool.filter((it) => (mistakeOf(it)?.wrong || 0) > 0);
     if (!pool.length) return '没有错题';
-    pool.sort((a, b) => {
-      const ma = mistakeOf(a)!;
-      const mb = mistakeOf(b)!;
-      return mb.wrong - ma.wrong || mb.lastWrong - ma.lastWrong;
-    });
   } else {
     for (const { p, from, to } of libs) for (let l = Math.min(from, to); l <= Math.max(from, to); l++) for (const w of p.vocab[l] || []) pool.push({ w, p });
   }
@@ -47,14 +43,8 @@ export const buildVocabSession = (prefs: VocabPrefs, libs: LibRange[]): ActiveSe
   const key = (it: Item) => `${it.p.lib.id}::${it.w.entryId}`;
   let selected: Item[] = [];
   if (prefs.scope === 'mistakes') {
-    const seen = new Set<string>();
-    for (const it of pool) {
-      if (seen.has(key(it))) continue;
-      seen.add(key(it));
-      selected.push(it);
-      if (selected.length >= limit) break;
-    }
-    selected = shuffle(selected);
+    const unique = [...new Map(pool.map((it) => [key(it), it])).values()];
+    selected = pickMistakes(unique, mistakeOf, limit);
   } else {
     let weighted = pool;
     if (prefs.weighted) {
