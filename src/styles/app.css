@@ -1,0 +1,806 @@
+@import "tailwindcss";
+@import "./fonts.css";
+
+/* 深色模式跟随 <html data-theme="dark">（“跟随系统”时由脚本根据系统设置写入） */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ------------------------------------------------------------------
+   设计令牌：颜色全部走变量，深色模式只换变量值，不再用 !important 硬改
+   ------------------------------------------------------------------ */
+:root {
+  /* 答题线高度：手机 36%（键盘在下半屏），平板以上 47% */
+  --line-y: 36dvh;
+  --bg: #f5f6f4;
+  --surface: #ffffff;
+  --surface-2: #eef0ec;
+  --surface-3: #e6e8e3;
+  --ink: #15171c;
+  --ink-2: #3a404b;
+  --ink-3: #5f6673;
+  --line: #e3e5e2;
+  --line-strong: #d6d9d4;
+  --accent: #2a44c9;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8ecfb;
+  --accent-strong: #1c2f94;
+  --ok: #13795b;
+  --ok-soft: #e5f3ec;
+  --ok-line: #bfddcf;
+  --warn: #7a4f00;
+  --warn-soft: #fcf3dc;
+  --warn-line: #ebd9a6;
+  --bad: #b93815;
+  --bad-soft: #fbeae4;
+  --bad-line: #f0c9bb;
+  --bad-mark: #f6d3c6;
+  --stem: #fcefcf;
+  --stem-ink: #7a4f00;
+  --hero: #15171c;
+  --hero-ink: #f5f6f4;
+  --hero-ink-2: #b9bec8;
+  --hero-track: #2a2e36;
+  --hero-accent: #8ea2ff;
+  --shadow: 0 1px 2px rgb(21 23 28 / 0.04), 0 8px 24px -12px rgb(21 23 28 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(21 23 28 / 0.05), 0 18px 40px -18px rgb(21 23 28 / 0.35);
+  color-scheme: light;
+}
+@media (min-width: 40rem) {
+  :root {
+    --line-y: 47dvh;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #101216;
+  --surface: #181b21;
+  --surface-2: #22262e;
+  --surface-3: #2a2f38;
+  --ink: #eceef1;
+  --ink-2: #b4bac4;
+  --ink-3: #8f96a3;
+  --line: #2a2e36;
+  --line-strong: #3a3f4b;
+  --accent: #8ea2ff;
+  --accent-ink: #0d1330;
+  --accent-soft: #1e2546;
+  --accent-strong: #b7c4ff;
+  --ok: #6fd3a6;
+  --ok-soft: #11291f;
+  --ok-line: #24523d;
+  --warn: #f2c14e;
+  --warn-soft: #2e2410;
+  --warn-line: #5a4618;
+  --bad: #ff9a7a;
+  --bad-soft: #33170f;
+  --bad-line: #5e2a1b;
+  --bad-mark: rgb(255 154 122 / 0.2);
+  --stem: #3a2e0e;
+  --stem-ink: #f2c14e;
+  --hero: #1b1f27;
+  --hero-ink: #eceef1;
+  --hero-ink-2: #a9afba;
+  --hero-track: #2f3440;
+  --hero-accent: #8ea2ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 18px 40px -18px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-strong: var(--accent-strong);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-line: var(--ok-line);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-line: var(--bad-line);
+  --color-bad-mark: var(--bad-mark);
+  --color-stem: var(--stem);
+  --color-stem-ink: var(--stem-ink);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-ink-2: var(--hero-ink-2);
+  --color-hero-track: var(--hero-track);
+  --color-hero-accent: var(--hero-accent);
+  --shadow-card: var(--shadow);
+  --shadow-lift: var(--shadow-lift);
+}
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+  --font-display: "Inter Display", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* ── 动效语言 ─────────────────────────────────────────────
+     三条弹簧曲线由真实阻尼弹簧（质量 1）采样成 linear()，时长 = 收敛到 0.15% 以内的时间：
+       settle  刚度 230 / 阻尼 27（ζ≈0.89，525ms，几乎不过冲）—— 内容落定、共享元素飞行
+       glide   刚度 380 / 阻尼 32（ζ≈0.82，430ms，过冲约 1%）—— 手直接拨动的东西：高亮块、开关
+       pop     刚度 420 / 阻尼 24（ζ≈0.59，480ms，过冲约 10%）—— 只给里程碑庆祝
+     离开永远比进入短：旧内容 120ms 加速淡出，新内容用弹簧落定。 */
+  --spring-settle: linear(0, 0.0047 1.3%, 0.0211 2.8%, 0.0519 4.5%, 0.0923 6.3%, 0.1833 9.5%, 0.3939 16.3%, 0.4904 19.5%, 0.5849 23%, 0.6676 26.5%, 0.7336 29.8%, 0.7933 33.3%, 0.8422 36.8%, 0.8816 40.3%, 0.9185 44.5%, 0.9484 49.3%, 0.9706 54.5%, 0.9858 60.3%, 0.9953 66.8%, 1.0005 74.8%, 1);
+  --spring-glide: linear(0, 0.0051 1.3%, 0.0231 2.8%, 0.0571 4.5%, 0.1016 6.3%, 0.1938 9.3%, 0.4252 16%, 0.5228 19%, 0.6189 22.3%, 0.7029 25.5%, 0.7742 28.7%, 0.8333 32%, 0.8809 35.3%, 0.921 38.8%, 0.9529 42.5%, 0.9781 46.8%, 0.9956 51.5%, 1.0059 56.8%, 1.0102 62%, 1.0108 68.3%, 1);
+  --spring-pop: linear(0, 0.0073 1.3%, 0.0182 2%, 0.0333 2.8%, 0.0748 4.3%, 0.1284 5.8%, 0.1801 7%, 0.2483 8.5%, 0.5443 14.5%, 0.661 17%, 0.7664 19.5%, 0.8575 22%, 0.9333 24.5%, 0.9935 27%, 1.0389 29.5%, 1.0733 32.3%, 1.0893 34.3%, 1.0997 36.5%, 1.1034 39%, 1.1007 41.5%, 1.0862 45.8%, 1.0377 55.5%, 1.0177 60.3%, 1.002 65.5%, 0.9928 71%, 0.9897 81%, 1);
+  --dur-exit: 100ms;
+  --dur-fade: 220ms;
+  --dur-settle: 525ms;
+  --dur-glide: 430ms;
+  --dur-pop: 480ms;
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* 非弹簧场景：出现减速、离开加速 */
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  /* 卷轴：点下去 50ms 内就动起来（只留一点点加速），速度在 20% 处到顶，后面长长地减速停稳 */
+  --ease-reel: cubic-bezier(0.3, 0.05, 0.1, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --animate-rise: rise 0.24s var(--ease-out) both;
+  --animate-pop: pop var(--dur-pop) var(--spring-pop) both;
+  --animate-shake: shake 0.3s ease-in-out;
+  --animate-ring: ring 1.4s ease-out 0.4s 2;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-fade: fade 0.3s var(--ease-ios) both;
+  --animate-sheet: sheet 0.28s var(--ease-settle) both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.72); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes intro {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes sweep {
+    from { background-size: 0% 100%; }
+    to { background-size: 100% 100%; }
+  }
+  @keyframes drop {
+    0% { opacity: 0; transform: translate(-50%, -0.55em); }
+    70% { opacity: 1; transform: translate(-50%, 0.04em); }
+    100% { opacity: 1; transform: translate(-50%, 0); }
+  }
+  @keyframes draw {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    50% { transform: translateX(6px); }
+    75% { transform: translateX(-3px); }
+  }
+  @keyframes ring {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); }
+    70% { box-shadow: 0 0 0 10px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  @keyframes shimmer {
+    from { background-position: -240px 0; }
+    to { background-position: 240px 0; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sheet {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* 组件内联样式里用到的曲线（Tailwind 只输出 CSS 里引用到的主题变量，这两个放在 :root 保证一定存在） */
+:root {
+  --ease-spring: var(--spring-glide);
+  --ease-bounce: var(--spring-pop);
+}
+
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-settle: cubic-bezier(0.2, 0.9, 0.25, 1);
+    --spring-glide: cubic-bezier(0.25, 1.05, 0.4, 1);
+    --spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    transition: background-color 0.3s var(--ease-ios), color 0.3s var(--ease-ios);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-3);
+    opacity: 0.85;
+  }
+  dialog::backdrop {
+    background: rgb(10 12 16 / 0.42);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@layer components {
+  /* 按压回弹：所有可点元素统一手感 */
+  .press {
+    transition: transform 0.2s var(--ease-ios), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, opacity 0.2s ease;
+  }
+  .press:active:not(:disabled) {
+    transform: scale(0.965);
+  }
+  /* 侧边栏 / 底部标签栏的高亮块：同一个元素滑到新位置 */
+  .nav-pill,
+  .tab-pill {
+    transition: transform var(--dur-glide) var(--spring-glide), opacity 0.2s var(--ease-out);
+    will-change: transform;
+  }
+  .tab-pill-dot {
+    transition: scale var(--dur-glide) var(--spring-glide);
+  }
+  /* 文字颜色跟着高亮块到位的节奏渐变，而不是点下去瞬间跳色 */
+  .nav-item {
+    transition: color 0.32s var(--ease-out) 0.04s, background-color 0.18s var(--ease-out), transform 0.2s var(--ease-ios);
+  }
+  .nav-item:active {
+    transform: scale(0.985);
+  }
+  .lift {
+    transition: transform 0.3s var(--ease-settle), box-shadow 0.3s ease, border-color 0.2s ease;
+  }
+  @media (hover: hover) {
+    .lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lift);
+    }
+  }
+  /* 页面入场只在每次打开应用时播一次；之后切页由页面转场负责，不再重复 */
+  .intro {
+    animation: intro 0.36s var(--ease-out) both;
+  }
+  :root[data-intro-done] .intro {
+    animation: none;
+  }
+  /* 浏览器不支持 View Transitions 时，题卡退化成简单的淡入 */
+  .card-enter {
+    animation: none;
+  }
+  @supports not (view-transition-name: none) {
+    .card-enter {
+      animation: var(--animate-rise);
+    }
+  }
+  /* 写错的字母：荧光笔从左往右扫过 */
+  .hl {
+    background-image: linear-gradient(var(--bad-mark), var(--bad-mark));
+    background-repeat: no-repeat;
+    background-position: left center;
+    border-radius: 3px;
+    color: var(--bad);
+    animation: sweep 0.14s var(--ease-out) both;
+  }
+  /* 只差重音：重音符号从上方落到字母上 */
+  .drop {
+    position: absolute;
+    left: 50%;
+    top: -0.06em;
+    transform: translate(-50%, 0);
+    color: var(--warn);
+    animation: drop 0.42s var(--ease-settle) 0.12s both;
+  }
+  /* 答题线判定：颜色从中间向两边画出 */
+  .draw-c {
+    transform-origin: center;
+    animation: draw 0.38s var(--ease-settle) 0.06s both;
+  }
+  /* 答对：对勾一笔画出 */
+  .check-draw path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: check-draw 0.34s var(--ease-out) 0.2s forwards;
+  }
+  /* 答对：线下的绿光亮起再散去 */
+  .ok-glow {
+    opacity: 0;
+    animation: ok-glow 1.1s var(--ease-out) 0.08s both;
+  }
+  /* 判定后线下那一行：等线上的字落定再出现 */
+  .fade-up {
+    animation: intro 0.26s var(--ease-out) 0.18s both;
+  }
+  /* 答题框宽度跟着字走（居中、判定转场时不被拉伸）；不支持的浏览器就是整行宽 */
+  .answer-field {
+    width: 100%;
+  }
+  @supports (field-sizing: content) {
+    .answer-field {
+      field-sizing: content;
+      width: auto;
+      min-width: 1.2ch;
+      max-width: 100%;
+    }
+  }
+  /* 语法题句中的填空框：同样跟着字走 */
+  @supports (field-sizing: content) {
+    .gap-field {
+      field-sizing: content;
+      width: auto !important;
+    }
+  }
+  /* 改错题：句子里每个词都能点 */
+  .fix-token {
+    border-radius: 6px;
+    box-shadow: inset 0 -2px 0 transparent;
+    transition:
+      background-color 0.18s ease,
+      box-shadow 0.18s ease,
+      color 0.18s ease;
+  }
+  .fix-token:hover {
+    box-shadow: inset 0 -2px 0 var(--line-strong);
+  }
+  .fix-token[aria-pressed='true'] {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  /* 答案从下方浮上来（语法题的正确答案、改错后的写法） */
+  .rise-in {
+    display: inline-block;
+    animation: rise-in 0.5s var(--spring-settle) 0.12s both;
+  }
+  /* 舞台：答题线固定在屏幕约 47% 高度；手机上靠上一些，给弹出的键盘留位置 */
+  .stage-top {
+    height: max(96px, calc(var(--line-y) - var(--hdr, 72px) - 84px));
+    min-height: fit-content;
+  }
+  /* 答对：下划线从左到右画出 */
+  .draw {
+    transform-origin: left center;
+    animation: draw 0.28s var(--ease-out) both;
+  }
+  .shim {
+    background: linear-gradient(90deg, var(--surface-2) 0px, var(--surface) 90px, var(--surface-2) 180px);
+    background-size: 480px 100%;
+    animation: var(--animate-shimmer);
+  }
+  .bar {
+    transition: width 0.7s var(--ease-settle), background-color 0.4s ease;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* 模拟考试：卷面比例条从左长出来、成绩走势线画出来、作答时选中的空轻轻一弹 */
+  .bar-grow {
+    transform-origin: left;
+    animation: draw 0.8s var(--ease-settle) 0.15s both;
+  }
+  .spark-draw {
+    stroke-dasharray: 1200;
+    stroke-dashoffset: 1200;
+    animation: check-draw 1.1s var(--ease-settle) 0.3s forwards;
+  }
+  .tap-pop {
+    animation: pop var(--dur-pop) var(--spring-pop);
+  }
+  /* 答题卡上被点到的题：一圈光晕提示位置 */
+  .q-flash {
+    animation: q-flash 1.2s var(--ease-out);
+  }
+}
+
+/* 触屏设备（没有实体键盘）不显示快捷键提示 */
+@media (pointer: coarse) and (hover: none) {
+  .kbd-hint {
+    display: none !important;
+  }
+}
+
+@keyframes q-flash {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow, .spark-draw, .tap-pop, .q-flash { animation: none; stroke-dashoffset: 0; }
+}
+
+/* 听力播放卡的声波：只在播放时起伏 */
+@keyframes lwave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.lwave { transform: scaleY(0.25); transform-origin: center; transition: transform 0.4s var(--ease-spring), background-color 0.3s; }
+.lwave.on { animation: lwave 0.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .lwave.on { animation: none; transform: scaleY(0.7); }
+}
+
+/* ------------------------------------------------------------------
+   查词卡：从所查的词那里“探出来”（弹簧缩放 + 轻微位移），换原形时内容横向滑入
+   ------------------------------------------------------------------ */
+::highlight(xiyu-lookup) {
+  background-color: var(--accent-soft);
+  color: var(--accent-strong);
+}
+@keyframes lookup-in-down {
+  from { opacity: 0; transform: translateY(-6px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lookup-in-up {
+  from { opacity: 0; transform: translateY(6px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lookup-slide {
+  from { opacity: 0; transform: translateX(12px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.lookup-in-down { animation: lookup-in-down 0.3s var(--ease-bounce) both; }
+.lookup-in-up { animation: lookup-in-up 0.3s var(--ease-bounce) both; }
+.lookup-slide { animation: lookup-slide 0.28s var(--ease-spring) both; }
+@media (prefers-reduced-motion: reduce) {
+  .lookup-in-down, .lookup-in-up, .lookup-slide { animation: none; }
+}
+
+/* ------------------------------------------------------------------
+   页面切换：浏览器原生 View Transitions，类型由 router.ts 写进 data-nav，
+   平级切换的方向（侧边栏往下 = 1，往上 = -1）写进 --vt-dir
+   ------------------------------------------------------------------ */
+
+/* 共享元素（本组题数、进度条 → 计数器、顶部进度、结果环）：弹簧飞行，图像快速交叉淡化 */
+::view-transition-group(*) {
+  animation-duration: var(--dur-settle);
+  animation-timing-function: var(--spring-settle);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--dur-fade);
+  animation-timing-function: var(--ease-out);
+}
+
+/* 共享元素形状差别很大（细长进度条 → 圆环），图像按“包含”缩放，不被拉伸、也不会撑出一个巨大的圆 */
+::view-transition-old(plan-bar),
+::view-transition-new(plan-bar),
+::view-transition-old(count),
+::view-transition-new(count) {
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 共享元素只在“计划 → 答题 → 成绩”这条线上飞；平级切换时（比如首页 → 变位设置）
+   两边虽然都有“本组 N 题”，但不是同一个东西，关掉名字让它们跟着内容一起淡入淡出 */
+:root[data-nav="lateral"] [style*="view-transition-name: count"],
+:root[data-nav="lateral"] [style*="view-transition-name: plan-bar"],
+:root[data-nav="tab"] [style*="view-transition-name: count"],
+:root[data-nav="tab"] [style*="view-transition-name: plan-bar"] {
+  view-transition-name: none !important;
+}
+
+/* 平级：“卷轴”。七个栏目按侧边栏顺序竖着排成一条长卷，切换就是把卷轴滚到下一格：
+   旧页和新页首尾相接、用同一条曲线一起移动（中间不会露缝），侧边栏的高亮块往反方向滑，
+   就像透过一个窗口看卷轴。速度最快的那一段加模糊（类似动态模糊），停下时完全清晰。
+   跨的栏目越多，滚得稍久、糊得稍重，但始终只滚一屏，不会真的把中间几页都滚一遍。 */
+:root[data-nav="lateral"] {
+  --reel-dur: calc(460ms + (var(--vt-dist, 1) - 1) * 35ms);
+  --reel-blur: calc(3px + var(--vt-dist, 1) * 1.2px);
+}
+::view-transition-old(root) {
+  animation:
+    var(--reel-dur) var(--ease-reel) both vt-reel-out,
+    var(--reel-dur) linear both vt-reel-blur-out;
+}
+::view-transition-new(root) {
+  animation:
+    var(--reel-dur) var(--ease-reel) both vt-reel-in,
+    var(--reel-dur) linear both vt-reel-blur-in;
+}
+
+/* 往深处走：旧页向左退一点并淡出，新页从右边推进并落定；往回走完全镜像 */
+:root[data-nav="forward"]::view-transition-old(root) {
+  animation:
+    160ms var(--ease-in) both vt-push-out,
+    120ms var(--ease-out) both vt-fade-out;
+}
+:root[data-nav="forward"]::view-transition-new(root) {
+  animation:
+    var(--dur-settle) var(--spring-settle) 40ms both vt-push-in,
+    var(--dur-fade) var(--ease-out) 80ms both vt-fade-in;
+}
+:root[data-nav="back"]::view-transition-old(root) {
+  animation:
+    160ms var(--ease-in) both vt-pop-out,
+    120ms var(--ease-out) both vt-fade-out;
+}
+:root[data-nav="back"]::view-transition-new(root) {
+  animation:
+    var(--dur-settle) var(--spring-settle) 40ms both vt-pop-in,
+    var(--dur-fade) var(--ease-out) 80ms both vt-fade-in;
+}
+
+/* 页内分页（语法练习：模拟考试 ⇄ 专项练习）：不是换栏目，整页不滚。
+   标题、切换按钮原地不动（滑块在活画面里自己滑过去），只有下面的内容像翻页一样跟着滑块的方向左右滑：
+   旧内容加速滑出一小段并淡掉，新内容从另一边弹簧落定。名字只在这种切换时挂上，免得影响栏目之间的卷轴。 */
+:root[data-nav="tab"] .tab-pane {
+  view-transition-name: tab-pane;
+}
+:root[data-nav="tab"]::view-transition-old(root) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-nav="tab"]::view-transition-new(root) {
+  animation: none;
+}
+:root[data-nav="tab"]::view-transition-group(tab-pane) {
+  animation-duration: var(--dur-settle);
+  animation-timing-function: var(--spring-settle);
+}
+::view-transition-old(tab-pane),
+::view-transition-new(tab-pane) {
+  /* 两边高度不同：按顶边对齐、不拉伸 */
+  height: 100%;
+  object-fit: none;
+  object-position: 50% 0;
+}
+::view-transition-old(tab-pane) {
+  animation:
+    150ms var(--ease-in) both vt-tab-out,
+    120ms var(--ease-out) both vt-fade-out;
+}
+::view-transition-new(tab-pane) {
+  animation:
+    var(--dur-settle) var(--spring-settle) 60ms both vt-tab-in,
+    var(--dur-fade) var(--ease-out) 90ms both vt-fade-in;
+}
+
+/* 换题：整页不动，只有题卡翻走、下一张落定；反馈区先收走 */
+/* 旧画面垫在下面不动，新画面稍后淡入：没变的部分（顶栏、输入框）像素完全重合、看不出变化，
+   变了的部分（提交 / 下一题按钮）等反馈区收走之后才出现，不会叠在上面 */
+:root[data-nav="card"]::view-transition-old(root) {
+  animation: none;
+  opacity: 1;
+}
+:root[data-nav="card"]::view-transition-new(root) {
+  animation: 140ms var(--ease-out) 90ms both vt-fade-in;
+}
+:root[data-nav="card"]::view-transition-group(card),
+:root[data-nav="card"]::view-transition-group(card-b) {
+  animation-duration: var(--dur-settle);
+}
+::view-transition-old(card),
+::view-transition-old(card-b),
+::view-transition-new(card),
+::view-transition-new(card-b) {
+  /* 题卡大小不同（长短词）时不把文字拉伸变形 */
+  height: 100%;
+  object-fit: none;
+  object-position: 50% 0;
+}
+::view-transition-old(card),
+::view-transition-old(card-b) {
+  animation:
+    140ms var(--ease-in) both vt-card-out,
+    110ms var(--ease-out) both vt-fade-out;
+}
+::view-transition-new(card),
+::view-transition-new(card-b) {
+  animation:
+    var(--dur-settle) var(--spring-settle) 50ms both vt-card-in,
+    var(--dur-fade) var(--ease-out) 80ms both vt-fade-in;
+}
+/* 判定：整页不动（旧画面垫底、新画面稍后盖上），只有答题线上的字在变 */
+:root[data-nav="judge"]::view-transition-old(root) {
+  animation: none;
+  opacity: 1;
+}
+:root[data-nav="judge"]::view-transition-new(root) {
+  animation: 200ms var(--ease-out) 120ms both vt-fade-in;
+}
+/* 题目在判定时纹丝不动（换题时的滑动规则不作用在这里） */
+:root[data-nav="judge"]::view-transition-group(card) {
+  animation: none;
+}
+:root[data-nav="judge"]::view-transition-old(card) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-nav="judge"]::view-transition-new(card) {
+  animation: none;
+}
+/* 写的字：大小不同的两张图按比例缩放，不拉伸 */
+::view-transition-old(*.typed),
+::view-transition-new(*.typed),
+::view-transition-old(*.answer),
+::view-transition-new(*.answer) {
+  height: 100%;
+  object-fit: contain;
+}
+/* 答对 / 只差重音：字原地换色，快速交叉淡化 */
+:root[data-nav="judge"][data-judge="stay"]::view-transition-old(*.typed) {
+  animation: 180ms var(--ease-out) both vt-fade-out;
+}
+:root[data-nav="judge"][data-judge="stay"]::view-transition-new(*.typed) {
+  animation: 180ms var(--ease-out) both vt-fade-in;
+}
+/* 答错：大字一路缩小落到线下，快到位时才换成清晰的小字 */
+:root[data-nav="judge"][data-judge="swap"]::view-transition-old(*.typed) {
+  animation: 170ms linear 260ms both vt-fade-out;
+}
+:root[data-nav="judge"][data-judge="swap"]::view-transition-new(*.typed) {
+  animation: 200ms linear 240ms both vt-fade-in;
+}
+/* 正确答案：从线下浮上来，模糊变清晰，接管这条线 */
+:root[data-nav="judge"]::view-transition-new(*.answer) {
+  animation: 520ms var(--spring-settle) 110ms both vt-rise-blur;
+}
+/* 换题：线上的内容原地淡出，新题的输入框稍后淡入 */
+:root[data-nav="card"]::view-transition-old(*.typed),
+:root[data-nav="card"]::view-transition-old(*.answer) {
+  animation: 140ms var(--ease-in) both vt-fade-out;
+}
+:root[data-nav="card"]::view-transition-new(*.typed) {
+  animation: 220ms var(--ease-out) 140ms both vt-fade-in;
+}
+
+::view-transition-old(fb) {
+  animation: 140ms var(--ease-in) both vt-fb-out;
+}
+::view-transition-new(fb) {
+  animation: var(--dur-fade) var(--ease-out) 60ms both vt-fade-in;
+}
+
+/* 侧边栏、顶栏、底部标签栏：两边都在时纹丝不动——
+   直接显示新状态的“活”画面，高亮块在里面用 CSS 弹簧滑过去，文字颜色跟着渐变 */
+::view-transition-old(nav-rail),
+::view-transition-old(nav-top),
+::view-transition-old(nav-tabs) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(nav-rail),
+::view-transition-new(nav-top),
+::view-transition-new(nav-tabs) {
+  animation: none;
+}
+::view-transition-group(nav-rail),
+::view-transition-group(nav-top),
+::view-transition-group(nav-tabs) {
+  animation: none;
+}
+/* 进入专注答题：导航收起；回来时滑回 */
+::view-transition-old(nav-rail):only-child {
+  opacity: 1;
+  animation: 200ms var(--ease-in) both vt-rail-out;
+}
+::view-transition-new(nav-rail):only-child {
+  animation: var(--dur-settle) var(--spring-settle) both vt-rail-in;
+}
+::view-transition-old(nav-top):only-child {
+  opacity: 1;
+  animation: 180ms var(--ease-in) both vt-top-out;
+}
+::view-transition-new(nav-top):only-child {
+  animation: var(--dur-settle) var(--spring-settle) both vt-top-in;
+}
+::view-transition-old(nav-tabs):only-child {
+  opacity: 1;
+  animation: 180ms var(--ease-in) both vt-tabs-out;
+}
+::view-transition-new(nav-tabs):only-child {
+  animation: var(--dur-settle) var(--spring-settle) both vt-tabs-in;
+}
+
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(0.45em); filter: blur(4px); } }
+@keyframes ok-glow {
+  0% { opacity: 0; transform: scaleX(0.3); }
+  28% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+@keyframes vt-rise-blur { from { opacity: 0; transform: translateY(30px); filter: blur(6px); } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-reel-out { to { transform: translateY(calc(var(--vt-dir, 1) * -100%)); } }
+@keyframes vt-reel-in { from { transform: translateY(calc(var(--vt-dir, 1) * 100%)); } }
+/* 模糊和透明度单独一条线性时间轴：数值按位移曲线的速度逐点采样，最快时最糊，停下时清晰 */
+@keyframes vt-reel-blur-out {
+  0% { filter: blur(calc(var(--reel-blur) * 0.03)); }
+  4% { filter: blur(calc(var(--reel-blur) * 0.17)); }
+  8% { filter: blur(calc(var(--reel-blur) * 0.33)); }
+  12% { filter: blur(calc(var(--reel-blur) * 0.57)); }
+  16% { filter: blur(calc(var(--reel-blur) * 0.85)); }
+  20% { filter: blur(calc(var(--reel-blur) * 1.00)); }
+  25% { filter: blur(calc(var(--reel-blur) * 0.88)); }
+  30% { filter: blur(calc(var(--reel-blur) * 0.69)); }
+  36% { filter: blur(calc(var(--reel-blur) * 0.50)); }
+  42% { filter: blur(calc(var(--reel-blur) * 0.38)); opacity: 0.98; }
+  50% { filter: blur(calc(var(--reel-blur) * 0.26)); opacity: 0.93; }
+  60% { filter: blur(calc(var(--reel-blur) * 0.17)); opacity: 0.85; }
+  72% { filter: blur(calc(var(--reel-blur) * 0.10)); opacity: 0.76; }
+  85% { filter: blur(calc(var(--reel-blur) * 0.04)); opacity: 0.66; }
+  100% { filter: none; opacity: 0.55; }
+}
+@keyframes vt-reel-blur-in {
+  0% { filter: blur(calc(var(--reel-blur) * 0.03)); opacity: 0.55; }
+  4% { filter: blur(calc(var(--reel-blur) * 0.17)); opacity: 0.61; }
+  8% { filter: blur(calc(var(--reel-blur) * 0.33)); opacity: 0.67; }
+  12% { filter: blur(calc(var(--reel-blur) * 0.57)); opacity: 0.73; }
+  16% { filter: blur(calc(var(--reel-blur) * 0.85)); opacity: 0.79; }
+  20% { filter: blur(calc(var(--reel-blur) * 1.00)); opacity: 0.85; }
+  25% { filter: blur(calc(var(--reel-blur) * 0.88)); opacity: 0.93; }
+  30% { filter: blur(calc(var(--reel-blur) * 0.69)); opacity: 1.00; }
+  36% { filter: blur(calc(var(--reel-blur) * 0.50)); }
+  42% { filter: blur(calc(var(--reel-blur) * 0.38)); }
+  50% { filter: blur(calc(var(--reel-blur) * 0.26)); }
+  60% { filter: blur(calc(var(--reel-blur) * 0.17)); }
+  72% { filter: blur(calc(var(--reel-blur) * 0.10)); }
+  85% { filter: blur(calc(var(--reel-blur) * 0.04)); }
+  100% { filter: none; }
+}
+@keyframes vt-push-out { to { transform: translateX(-28px); } }
+@keyframes vt-push-in { from { transform: translateX(44px); } }
+@keyframes vt-pop-out { to { transform: translateX(28px); } }
+@keyframes vt-pop-in { from { transform: translateX(-44px); } }
+@keyframes vt-card-out { to { transform: translateX(-20px); } }
+@keyframes vt-tab-out { to { transform: translateX(calc(var(--vt-dir, 1) * -36px)); } }
+@keyframes vt-tab-in { from { transform: translateX(calc(var(--vt-dir, 1) * 56px)); } }
+@keyframes vt-card-in { from { transform: translateX(32px); } }
+@keyframes vt-fb-out { to { opacity: 0; transform: translateY(6px); } }
+@keyframes vt-rail-out { to { transform: translateX(-100%); } }
+@keyframes vt-rail-in { from { transform: translateX(-100%); } }
+@keyframes vt-top-out { to { transform: translateY(-100%); opacity: 0; } }
+@keyframes vt-top-in { from { transform: translateY(-100%); opacity: 0; } }
+@keyframes vt-tabs-out { to { transform: translateY(100%); opacity: 0; } }
+@keyframes vt-tabs-in { from { transform: translateY(100%); opacity: 0; } }
+
+/* 手机上标签栏是横排的：平级切换顺着标签方向横向落定 */
+@media (width < 64rem) {
+  @keyframes vt-reel-out { to { transform: translateX(calc(var(--vt-dir, 1) * -100%)); } }
+  @keyframes vt-reel-in { from { transform: translateX(calc(var(--vt-dir, 1) * 100%)); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

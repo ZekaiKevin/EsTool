@@ -1,0 +1,294 @@
+import { useMemo, useRef, useState } from 'react';
+import { navigate, withTransition } from '../../app/router';
+import { getActiveSession, setActiveSession, type VocabQ } from '../../app/session';
+import { sfx, speak, stopSpeaking } from '../../app/feedback';
+import { pickExample } from '../../lib/spanish/examples';
+import { ExampleCard } from './ExampleCard';
+import { store, vocabCardId } from '../../lib/db/store';
+import { checkMeaningMatch, checkSpanishCandidates, type CheckResult } from '../../lib/spanish/text';
+import { describePos, displayPos, getVocabCategory, POS_LABELS } from '../../lib/spanish/vocab';
+import { findOrBuildVerbObject } from '../../lib/spanish/verbs';
+import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
+import { Button, Tag } from '../../components/ui';
+import { IconSpeaker, IconChevronDown } from '../../components/icons';
+import { Counter, isMilestone, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useQuizKeys, type AnswerInputHandle, type LineMode, type Seg } from '../quiz/parts';
+import { ConjugationTable } from '../verb/ConjugationTable';
+import { PRONOUNS_DISPLAY } from '../../lib/spanish/verbs';
+
+export const SessionGone = () => (
+  <div className="grid min-h-dvh place-items-center p-6 text-center">
+    <div className="flex flex-col items-center gap-4">
+      <p className="text-ink-2">没有进行中的练习</p>
+      <Button variant="primary" onClick={() => navigate('/', { replace: true })}>
+        回到今日
+      </Button>
+    </div>
+  </div>
+);
+
+interface Answered {
+  verdict: Verdict;
+  /** 第一次判定（改判后 verdict 变成 override，答题线的布局仍按第一次判定） */
+  first: Verdict;
+  check: CheckResult;
+  user: string;
+  before: CardT | undefined;
+}
+
+export const VocabQuiz = () => {
+  const session = getActiveSession();
+  const qs = (session?.kind === 'vocab' ? session.questions : []) as VocabQ[];
+  const [idx, setIdx] = useState(0);
+  const [value, setValue] = useState('');
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
+  const [items, setItems] = useState<Session['items']>([]);
+  const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(0);
+  const [removed, setRemoved] = useState(false);
+  const [showTable, setShowTable] = useState(false);
+  const startedAt = useRef(Date.now());
+  const inputRef = useRef<AnswerInputHandle>(null);
+
+  const q = qs[idx];
+  const verbObj = useMemo(() => {
+    if (!q) return null;
+    const isVerb = getVocabCategory(q.word.type) === 'verb' || /(^|[\s;/])(tr\.|intr\.|prnl\.|v\.)/.test(q.word.type) || !!q.word.conjugationNote;
+    if (!isVerb) return null;
+    const lists = store.libraries.map((l) => store.parsedLibrary(l).verbs);
+    const own = store.parsedLibrary(store.libraries.find((l) => l.id === q.libId) || store.currentLibrary).verbs;
+    return findOrBuildVerbObject(q.word.es, q.word.cn, q.word.conjugationNote, [own, ...lists]);
+  }, [q]);
+
+  const cnToEs = q?.dir === 'cn_to_es';
+  const cardId = q ? vocabCardId(q.libId, q.word.entryId) : '';
+  const inBook = (store.getCard(cardId)?.wrong || 0) > 0;
+  // 例句按这次作答前的复习次数轮换：同一个词每次复习看到不同的句子
+  const example = q ? pickExample(store.examplesFor(q.libId, q.word.entryId), (answered ? answered.before : store.getCard(cardId))?.srs.reps ?? 0) : null;
+
+  const submit = () => {
+    if (!session || !q || answered || !value.trim()) return;
+    const user = value.trim();
+    const check = cnToEs ? checkSpanishCandidates(user, q.word.acceptedEs.length ? q.word.acceptedEs : [q.word.es], q.word.es) : checkMeaningMatch(user, q.word.cn);
+    const verdict: Verdict = check.isCorrect ? 'right' : check.isFuzzy ? 'accent' : 'wrong';
+    const before = store.getCard(cardId);
+    store.recordVocab(q.libId, q.word, verdict, user);
+    const item = {
+      prompt: cnToEs ? q.word.cn : q.word.es,
+      answer: cnToEs ? q.word.es : q.word.cn,
+      user,
+      verdict,
+      tag: POS_LABELS[getVocabCategory(q.word.type)],
+      note: displayPos(q.word.type),
+    };
+    // 判定转场：答错时正确答案换上答题线，写的字退到线下
+    judgeTransition(() => {
+      setAnswered({ verdict, first: verdict, check, user, before });
+      setVerdicts((v) => [...v, verdict]);
+      setItems((list) => [...list, item]);
+      setShowTable(false);
+    }, verdict === 'wrong' || (!cnToEs && verdict === 'accent'));
+    const s = verdict === 'right' ? streak + 1 : 0;
+    setStreak(s);
+    setBest((b) => Math.max(b, s));
+    if (verdict === 'right') sfx.right();
+    else if (verdict === 'accent') sfx.almost();
+    else sfx.wrong();
+    // 像百词斩一样：答对不读；答错（含只错重音）读一遍单词，再读例句
+    if (verdict !== 'right') setTimeout(() => speak([q.word.es, example?.ex.es || '']), 120);
+  };
+
+  const override = () => {
+    if (!q || !answered || answered.verdict === 'right' || answered.verdict === 'override') return;
+    store.overrideVocab(q.libId, q.word, answered.before);
+    setAnswered({ ...answered, verdict: 'override' });
+    setVerdicts((v) => [...v.slice(0, -1), 'override']);
+    setItems((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: 'override' }]);
+    setStreak((s) => s + 1);
+    sfx.right();
+  };
+
+  const finish = (finalItems: Session['items'], finalVerdicts: Verdict[]) => {
+    if (!session) return;
+    const right = finalVerdicts.filter((v) => v === 'right' || v === 'override').length;
+    const rec: Session = {
+      id: session.id,
+      t: Date.now(),
+      kind: 'vocab',
+      title: session.title,
+      subtitle: session.subtitle,
+      total: finalVerdicts.length,
+      right,
+      accent: finalVerdicts.filter((v) => v === 'accent').length,
+      durationMs: Date.now() - startedAt.current,
+      bestStreak: best,
+      items: finalItems,
+      compareKey: session.compareKey,
+    };
+    store.addSession(rec);
+    sfx.done();
+    // 会话在新页面提交时才清掉：转场拍到的旧画面仍是答题页，进度条才能变成结果环
+    navigate(`/result/${rec.id}`, { replace: true, onCommit: () => setActiveSession(null) });
+  };
+
+  const next = () => {
+    if (!answered) return;
+    stopSpeaking();
+    if (idx >= qs.length - 1) return finish(items, verdicts);
+    // 换题：只有题卡滑动（答完的向左离开，下一张从右进来），输入框留在原地
+    withTransition(() => {
+      setIdx(idx + 1);
+      setValue('');
+      setAnswered(null);
+      setRemoved(false);
+    }, 'card');
+  };
+
+  const removeFromBook = () => {
+    if (!inBook || removed) return;
+    store.removeFromBook(cardId);
+    setRemoved(true);
+  };
+
+  useQuizKeys({
+    enter: () => (answered ? next() : submit()),
+    tab: () => answered && override(),
+    del: removeFromBook,
+  });
+
+  if (!session || !q) return <SessionGone />;
+
+  const segs: Seg[] = qs.map((_, i) => verdicts[i] || (i === idx ? 'current' : 'todo'));
+  const v = answered?.verdict;
+  const mode: LineMode | null = answered ? (answered.first === 'wrong' ? 'wrong' : answered.first === 'accent' ? 'accent' : 'right') : null;
+  const label2 = !v ? '' : v === 'right' ? (q.isNew ? '正确 · 新词' : '正确') : v === 'override' ? '已改判为正确' : v === 'accent' ? (cnToEs ? '只差重音' : '意思接近') : '错误';
+  const note = !answered
+    ? null
+    : v === 'accent'
+      ? cnToEs
+        ? '计为错误'
+        : '需完整释义 · 计为错误'
+      : v === 'right'
+        ? answered.check.msg || (!cnToEs && answered.user !== q.word.cn ? q.word.cn : null)
+        : null;
+
+  return (
+    <QuizFrame
+      stage
+      title={session.title}
+      subtitle={session.subtitle}
+      exitTo={session.home}
+      answered={verdicts.length}
+      progress={<QuizProgress segs={segs} done={verdicts.length} total={qs.length} />}
+      position={<Counter current={idx + 1} total={qs.length} />}
+      aside={<SpeakToggle />}
+    >
+      <StageTop>
+        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center">
+          <div className="flex flex-wrap justify-center gap-2">
+            <Tag mono>{displayPos(q.word.type)}</Tag>
+            <Tag>{describePos(q.word.type)}</Tag>
+            {q.isNew && <Tag tone="accent">新词</Tag>}
+            {/* 按作答前的状态显示：答错后不在题目上临时加标签，题目不会在判定时晃动 */}
+            {(answered ? (answered.before?.wrong || 0) > 0 : inBook) && !removed && <Tag tone="bad">错题本</Tag>}
+            {streak >= 3 && (
+              <span key={isMilestone(streak) ? streak : 'streak'} className={isMilestone(streak) ? 'animate-pop' : ''}>
+                <Tag tone="warn">连对 {streak}</Tag>
+              </span>
+            )}
+          </div>
+          {cnToEs ? (
+            <h1 className="text-[clamp(44px,8vw,84px)] leading-[1.12] font-black tracking-[0.02em] text-balance">{q.word.cn}</h1>
+          ) : (
+            <div className="flex items-center gap-3">
+              <h1 lang="es" className="font-display text-[clamp(44px,8vw,80px)] leading-[1.08] font-bold tracking-[-0.03em]">
+                {q.word.es}
+              </h1>
+              <button type="button" aria-label={`朗读 ${q.word.es}`} onClick={() => speak(q.word.es, true)} className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2">
+                <IconSpeaker />
+              </button>
+            </div>
+          )}
+        </div>
+      </StageTop>
+
+      <AnswerLine
+        ref={inputRef}
+        id="answer"
+        label={cnToEs ? '写出西语' : '写出中文意思'}
+        vtKey={idx}
+        spanish={cnToEs}
+        value={value}
+        onChange={setValue}
+        onSubmit={submit}
+        mode={mode}
+        verdict={v || null}
+        correct={cnToEs ? q.word.es : q.word.cn}
+        user={answered?.user || ''}
+        label2={label2}
+        note={note}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            answered ? next() : submit();
+          } else if (e.key === 'Tab' && answered && answered.verdict !== 'right' && answered.verdict !== 'override') {
+            e.preventDefault();
+            override();
+          } else if (e.key === 'Delete' && answered && inBook) {
+            e.preventDefault();
+            removeFromBook();
+          }
+        }}
+      />
+
+      {answered && v && (
+        <div className="fade-up flex w-full max-w-[680px] flex-col items-center gap-7 pt-5">
+          {example && <ExampleCard ex={example.ex} />}
+          <div className="flex flex-wrap justify-center gap-2.5">
+            <Button variant="ghost" onClick={() => speak(q.word.es, true)}>
+              <IconSpeaker size={16} /> 朗读
+            </Button>
+            {inBook && (
+              <Button variant="ghost" kbd="Del" onClick={removeFromBook} disabled={removed}>
+                {removed ? '已移出错题本' : '移出错题本'}
+              </Button>
+            )}
+            {(v === 'wrong' || v === 'accent') && (
+              <Button variant="secondary" kbd="Tab" onClick={override}>
+                算我对
+              </Button>
+            )}
+            <Button variant="primary" kbd="Enter" onClick={next}>
+              {idx >= qs.length - 1 ? '看结果' : '下一题'}
+            </Button>
+          </div>
+          {verbObj && verbObj.indicative.length >= 6 && (
+            <div className="flex w-full flex-col gap-3 border-t border-line pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[13px] text-ink-3">陈述式现在时</span>
+                <button type="button" onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="press flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-ink-2 hover:bg-surface-2">
+                  {showTable ? '收起变位表' : '完整变位表'}
+                  <IconChevronDown size={15} style={{ transform: showTable ? 'rotate(180deg)' : 'none', transition: 'transform .3s var(--ease-spring)' }} />
+                </button>
+              </div>
+              {showTable ? (
+                <div className="animate-rise rounded-2xl border border-line bg-surface p-4">
+                  <ConjugationTable verbObj={verbObj} />
+                </div>
+              ) : (
+                <div lang="es" className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[15px] sm:grid-cols-3">
+                  {verbObj.indicative.slice(0, 6).map((f, i) => (
+                    <span key={i} className="min-w-0 truncate">
+                      <span className="text-ink-3">{PRONOUNS_DISPLAY[i].split(' ')[0]}</span> <b className="font-semibold">{f}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </QuizFrame>
+  );
+};

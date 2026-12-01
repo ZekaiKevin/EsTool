@@ -1,0 +1,297 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { navigate } from '../../app/router';
+import { useCurrentLibrary, useDerived } from '../../app/hooks';
+import { setActiveSession } from '../../app/session';
+import { store } from '../../lib/db/store';
+import { lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity } from '../../lib/db/stats';
+import { Button, Card, Notice, SectionTitle, cx, toast, toneBg, toneText } from '../../components/ui';
+import { IconArrowRight, IconFlame } from '../../components/icons';
+import { buildReviewSession } from '../vocab/build';
+import { TENSES } from '../../lib/spanish/verbs';
+import { corpusNow, corpusStore } from '../../lib/read/corpus';
+import { bankNow, bankStore } from '../../lib/translate/bank';
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 5 ? 'Buenas noches.' : h < 12 ? 'Buenos días.' : h < 20 ? 'Buenas tardes.' : 'Buenas noches.';
+};
+
+const dateLabel = () => {
+  const d = new Date();
+  const w = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 星期${w}`;
+};
+
+const MIGRATION_SEEN = 'xiyu_migration_seen';
+
+export const Home = () => {
+  const lib = useCurrentLibrary();
+  const queue = useDerived(() => todayQueue(store, lib), [lib]);
+  const lessons = useDerived(() => lessonMastery(store, lib), [lib]);
+  const weak = useDerived(() => weakPoints(store));
+  const streak = useDerived(() => streakDays(store.logs));
+  const week = useDerived(() => weekActivity(store.logs));
+  const verbCount = lib.verbs.filter((v) => !v.isVerbPhrase).length;
+  // 已经加载过的语料库 / 句库才显示数量（首页不为这个去读大文件）
+  useSyncExternalStore(corpusStore.subscribe, corpusStore.version);
+  useSyncExternalStore(bankStore.subscribe, bankStore.version);
+  const corpusN = corpusNow()?.articles.length || 0;
+  const bankN = bankNow()?.sentences.length || 0;
+  const lastListen = useDerived(() => store.sessions.find((s) => s.kind === 'listen' && s.listen) || null);
+  const [showMigration, setShowMigration] = useState(() => {
+    try {
+      return !!store.migration && localStorage.getItem(MIGRATION_SEEN) !== String(store.migration.at);
+    } catch {
+      return false;
+    }
+  });
+  const total = queue.due.length + queue.fresh.length;
+  const doneToday = useDerived(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return new Set(store.logs.filter((l) => l.k === 'vocab' && l.lib === lib.lib.id && l.t >= start.getTime()).map((l) => l.id)).size;
+  }, [lib]);
+  const minutes = Math.max(1, Math.round((total * 14) / 60));
+
+  const startReview = () => {
+    const s = buildReviewSession(queue, lib);
+    if (typeof s === 'string') return toast(s);
+    setActiveSession(s);
+    navigate('/vocab/quiz');
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing || total === 0) return;
+      const el = document.activeElement;
+      if (el && el !== document.body) return;
+      e.preventDefault();
+      startReview();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const m = store.migration?.stats;
+
+  return (
+    <div className="flex flex-col gap-7">
+      <header className="intro flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm text-ink-3">{dateLabel()}</span>
+          <h1 className="font-display text-[40px] leading-none font-bold tracking-[-0.02em] sm:text-[44px]" lang="es">
+            {greeting()}
+          </h1>
+        </div>
+        {streak > 0 && (
+          <div className="flex items-center gap-2.5 rounded-full border border-line bg-surface py-2 pr-4 pl-2.5">
+            <span aria-hidden className="grid size-7 place-items-center rounded-full bg-stem text-stem-ink">
+              <IconFlame size={15} />
+            </span>
+            <span className="text-sm">
+              连续 <b className="tabular font-mono">{streak}</b> 天
+            </span>
+          </div>
+        )}
+      </header>
+
+      {showMigration && m && (
+        <Notice
+          tone="ok"
+          action={
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                try {
+                  localStorage.setItem(MIGRATION_SEEN, String(store.migration!.at));
+                } catch {
+                  /* ignore */
+                }
+                setShowMigration(false);
+              }}
+            >
+              知道了
+            </Button>
+          }
+        >
+          已迁移旧版数据：错题 {m.vocabMistakes + m.verbMistakes + m.aiMistakes} 题{m.libraries ? `、自定义词库 ${m.libraries} 套` : ''}
+        </Notice>
+      )}
+      {!store.persistent && <Notice tone="warn">此浏览器无法保存数据（可能处于无痕模式）</Notice>}
+      {store.storageError && <Notice tone="bad">{store.storageError}</Notice>}
+
+      <section aria-labelledby="today-h" className="intro flex flex-wrap gap-5 [animation-delay:60ms]">
+        <div className="flex min-w-0 flex-[2_1_440px] flex-col gap-7 rounded-[22px] bg-hero p-7 text-hero-ink sm:p-8">
+          <div className="flex flex-wrap justify-between gap-4">
+            <div className="flex flex-col gap-1.5">
+              <h2 id="today-h" className="text-[15px] font-medium text-hero-ink-2">
+                今日复习
+              </h2>
+              {total > 0 ? (
+                <div className="flex items-baseline gap-2.5">
+                  <span style={{ viewTransitionName: 'count' }} className="tabular font-display text-[88px] leading-[0.9] font-bold tracking-[-0.04em]">
+                    {total}
+                  </span>
+                  <span className="text-lg text-hero-ink-2">个词</span>
+                </div>
+              ) : (
+                <p className="max-w-sm pt-2 text-2xl leading-snug font-bold">今日复习已完成</p>
+              )}
+            </div>
+            {total > 0 && (
+              <ul className="flex flex-col gap-2 pt-2 text-sm text-hero-ink-2">
+                <li className="flex items-center gap-2">
+                  <span aria-hidden className="size-2 rounded-full bg-hero-accent" />
+                  到期复习 {queue.due.length}
+                </li>
+                <li className="flex items-center gap-2">
+                  <span aria-hidden className="size-2 rounded-full bg-[#F2C14E]" />
+                  新词{queue.newLesson ? ` · 第 ${queue.newLesson} 课` : ''} {queue.fresh.length}
+                </li>
+                {queue.mistakesDue > 0 && (
+                  <li className="flex items-center gap-2">
+                    <span aria-hidden className="size-2 rounded-full bg-[#FF9A7A]" />
+                    其中错题 {queue.mistakesDue}
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+          {total > 0 && (
+            <div className="flex flex-col gap-2">
+              {/* 点开始后，这条线会变成答题页顶部的进度条 */}
+              <div style={{ viewTransitionName: 'plan-bar' }} className="h-1.5 overflow-hidden rounded-full bg-hero-track" role="progressbar" aria-label="今日复习进度" aria-valuemin={0} aria-valuemax={doneToday + total} aria-valuenow={doneToday}>
+                <div className="bar h-1.5 rounded-full bg-hero-accent" style={{ width: `${(doneToday / Math.max(1, doneToday + total)) * 100}%` }} />
+              </div>
+              {doneToday > 0 && <span className="tabular text-xs text-hero-ink-2">今日已练 {doneToday}</span>}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            {total > 0 && (
+              <>
+                <Button variant="hero" size="lg" kbd="Enter" onClick={startReview}>
+                  开始今日复习
+                </Button>
+                <span className="text-sm text-hero-ink-2">约 {minutes} 分钟</span>
+              </>
+            )}
+          </div>
+          <ol aria-label="本周完成情况" className="grid grid-cols-7 gap-2">
+            {week.map((d) => (
+              <li key={d.label} className="flex flex-col items-center gap-1.5">
+                <span className={cx('h-1.5 w-full rounded-full', d.done ? 'bg-hero-accent' : d.today ? 'bg-hero-track' : 'bg-hero-track/60')} />
+                <span className={cx('text-xs', d.today ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>
+                  {d.label}
+                  {d.done ? ' ✓' : ''}
+                  {d.today && !d.done && <span className="hidden sm:inline"> 今天</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* 还没有练习数据时不占位，今日复习卡片铺满整行 */}
+        {weak.length > 0 && (
+        <Card className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 p-7">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[17px] font-bold">薄弱点</h2>
+            <span className="text-[13px] text-ink-3">近 14 天</span>
+          </div>
+          {weak.map((w) => {
+              const t = tone(w.pct);
+              return (
+                <div key={w.key} className="flex flex-col gap-2">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="font-medium">{w.name}</span>
+                    <span className={cx('tabular font-mono font-semibold', toneText(t))}>{w.pct}%</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                    <div className={cx('bar h-1.5 rounded-full', toneBg(t))} style={{ width: `${w.pct}%` }} />
+                  </div>
+                  <span className="text-xs text-ink-3">{w.note}</span>
+                </div>
+              );
+            })}
+          {(
+            <a
+              href="#/mistakes"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/mistakes');
+              }}
+              className="press mt-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent"
+            >
+              打开错题本 <IconArrowRight size={16} />
+            </a>
+          )}
+        </Card>
+        )}
+      </section>
+
+      <section aria-labelledby="modes-h" className="intro flex flex-col gap-3.5 [animation-delay:120ms]">
+        <SectionTitle id="modes-h">练习模式</SectionTitle>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          {[
+            { to: '/vocab', word: 'despertarse', name: '单词默写', foot: lib.lessons.length ? `第 ${lib.lessons[0]}–${lib.lessons[lib.lessons.length - 1]} 课 · ${lib.words.length.toLocaleString()} 词` : '暂无单词' },
+            { to: '/verb', word: 'advirtamos', name: '变位特训', foot: `${verbCount} 个动词 · ${TENSES.length} 种时态` },
+            { to: '/grammar', word: 'se casó ___', name: '语法练习', foot: 'AI 生成 · 专四 / 专八' },
+            { to: '/listen', word: '¿Me oyes?', name: '听力', foot: lastListen ? `DELE A2 / B1 · 上次 ${lastListen.right} / ${lastListen.total}` : 'DELE A2 / B1' },
+            { to: '/read', word: 'según el autor', name: '阅读', foot: `DELE / 专四 / 专八${corpusN ? ` · 语料库 ${corpusN} 篇` : ''}` },
+            { to: '/translate', word: 'si hubiera…', name: '翻译', foot: `中译西 / 西译中${bankN ? ` · 题库 ${bankN} 题` : ''}` },
+          ].map((c) => (
+            <a
+              key={c.to}
+              href={`#${c.to}`}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(c.to);
+              }}
+              className="lift press flex min-w-0 flex-col gap-2 rounded-[18px] border border-line bg-surface p-4 text-ink sm:gap-3.5 sm:p-6"
+            >
+              <div className="flex items-center justify-between gap-2 sm:gap-3">
+                <span lang="es" className="truncate font-display text-[19px] font-bold tracking-[-0.02em] sm:text-[28px]">
+                  {c.word}
+                </span>
+                <IconArrowRight className="hidden shrink-0 text-ink-3 sm:block" />
+              </div>
+              <span className="text-[15px] font-bold sm:text-[17px]">{c.name}</span>
+              <span className="tabular truncate border-t border-surface-2 pt-2 text-[12px] text-ink-3 sm:pt-3 sm:text-[13px] sm:whitespace-normal">{c.foot}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {lessons.length > 0 && (
+        <section aria-labelledby="lessons-h" className="intro flex flex-col gap-3.5 [animation-delay:180ms]">
+          <SectionTitle id="lessons-h">各课掌握度</SectionTitle>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2.5">
+            {lessons.map((l) => {
+              const t = tone(l.pct);
+              return (
+                <button
+                  key={l.lesson}
+                  type="button"
+                  onClick={() => {
+                    store.updateSettings({ vocab: { lessonFrom: l.lesson, lessonTo: l.lesson, scope: 'lessons' } });
+                    navigate('/vocab');
+                  }}
+                  title={l.seen ? `已学 ${l.seen}/${l.total} 词` : `${l.total} 词，未学`}
+                  className="lift press flex cursor-pointer flex-col gap-2.5 rounded-xl border border-line bg-surface p-3.5 text-left"
+                >
+                  <span className="flex items-baseline justify-between">
+                    <span className="text-[13px] text-ink-3">第 {l.lesson} 课</span>
+                    <span className={cx('tabular font-mono text-[13px] font-semibold', toneText(t))}>{l.pct === null ? '—' : `${l.pct}%`}</span>
+                  </span>
+                  <span className="h-1 overflow-hidden rounded-full bg-surface-2">
+                    <span className={cx('bar block h-1', toneBg(t))} style={{ width: `${l.pct ?? 0}%` }} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

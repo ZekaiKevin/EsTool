@@ -1,0 +1,236 @@
+import { useRef, useState } from 'react';
+import { navigate, withTransition } from '../../app/router';
+import { getActiveSession, setActiveSession, type VerbQ } from '../../app/session';
+import { sfx, speak } from '../../app/feedback';
+import { store, verbCardId } from '../../lib/db/store';
+import { alternatives, diagnoseVerbAnswer, tenseById, STEM_CHANGE_FAMILIES, type Diagnosis } from '../../lib/spanish/verbs';
+import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
+import { Button, Tag, cx } from '../../components/ui';
+import { IconSpeaker } from '../../components/icons';
+import { Counter, isMilestone, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
+import { ConjugationTable } from './ConjugationTable';
+import { SessionGone } from '../vocab/VocabQuiz';
+
+interface Answered {
+  verdict: Verdict;
+  first: Verdict;
+  diag: Diagnosis;
+  user: string;
+  before: CardT | undefined;
+}
+
+export const VerbQuiz = () => {
+  const session = getActiveSession();
+  const qs = (session?.kind === 'verb' ? session.questions : []) as VerbQ[];
+  const [idx, setIdx] = useState(0);
+  const [value, setValue] = useState('');
+  const [answered, setAnswered] = useState<Answered | null>(null);
+  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
+  const [items, setItems] = useState<Session['items']>([]);
+  const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(0);
+  const [removed, setRemoved] = useState(false);
+  const startedAt = useRef(Date.now());
+
+  const q = qs[idx];
+  const tense = q ? tenseById(q.typeId)! : null;
+  const cardId = q ? verbCardId(q.libId, q.verbObj.verb, q.typeId, q.pIndex) : '';
+  const inBook = (store.getCard(cardId)?.wrong || 0) > 0;
+
+  const submit = () => {
+    if (!q || !tense || answered || !value.trim()) return;
+    const user = value.trim();
+    const diag = diagnoseVerbAnswer(user, { correct: q.correct, typeId: q.typeId, pIndex: q.pIndex, verbObj: q.verbObj });
+    const verdict: Verdict = diag.isCorrect ? 'right' : diag.isFuzzy ? 'accent' : 'wrong';
+    const before = store.getCard(cardId);
+    store.recordVerb(q.libId, q.verbObj.verb, q.typeId, q.pIndex, verdict, user);
+    const item = { prompt: `${q.verbObj.verb} · ${tense.fullLabel}${q.pronoun ? ` · ${q.pronoun}` : ''}`, answer: q.correct, user, verdict, tag: tense.label, note: diag.msg };
+    judgeTransition(() => {
+      setAnswered({ verdict, first: verdict, diag, user, before });
+      setVerdicts((v) => [...v, verdict]);
+      setItems((list) => [...list, item]);
+    }, verdict === 'wrong');
+    const s = verdict === 'right' ? streak + 1 : 0;
+    setStreak(s);
+    setBest((b) => Math.max(b, s));
+    if (verdict === 'right') sfx.right();
+    else if (verdict === 'accent') sfx.almost();
+    else sfx.wrong();
+    setTimeout(() => speak(alternatives(q.correct)[0] || q.correct), 120);
+  };
+
+  const override = () => {
+    if (!answered || answered.verdict === 'right' || answered.verdict === 'override') return;
+    store.overrideVerb(cardId, answered.before);
+    setAnswered({ ...answered, verdict: 'override' });
+    setVerdicts((v) => [...v.slice(0, -1), 'override']);
+    setItems((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: 'override' }]);
+    setStreak((s) => s + 1);
+    sfx.right();
+  };
+
+  const next = () => {
+    if (!session || !answered) return;
+    if (idx < qs.length - 1) {
+      withTransition(() => {
+        setIdx(idx + 1);
+        setValue('');
+        setAnswered(null);
+        setRemoved(false);
+      }, 'card');
+      return;
+    }
+    const rec: Session = {
+      id: session.id,
+      t: Date.now(),
+      kind: 'verb',
+      title: session.title,
+      subtitle: session.subtitle,
+      total: verdicts.length,
+      right: verdicts.filter((v) => v === 'right' || v === 'override').length,
+      accent: verdicts.filter((v) => v === 'accent').length,
+      durationMs: Date.now() - startedAt.current,
+      bestStreak: best,
+      items,
+      compareKey: session.compareKey,
+    };
+    store.addSession(rec);
+    sfx.done();
+    // 会话在新页面提交时才清掉：转场拍到的旧画面仍是答题页，进度条才能变成结果环
+    navigate(`/result/${rec.id}`, { replace: true, onCommit: () => setActiveSession(null) });
+  };
+
+  const removeFromBook = () => {
+    if (!inBook || removed) return;
+    store.removeFromBook(cardId);
+    setRemoved(true);
+  };
+
+  useQuizKeys({ enter: () => (answered ? next() : submit()), tab: () => answered && override(), del: removeFromBook });
+
+  if (!session || !q || !tense) return <SessionGone />;
+
+  const segs: Seg[] = qs.map((_, i) => verdicts[i] || (i === idx ? 'current' : 'todo'));
+  const v = answered?.verdict;
+  const vs = v ? verdictStyle(v) : null;
+  const mode: LineMode | null = answered ? (answered.first === 'wrong' ? 'wrong' : answered.first === 'accent' ? 'accent' : 'right') : null;
+  const stem = answered?.diag.kind === 'stem' ? answered.diag.stemChange! : null;
+  const family = stem ? (STEM_CHANGE_FAMILIES[stem] || []).filter((x) => x !== q.verbObj.verb).slice(0, 4) : [];
+  const diagTitle = { accent: '重音', stem: '词根变音', person: '人称', tense: '时态' } as const;
+  const label2 = !v ? '' : v === 'right' ? '正确' : v === 'override' ? '已改判为正确' : v === 'accent' ? '只差重音' : '错误';
+
+  return (
+    <QuizFrame
+      stage
+      title={session.title}
+      subtitle={session.subtitle}
+      exitTo={session.home}
+      answered={verdicts.length}
+      progress={<QuizProgress segs={segs} done={verdicts.length} total={qs.length} />}
+      position={<Counter current={idx + 1} total={qs.length} />}
+      aside={<SpeakToggle />}
+    >
+      <StageTop>
+        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center">
+          <div className="flex flex-wrap justify-center gap-2">
+            <Tag tone="accent">{tense.fullLabel}</Tag>
+            {/* 按作答前的状态显示：答错后不在题目上临时加标签，题目不会在判定时晃动 */}
+            {(answered ? (answered.before?.wrong || 0) > 0 : inBook) && !removed && <Tag tone="bad">错题本</Tag>}
+            {streak >= 3 && (
+              <span key={isMilestone(streak) ? streak : 'streak'} className={isMilestone(streak) ? 'animate-pop' : ''}>
+                <Tag tone="warn">连对 {streak}</Tag>
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
+            {q.pronoun && <span className="font-display text-[clamp(24px,4vw,36px)] font-semibold text-ink-3">{q.pronoun}</span>}
+            <span lang="es" className="font-display text-[clamp(48px,8vw,76px)] leading-none font-bold tracking-[-0.03em]">
+              {q.verbObj.verb}
+            </span>
+          </div>
+          <span className="text-base text-ink-3">{q.verbObj.meaning}</span>
+        </div>
+      </StageTop>
+
+      <AnswerLine
+        id="verb-answer"
+        label={tense.nonFinite ? `写出${tense.fullLabel.split(' ')[0]}` : `写出 ${q.pronoun} 的变位`}
+        vtKey={idx}
+        spanish
+        value={value}
+        onChange={setValue}
+        onSubmit={submit}
+        mode={mode}
+        verdict={v || null}
+        correct={q.correct}
+        user={answered?.user || ''}
+        label2={label2}
+        note={v === 'accent' ? '计为错误' : null}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            answered ? next() : submit();
+          } else if (e.key === 'Tab' && answered && (answered.verdict === 'wrong' || answered.verdict === 'accent')) {
+            e.preventDefault();
+            override();
+          } else if (e.key === 'Delete' && answered && inBook) {
+            e.preventDefault();
+            removeFromBook();
+          }
+        }}
+      />
+
+      {answered && v && vs && (
+        <div className="fade-up flex w-full flex-col items-center gap-7 pt-5">
+          {answered.diag.kind && v !== 'override' && (
+            <div className={cx('flex w-full max-w-[680px] flex-col gap-1.5 rounded-2xl px-5 py-4', vs.bg)}>
+              <span className={cx('text-[13px] font-bold', vs.fg)}>
+                诊断 · {diagTitle[answered.diag.kind]}
+                {stem && ` ${stem}`}
+              </span>
+              <p className="text-[15px] leading-relaxed text-ink-2">
+                {stem ? (
+                  <>
+                    <span lang="es">{q.verbObj.verb}</span> → <b lang="es">{q.correct}</b>
+                  </>
+                ) : (
+                  answered.diag.msg
+                )}
+              </p>
+              {family.length > 0 && (
+                <span className="text-[13px] text-ink-3">
+                  同类 <span lang="es">{family.join(', ')}</span>
+                </span>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap justify-center gap-2.5">
+            <Button variant="ghost" onClick={() => speak(alternatives(q.correct)[0] || q.correct, true)}>
+              <IconSpeaker size={16} /> 朗读
+            </Button>
+            {inBook && (
+              <Button variant="ghost" kbd="Del" onClick={removeFromBook} disabled={removed}>
+                {removed ? '已移出错题本' : '移出错题本'}
+              </Button>
+            )}
+            {(v === 'wrong' || v === 'accent') && (
+              <Button variant="secondary" kbd="Tab" onClick={override}>
+                算我对
+              </Button>
+            )}
+            <Button variant="primary" kbd="Enter" onClick={next}>
+              {idx >= qs.length - 1 ? '看结果' : '下一题'}
+            </Button>
+          </div>
+          <section aria-label={`${q.verbObj.verb} 变位表`} className="flex w-full max-w-[960px] min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
+            <h2 className="text-base font-bold">
+              <span lang="es">{q.verbObj.verb}</span> 变位表
+            </h2>
+            <ConjugationTable verbObj={q.verbObj} highlight={{ typeId: q.typeId, pIndex: q.pIndex }} />
+          </section>
+        </div>
+      )}
+    </QuizFrame>
+  );
+};

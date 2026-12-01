@@ -1,0 +1,967 @@
+// 全局数据仓库：启动时把 IndexedDB 整库读进内存，界面同步读取，写入异步合并落盘。
+import { openDb, readAll, readKv, WriteQueue } from './idb';
+import { migrateLegacy, snapshotLocalStorage, isLegacyArchive, type MigrationResult } from './migrate';
+import { DEFAULT_GRAMMAR_PREFS, FORMATS, LEGACY_TOPIC_TO_SKILL, MAX_ITEMS, SKILL_IDS, fingerprintOf, type Format, type GrammarPrefs, type Item } from '../ai/model';
+import { legacyToItem } from '../ai/item';
+import { newSrs, review, Rating, type SrsState } from '../srs/fsrs';
+import { getVocabCategory, type Word, type VocabData } from '../spanish/vocab';
+import { type VerbObj, type TenseId } from '../spanish/verbs';
+import { toVerbs, toVocab } from '../spanish/library';
+import { matchLibrary, readExamplesFile, type Example, type ExampleMap } from '../spanish/examples';
+import type { LibraryV2 } from '../spanish/libraryV2';
+import { idMapsOf, upgradeCard, upgradeLibrary, upgradeLog } from './libraryUpgrade';
+import TEXTBOOK3 from '../../data/textbook3.json';
+import TEXTBOOK3_LEGACY from '../../data/textbook3.legacy.json';
+import type { AiFlag, AiMistake, BankEntry, SavedItem, Card, DeepPartial, LegacyAiMistake, LegacyGrammarPrefs, Library, LogEntry, Session, Settings, Verdict, VocabCardMeta, VerbCardMeta } from './types';
+
+export const BUILTIN_LIBRARY: Library = {
+  id: 'default',
+  name: '默认词库（第二册）',
+  data: TEXTBOOK3 as LibraryV2,
+  legacyIds: TEXTBOOK3_LEGACY as Record<string, string>,
+  createdAt: 0,
+  builtin: true,
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  sound: true,
+  autoSpeak: true,
+  voice: '',
+  accentDoubleTap: false,
+  currentLibraryId: 'default',
+  newPerDay: 10,
+  ai: { baseUrl: '', protocol: 'openai', model: '', apiKey: '', rememberKey: false, authHeader: 'x-api-key' },
+  tts: { apiKey: '', model: 'gemini-3.8-flash-tts', baseUrl: '', rememberKey: false, via: 'ai', format: 'auto', detected: '' },
+  listen: { level: 'B1', mode: 'exam', accent: 'mix', scope: 'all', pick: {} },
+  read: { paper: 'B1', mode: 'exam', scope: 'all', pick: {} },
+  translate: { dir: 'zh-es', level: 4, topics: [], count: 10 },
+  grammar: DEFAULT_GRAMMAR_PREFS,
+  vocab: {
+    scope: 'lessons',
+    lessonFrom: 1,
+    lessonTo: 1,
+    direction: 'cn_to_es',
+    count: 20,
+    pos: { verb: true, noun: true, adj: true, adv: true, phrase: true, other: true },
+    weighted: true,
+    extraLibraryId: '',
+    multiLib: false,
+    libIds: [],
+    ranges: {},
+  },
+  verb: {
+    scope: 'mixed',
+    tenses: {
+      indicative: true,
+      preterite: true,
+      imperfect: true,
+      futureImperfect: true,
+      imperative: true,
+      subjunctive: true,
+      gerund: true,
+      participle: true,
+      conditional: false,
+      subjImperfect: false,
+      subjFuture: false,
+      perfect: false,
+      pluperfect: false,
+      futurePerfect: false,
+      conditionalPerfect: false,
+      pastAnterior: false,
+      subjPerfect: false,
+      subjPluperfect: false,
+      imperativeNeg: false,
+    },
+    count: 20,
+    weighted: true,
+    libraryIds: [],
+  },
+};
+
+const SESSION_KEY_NAME = 'xiyu_ai_key';
+const SESSION_TTS_KEY = 'xiyu_tts_key';
+const MAX_SESSIONS = 60;
+
+export interface ParsedLibrary {
+  lib: Library;
+  vocab: VocabData;
+  words: Word[];
+  verbs: VerbObj[];
+  lessons: number[];
+}
+
+const deepMerge = <T>(base: T, patch: unknown): T => {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return (patch === undefined ? base : (patch as T));
+  if (!base || typeof base !== 'object' || Array.isArray(base)) return patch as T;
+  const out = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+    out[k] = v && typeof v === 'object' && !Array.isArray(v) ? deepMerge((base as Record<string, unknown>)[k], v) : v === undefined ? out[k] : v;
+  }
+  return out as T;
+};
+
+const clampInt = (v: unknown, lo: number, hi: number, fallback: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+};
+const KNOWN_SKILLS = new Set<string>(SKILL_IDS);
+
+/**
+ * 语法偏好迁移：新版结构原样校验；旧版（preset / topicConfigs / examType…）转换成新版。
+ * 旧考点按 LEGACY_TOPIC_TO_SKILL 映射；“动词语境变位”或旧预设 verbDrill 会打开“篇章”题型。
+ */
+export const migrateGrammarPrefs = (raw: unknown): GrammarPrefs => {
+  const d = DEFAULT_GRAMMAR_PREFS;
+  if (!raw || typeof raw !== 'object') return { ...d, skills: [...d.skills], formats: [...d.formats], examCount: { ...d.examCount } };
+  const r = raw as Partial<GrammarPrefs> & LegacyGrammarPrefs;
+  if (Array.isArray(r.skills) || Array.isArray(r.formats) || r.scope) {
+    const skills = (Array.isArray(r.skills) ? r.skills : d.skills).filter((x) => KNOWN_SKILLS.has(x));
+    const formats = (Array.isArray(r.formats) ? r.formats : d.formats).filter((f): f is Format => FORMATS.includes(f as Format));
+    const ec = (r.examCount && typeof r.examCount === 'object' ? r.examCount : {}) as Partial<GrammarPrefs['examCount']>;
+    return {
+      mode: r.mode === 'practice' ? 'practice' : 'exam',
+      paper: Number(r.paper) === 8 ? 8 : 4,
+      scope: r.scope === 'EEE8' || r.scope === 'ALL' ? 'EEE8' : 'EEE4',
+      skills: skills.length ? [...new Set(skills)] : [...d.skills],
+      formats: formats.length ? [...new Set(formats)] : [...d.formats],
+      count: clampInt(r.count, 5, MAX_ITEMS, d.count),
+      examCount: { 4: clampInt(ec[4], 5, MAX_ITEMS, d.examCount[4]), 8: clampInt(ec[8], 5, MAX_ITEMS, d.examCount[8]) },
+      verify: r.verify !== false,
+      verifyModel: typeof r.verifyModel === 'string' ? r.verifyModel.trim().slice(0, 120) : '',
+      brainstorm: r.brainstorm === true,
+      passageSource: r.passageSource === 'corpus' ? 'corpus' : 'ai',
+    };
+  }
+  // 旧版结构
+  const enabled = Object.entries(r.topicConfigs || {}).filter(([, c]) => c && c.enabled);
+  const skills = [...new Set(enabled.map(([t]) => LEGACY_TOPIC_TO_SKILL[t]).filter(Boolean))] as string[];
+  const formats = new Set<Format>();
+  for (const [t, c] of enabled) {
+    if (t === '动词语境变位') formats.add('cloze');
+    else if (c.type === 'choice') formats.add('choice');
+    else if (c.type === 'fill') formats.add('fill');
+    else {
+      formats.add('choice');
+      formats.add('fill');
+    }
+  }
+  if (r.preset === 'verbDrill') formats.add('cloze');
+  const total = enabled.reduce((n, [, c]) => n + (Number(c.count) || 0), 0);
+  const exam = clampInt(r.examCount, 5, MAX_ITEMS, d.examCount[4]);
+  return {
+    mode: 'exam',
+    paper: r.preset === 'EEE8' ? 8 : 4,
+    scope: r.preset === 'EEE8' ? 'EEE8' : 'EEE4',
+    skills: skills.length ? skills : [...d.skills],
+    formats: formats.size ? [...formats] : [...d.formats],
+    count: total ? clampInt(total, 5, MAX_ITEMS, d.count) : d.count,
+    examCount: { 4: exam, 8: exam },
+    verify: true,
+    brainstorm: false,
+    verifyModel: '',
+    passageSource: 'ai',
+  };
+};
+
+/** 语法错题：新版原样返回；旧版（{ q: AiQuestion, topic }）转换成统一题目格式，转不了返回 null。 */
+export const toAiMistake = (raw: unknown): AiMistake | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const m = raw as Partial<AiMistake> & Partial<LegacyAiMistake>;
+  if (m.item && typeof m.item === 'object' && m.item.id && Array.isArray(m.item.gaps)) {
+    const out: AiMistake = { id: m.item.id, skill: m.item.skill, item: m.item, count: m.starred ? Math.max(0, Number(m.count) || 0) : Math.max(1, Number(m.count) || 1), lastWrong: Number(m.lastWrong) || 0, lastInput: m.lastInput };
+    if (m.starred) out.starred = true;
+    if (m.last) out.last = m.last;
+    return out;
+  }
+  if (!m.q) return null;
+  const item = legacyToItem(m.q);
+  if (!item) return null;
+  return { id: item.id, skill: item.skill, item, count: Math.max(1, Number(m.count) || 1), lastWrong: Number(m.lastWrong) || 0, lastInput: m.lastInput };
+};
+
+/** 防抄袭比较用的“最近做过的题”：只存题干，最多这么多条 */
+const SEEN_MAX = 300;
+/** 出题调度用的指纹历史条数 */
+const HISTORY_MAX = 200;
+
+export const vocabCardId = (libId: string, entryId: string) => `v::${libId}::${entryId}`;
+export const verbCardId = (libId: string, verb: string, typeId: string, pIndex: number) => `c::${libId}::${verb}::${typeId}::${pIndex}`;
+
+export class AppStore {
+  ready = false;
+  persistent = false;
+  version = 0;
+  migration: { at: number; stats: MigrationResult['stats'] } | null = null;
+  settings: Settings = DEFAULT_SETTINGS;
+  libraries: Library[] = [BUILTIN_LIBRARY];
+  cards = new Map<string, Card>();
+  aiMistakes = new Map<string, AiMistake>();
+  /** 本地题库：审过但还没做的题 */
+  bank = new Map<string, BankEntry>();
+  /** “这题有问题”的标记（id → 标记）：这些题不再从题库出 */
+  aiFlags = new Map<string, AiFlag>();
+  /** 阅读 / 听力 / 翻译的错题和收藏 */
+  saved = new Map<string, SavedItem>();
+  /** 单词例句：词库 id → 词 id → 例句 */
+  examples = new Map<string, ExampleMap>();
+  /** 最近做过的 AI 题题干（新的在后），防抄袭比较用 */
+  aiSeen: string[] = [];
+  logs: LogEntry[] = [];
+  sessions: Session[] = [];
+  storageError = '';
+
+  private listeners = new Set<() => void>();
+  private queue = new WriteQueue(null, () => {});
+  private parsed = new Map<string, { data: LibraryV2; value: ParsedLibrary }>();
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  getVersion = () => this.version;
+
+  private emit() {
+    this.version++;
+    this.listeners.forEach((fn) => fn());
+  }
+
+  async init() {
+    const db = await openDb();
+    this.persistent = !!db;
+    this.queue = new WriteQueue(db, (e) => {
+      this.storageError = `本地保存失败：${(e as Error)?.message || e}`;
+      this.emit();
+    });
+    if (db) {
+      try {
+        const [kv, libs, cards, ai, logs, sessions, bank, flags, saved] = await Promise.all([
+          readKv(db),
+          readAll<Library>(db, 'libraries'),
+          readAll<Card>(db, 'cards'),
+          readAll<AiMistake | LegacyAiMistake>(db, 'aiMistakes'),
+          readAll<LogEntry>(db, 'logs'),
+          readAll<Session>(db, 'sessions'),
+          readAll<BankEntry>(db, 'aiBank').catch(() => [] as BankEntry[]),
+          readAll<AiFlag>(db, 'aiFlags').catch(() => [] as AiFlag[]),
+          readAll<SavedItem>(db, 'saved').catch(() => [] as SavedItem[]),
+        ]);
+        saved.forEach((x) => x?.id && x.kind && this.saved.set(x.id, x));
+        this.settings = this.withGrammarMigrated(kv.settings);
+        this.migration = (kv.migration as AppStore['migration']) || null;
+        this.libraries = [BUILTIN_LIBRARY, ...libs.sort((a, b) => a.createdAt - b.createdAt)];
+        cards.forEach((c) => this.cards.set(c.id, c));
+        this.loadAiMistakes(ai);
+        flags.forEach((f) => f?.id && this.aiFlags.set(f.id, f));
+        bank.forEach((b) => b?.item && !this.aiFlags.has(b.id) && this.bank.set(b.id, b));
+        if (kv.examples && typeof kv.examples === 'object') for (const [lib, m] of Object.entries(kv.examples as Record<string, ExampleMap>)) this.examples.set(lib, m);
+        this.aiSeen = Array.isArray(kv.aiSeen) ? (kv.aiSeen as unknown[]).filter((x): x is string => typeof x === 'string').slice(-SEEN_MAX) : [];
+        this.logs = logs.sort((a, b) => a.t - b.t);
+        this.sessions = sessions.sort((a, b) => b.t - a.t);
+        if (!kv.initialized) await this.firstRun();
+        this.upgradeLibraries();
+      } catch (e) {
+        this.storageError = `读取本地数据失败：${(e as Error)?.message || e}`;
+      }
+    } else {
+      await this.firstRun();
+    }
+    try {
+      const key = sessionStorage.getItem(SESSION_KEY_NAME);
+      if (key && !this.settings.ai.apiKey) this.settings = deepMerge(this.settings, { ai: { apiKey: key } });
+      const ttsKey = sessionStorage.getItem(SESSION_TTS_KEY);
+      if (ttsKey && !this.settings.tts.apiKey) this.settings = deepMerge(this.settings, { tts: { apiKey: ttsKey } });
+    } catch {
+      /* ignore */
+    }
+    if (!this.libraries.some((l) => l.id === this.settings.currentLibraryId)) this.settings.currentLibraryId = 'default';
+    this.ready = true;
+    // 申请持久化存储，降低浏览器清理数据的概率
+    try {
+      void navigator.storage?.persist?.();
+    } catch {
+      /* ignore */
+    }
+    const flush = () => void this.queue.flush();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+    this.emit();
+  }
+
+  /**
+   * 词库换成 v2 格式：旧格式的词库转一次存回去，卡片和作答日志里的旧编号换成新 id。
+   * 已经升级过的数据什么也不做。
+   */
+  private upgradeLibraries() {
+    this.libraries = this.libraries.map((l) => {
+      if (l.data) return l;
+      const next = upgradeLibrary(l);
+      this.queue.put('libraries', next);
+      return next;
+    });
+    const maps = idMapsOf(this.libraries);
+    for (const c of [...this.cards.values()]) {
+      const next = upgradeCard(c, maps);
+      if (next === c) continue;
+      this.cards.delete(c.id);
+      this.queue.delete('cards', c.id);
+      const prev = this.cards.get(next.id);
+      if (!prev || (next.srs?.last || 0) > (prev.srs?.last || 0)) this.putCard(next);
+    }
+    let changed = false;
+    this.logs = this.logs.map((l) => {
+      const next = upgradeLog(l, maps);
+      if (next !== l) changed = true;
+      return next;
+    });
+    if (changed) {
+      this.queue.clear('logs');
+      for (const l of this.logs) this.queue.add('logs', l);
+    }
+  }
+
+  /** 第一次打开新版：如果浏览器里有旧版数据，自动迁移过来。 */
+  private async firstRun() {
+    const snapshot = snapshotLocalStorage();
+    if (Object.keys(snapshot).length > 0) {
+      const result = migrateLegacy(snapshot, BUILTIN_LIBRARY, this.libraries.filter((l) => !l.builtin));
+      this.applyMigration(result);
+    }
+    this.queue.put('kv', true, 'initialized');
+  }
+
+  private applyMigration(result: MigrationResult) {
+    result.libraries.forEach((l) => {
+      this.libraries.push(l);
+      this.queue.put('libraries', l);
+    });
+    result.cards.forEach((c) => {
+      const prev = this.cards.get(c.id);
+      const merged = prev ? { ...prev, wrong: Math.max(prev.wrong, c.wrong), lastWrong: Math.max(prev.lastWrong, c.lastWrong) } : c;
+      this.cards.set(c.id, merged);
+      this.queue.put('cards', merged);
+    });
+    result.aiMistakes.forEach((raw) => {
+      const m = toAiMistake(raw);
+      if (!m) return;
+      const prev = this.aiMistakes.get(m.id);
+      const merged = prev ? { ...prev, count: Math.max(prev.count, m.count), lastWrong: Math.max(prev.lastWrong, m.lastWrong) } : m;
+      this.aiMistakes.set(m.id, merged);
+      this.queue.put('aiMistakes', merged);
+    });
+    if (Object.keys(result.settings).length) {
+      const { grammar, ...rest } = result.settings;
+      this.settings = deepMerge(this.settings, rest);
+      if (grammar) this.settings = { ...this.settings, grammar: migrateGrammarPrefs(grammar) };
+      this.saveSettings();
+    }
+    if (result.sessionApiKey && !this.settings.ai.apiKey) {
+      this.settings = deepMerge(this.settings, { ai: { apiKey: result.sessionApiKey } });
+      try {
+        sessionStorage.setItem(SESSION_KEY_NAME, result.sessionApiKey);
+      } catch {
+        /* ignore */
+      }
+    }
+    const total = result.stats.libraries + result.stats.vocabMistakes + result.stats.verbMistakes + result.stats.aiMistakes;
+    if (total > 0 || Object.keys(result.settings).length) {
+      this.migration = { at: Date.now(), stats: result.stats };
+      this.queue.put('kv', this.migration, 'migration');
+    }
+  }
+
+  /** 读入设置时把语法偏好转换成新版结构（deepMerge 之前做，避免新旧字段混在一起） */
+  private withGrammarMigrated(saved: unknown): Settings {
+    const raw = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+    const grammar = migrateGrammarPrefs(raw.grammar);
+    return { ...deepMerge(DEFAULT_SETTINGS, { ...raw, grammar: undefined }), grammar };
+  }
+
+  /** 读入语法错题：旧版记录转换后按新 id 重写，转不了的删掉 */
+  private loadAiMistakes(list: unknown[]) {
+    for (const raw of list) {
+      const oldId = (raw as { id?: string })?.id;
+      const m = toAiMistake(raw);
+      if (!m) {
+        if (oldId) this.queue.delete('aiMistakes', oldId);
+        continue;
+      }
+      const prev = this.aiMistakes.get(m.id);
+      const merged = prev ? { ...m, count: Math.max(prev.count, m.count), lastWrong: Math.max(prev.lastWrong, m.lastWrong) } : m;
+      this.aiMistakes.set(m.id, merged);
+      const isLegacy = !(raw as AiMistake).item;
+      if (oldId && oldId !== m.id) this.queue.delete('aiMistakes', oldId);
+      if (isLegacy || oldId !== m.id) this.queue.put('aiMistakes', merged);
+    }
+  }
+
+  // ------------------------------------------------------------------ 设置
+
+  private saveSettings() {
+    const { apiKey, rememberKey } = this.settings.ai;
+    const tts = this.settings.tts;
+    let toSave = rememberKey ? this.settings : deepMerge(this.settings, { ai: { apiKey: '' } });
+    if (!tts.rememberKey) toSave = deepMerge(toSave, { tts: { apiKey: '' } });
+    this.queue.put('kv', toSave, 'settings');
+    try {
+      if (!rememberKey && apiKey) sessionStorage.setItem(SESSION_KEY_NAME, apiKey);
+      else sessionStorage.removeItem(SESSION_KEY_NAME);
+      if (!tts.rememberKey && tts.apiKey) sessionStorage.setItem(SESSION_TTS_KEY, tts.apiKey);
+      else sessionStorage.removeItem(SESSION_TTS_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  updateSettings(patch: DeepPartial<Settings> | ((s: Settings) => DeepPartial<Settings>)) {
+    const p = typeof patch === 'function' ? patch(this.settings) : patch;
+    this.settings = deepMerge(this.settings, p);
+    this.saveSettings();
+    this.emit();
+  }
+
+  /** 整体替换某一块设置（用于需要删除键的场景，例如 topicConfigs）。 */
+  replaceSettings<K extends keyof Settings>(key: K, value: Settings[K]) {
+    this.settings = { ...this.settings, [key]: value };
+    this.saveSettings();
+    this.emit();
+  }
+
+  // ------------------------------------------------------------------ 词库
+
+  get currentLibrary(): Library {
+    return this.libraries.find((l) => l.id === this.settings.currentLibraryId) || this.libraries[0];
+  }
+
+  parsedLibrary(lib: Library): ParsedLibrary {
+    const data = upgradeLibrary(lib).data;
+    const hit = this.parsed.get(lib.id);
+    if (hit && hit.data === data && hit.value.lib.name === lib.name) return hit.value;
+    const vocab = toVocab(data);
+    const value: ParsedLibrary = {
+      lib,
+      vocab,
+      words: Object.values(vocab).flat(),
+      verbs: toVerbs(data),
+      lessons: Object.keys(vocab).map(Number).sort((a, b) => a - b),
+    };
+    this.parsed.set(lib.id, { data, value });
+    return value;
+  }
+
+  addLibrary(name: string, data: LibraryV2): Library {
+    const lib: Library = { id: `lib_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: name || data.name || '未命名词库', data, createdAt: Date.now() };
+    this.libraries = [...this.libraries, lib];
+    this.queue.put('libraries', lib);
+    this.updateSettings({ currentLibraryId: lib.id });
+    return lib;
+  }
+
+  renameLibrary(id: string, name: string) {
+    this.libraries = this.libraries.map((l) => (l.id === id && !l.builtin ? { ...l, name } : l));
+    const lib = this.libraries.find((l) => l.id === id);
+    if (lib && !lib.builtin) this.queue.put('libraries', lib);
+    this.emit();
+  }
+
+  deleteLibrary(id: string) {
+    const lib = this.libraries.find((l) => l.id === id);
+    if (!lib || lib.builtin) return;
+    this.libraries = this.libraries.filter((l) => l.id !== id);
+    this.queue.delete('libraries', id);
+    if (this.examples.delete(id)) this.saveExamples();
+    if (this.settings.currentLibraryId === id) this.updateSettings({ currentLibraryId: 'default' });
+    else this.emit();
+  }
+
+  // ------------------------------------------------------------------ 例句
+
+  examplesFor(libId: string, wordId: string): Example[] | undefined {
+    return this.examples.get(libId)?.[wordId];
+  }
+
+  /** 有例句的词数 */
+  exampleWords(libId: string) {
+    return Object.keys(this.examples.get(libId) || {}).length;
+  }
+
+  private saveExamples() {
+    this.queue.put('kv', Object.fromEntries(this.examples), 'examples');
+  }
+
+  /** 给词库加例句：同一个词的例句整组替换 */
+  setExamples(libId: string, items: ExampleMap) {
+    this.examples.set(libId, { ...(this.examples.get(libId) || {}), ...items });
+    this.saveExamples();
+    this.emit();
+  }
+
+  /** 导入例句文件：自动找词 id 对得上的词库。返回一句说明 */
+  importExamples(json: unknown): string {
+    const f = readExamplesFile(json);
+    const hit = matchLibrary(
+      f.items,
+      this.libraries.map((lib) => ({ lib, ids: new Set(this.parsedLibrary(lib).words.map((w) => w.entryId)) })),
+      f.library,
+    );
+    if (!hit) throw new Error('没有找到对应的词库：先导入这本词库，再导入它的例句');
+    const ids = new Set(this.parsedLibrary(hit.lib).words.map((w) => w.entryId));
+    const items = Object.fromEntries(Object.entries(f.items).filter(([id]) => ids.has(id)));
+    this.setExamples(hit.lib.id, items);
+    const n = Object.values(items).reduce((k, l) => k + l.length, 0);
+    const miss = Object.keys(f.items).length - Object.keys(items).length;
+    return `已为「${hit.lib.name}」导入 ${Object.keys(items).length} 个词的 ${n} 句例句${miss ? `，${miss} 个词没对上` : ''}`;
+  }
+
+  // ------------------------------------------------------------------ 作答记录
+
+  private putCard(card: Card) {
+    this.cards.set(card.id, card);
+    this.queue.put('cards', card);
+  }
+
+  private log(entry: LogEntry) {
+    this.logs.push(entry);
+    this.queue.add('logs', entry);
+  }
+
+  private rate(v: Verdict): Rating {
+    return v === 'wrong' ? Rating.Again : v === 'accent' ? Rating.Hard : Rating.Good;
+  }
+
+  private bumpWrong(card: Card, v: Verdict, input: string, now: number): Card {
+    if (v === 'wrong' || v === 'accent') return { ...card, wrong: card.wrong + 1, lastWrong: now, lastInput: input };
+    if (v === 'override') return { ...card, wrong: Math.max(0, card.wrong - 1) };
+    return { ...card, wrong: Math.max(0, card.wrong - 1) };
+  }
+
+  recordVocab(libId: string, word: Word, v: Verdict, input: string) {
+    const now = Date.now();
+    const id = vocabCardId(libId, word.entryId);
+    const prev = this.cards.get(id);
+    const meta: VocabCardMeta = { es: word.es, cn: word.cn, type: word.type, lesson: word.lesson, entryId: word.entryId };
+    let card: Card = prev || { id, kind: 'vocab', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta };
+    card = { ...this.bumpWrong(card, v, input, now), meta, srs: review(card.srs, this.rate(v), now) };
+    this.putCard(card);
+    this.log({ t: now, k: 'vocab', id, v, g: getVocabCategory(word.type), lib: libId, lesson: word.lesson, isNew: !prev || prev.srs.reps === 0 });
+    this.emit();
+  }
+
+  /** “我其实是对的”：撤销上一次的错判。 */
+  overrideVocab(libId: string, word: Word, before: Card | undefined) {
+    const now = Date.now();
+    const id = vocabCardId(libId, word.entryId);
+    const base: Card = before || { id, kind: 'vocab', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta: this.cards.get(id)!.meta };
+    const card: Card = { ...base, meta: this.cards.get(id)?.meta || base.meta, srs: review(base.srs, Rating.Good, now), wrong: Math.max(0, base.wrong - 1) };
+    this.putCard(card);
+    this.fixLastLog(id, 'override');
+    this.emit();
+  }
+
+  recordVerb(libId: string, verb: string, typeId: TenseId, pIndex: number, v: Verdict, input: string) {
+    const now = Date.now();
+    const id = verbCardId(libId, verb, typeId, pIndex);
+    const prev = this.cards.get(id);
+    const meta: VerbCardMeta = { verb, typeId, pIndex };
+    let card: Card = prev || { id, kind: 'verb', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta };
+    card = { ...this.bumpWrong(card, v, input, now), srs: review(card.srs, this.rate(v), now) };
+    this.putCard(card);
+    this.log({ t: now, k: 'verb', id, v, g: typeId, lib: libId });
+    this.emit();
+  }
+
+  overrideVerb(id: string, before: Card | undefined) {
+    const now = Date.now();
+    const current = this.cards.get(id);
+    if (!current) return;
+    const base = before || { ...current, srs: newSrs(now), wrong: 0 };
+    this.putCard({ ...base, srs: review(base.srs, Rating.Good, now), wrong: Math.max(0, base.wrong - 1) });
+    this.fixLastLog(id, 'override');
+    this.emit();
+  }
+
+  /** 日志只追加；改判时追加一条 fix 记录，统计时用它替换同一题的上一条。 */
+  private fixLastLog(id: string, v: Verdict) {
+    for (let i = this.logs.length - 1; i >= 0; i--) {
+      if (this.logs[i].id === id && !this.logs[i].fix) {
+        this.log({ ...this.logs[i], t: Date.now(), v, fix: true });
+        break;
+      }
+    }
+  }
+
+  removeFromBook(cardId: string) {
+    const card = this.cards.get(cardId);
+    if (!card) return;
+    this.putCard({ ...card, wrong: 0 });
+    this.emit();
+  }
+
+  /** keepOut：只记日志、不进错题本（模拟考留空的题） */
+  recordAi(item: Item, v: Verdict, input: string, fromMistakeBook: boolean, keepOut = false) {
+    const now = Date.now();
+    const id = item.id;
+    const entry: LogEntry = { t: now, k: 'ai', id, v, g: item.skill };
+    if (item.trigger) entry.fp = fingerprintOf(item);
+    this.log(entry);
+    this.rememberSeen(item.text);
+    if (keepOut) {
+      if (this.bank.delete(id)) this.queue.delete('aiBank', id);
+      this.emit();
+      return;
+    }
+    // 错题变式：成绩算在原错题上——做错原题次数 +1，做对只记一下，不另记一条；做对了也不自动移出（由用户自己移出）
+    const origin = item.ref ? this.aiMistakes.get(item.ref) : undefined;
+    if (origin) {
+      const bad = v === 'wrong' || v === 'accent';
+      // 变式的题干和原题不同：不改原题的“上次作答”
+      const m: AiMistake = bad ? { ...origin, count: origin.count + 1, lastWrong: now, last: { t: now, right: false } } : { ...origin, last: { t: now, right: true } };
+      this.aiMistakes.set(origin.id, m);
+      this.queue.put('aiMistakes', m);
+      if (this.bank.has(id)) {
+        this.bank.delete(id);
+        this.queue.delete('aiBank', id);
+      }
+      this.emit();
+      return;
+    }
+    const prev = this.aiMistakes.get(id);
+    if (v === 'wrong' || v === 'accent') {
+      const m: AiMistake = { ...prev, id, skill: item.skill, item, count: (prev?.count || 0) + 1, lastWrong: now, lastInput: input };
+      if (fromMistakeBook) m.last = { t: now, right: false };
+      this.aiMistakes.set(id, m);
+      this.queue.put('aiMistakes', m);
+    } else if (prev && fromMistakeBook) {
+      const m: AiMistake = { ...prev, last: { t: now, right: true } };
+      this.aiMistakes.set(id, m);
+      this.queue.put('aiMistakes', m);
+    }
+    // 做过的题不再留在题库里
+    if (this.bank.has(id)) {
+      this.bank.delete(id);
+      this.queue.delete('aiBank', id);
+    }
+    this.emit();
+  }
+
+  /** 记下做过的短文（下次出题做抄袭比对用） */
+  rememberAiText(text: string) {
+    this.rememberSeen(text);
+  }
+
+  private rememberSeen(text: string) {
+    if (!text) return;
+    const i = this.aiSeen.lastIndexOf(text);
+    if (i >= 0) this.aiSeen.splice(i, 1);
+    this.aiSeen.push(text);
+    if (this.aiSeen.length > SEEN_MAX) this.aiSeen = this.aiSeen.slice(-SEEN_MAX);
+    this.queue.put('kv', this.aiSeen, 'aiSeen');
+  }
+
+  /** 最近出过的考点指纹（新的在前），出题调度用 */
+  recentFingerprints(n = HISTORY_MAX): string[] {
+    const out: string[] = [];
+    for (let i = this.logs.length - 1; i >= 0 && out.length < n; i--) {
+      const l = this.logs[i];
+      if (l.k === 'ai' && l.fp && !l.fix) out.push(l.fp);
+    }
+    return out;
+  }
+
+  /** 最近做过的题干（防抄袭比较用） */
+  recentAiTexts(n = SEEN_MAX): string[] {
+    return this.aiSeen.slice(-n);
+  }
+
+  /** “这题有问题”：记下指纹和原因；题目移出题库和错题本，以后不再出 */
+  flagAi(item: Item, reason?: string) {
+    const f: AiFlag = { id: item.id, t: Date.now(), skill: item.skill, fp: fingerprintOf(item), text: item.text };
+    if (item.trigger) f.trigger = item.trigger;
+    if (item.recipe) f.recipe = item.recipe;
+    if (reason) f.reason = reason;
+    this.aiFlags.set(f.id, f);
+    this.queue.put('aiFlags', f);
+    if (this.bank.has(item.id)) {
+      this.bank.delete(item.id);
+      this.queue.delete('aiBank', item.id);
+    }
+    if (this.aiMistakes.has(item.id)) {
+      this.aiMistakes.delete(item.id);
+      this.queue.delete('aiMistakes', item.id);
+    }
+    this.emit();
+  }
+
+  isFlagged(id: string) {
+    return this.aiFlags.has(id);
+  }
+
+  /** 算我对：撤销刚才这次答错（之前就在错题本里的题留着） */
+  overrideAi(item: Item) {
+    // 错题变式答错时次数记在原题上，撤销也撤在原题上
+    const id = !this.aiMistakes.has(item.id) && item.ref && this.aiMistakes.has(item.ref) ? item.ref : item.id;
+    const m = this.aiMistakes.get(id);
+    if (m) {
+      const count = m.count - 1;
+      if (count <= 0 && !m.starred) {
+        this.aiMistakes.delete(id);
+        this.queue.delete('aiMistakes', id);
+      } else {
+        const next: AiMistake = { ...m, count: Math.max(0, count) };
+        if (next.last) next.last = { ...next.last, right: true };
+        this.aiMistakes.set(id, next);
+        this.queue.put('aiMistakes', next);
+      }
+    }
+    this.fixLastLog(id, 'override');
+    this.emit();
+  }
+
+  // ------------------------------------------------------------------ 旧的余量回收题库
+
+  /** 旧版“审过但没做的题”已经搬进新题库（lib/bank）：清掉这张表 */
+  drainLegacyBank() {
+    if (!this.bank.size) return;
+    this.bank.clear();
+    this.queue.clear('aiBank');
+  }
+
+  removeAiMistake(id: string) {
+    this.aiMistakes.delete(id);
+    this.queue.delete('aiMistakes', id);
+    this.emit();
+  }
+
+  // ------------------------------------------------------------------ 收藏
+
+  isAiStarred(id: string) {
+    return !!this.aiMistakes.get(id)?.starred;
+  }
+
+  /** 语法题收藏 / 取消收藏。取消时：答错过的留在错题本，只是收藏的移出 */
+  toggleAiStar(item: Item) {
+    const m = this.aiMistakes.get(item.id);
+    if (m?.starred) {
+      if (m.count > 0) {
+        const next = { ...m };
+        delete next.starred;
+        this.aiMistakes.set(m.id, next);
+        this.queue.put('aiMistakes', next);
+      } else {
+        this.aiMistakes.delete(m.id);
+        this.queue.delete('aiMistakes', m.id);
+      }
+    } else {
+      const next: AiMistake = m ? { ...m, starred: true } : { id: item.id, skill: item.skill, item, count: 0, lastWrong: Date.now(), starred: true };
+      this.aiMistakes.set(item.id, next);
+      this.queue.put('aiMistakes', next);
+    }
+    this.emit();
+  }
+
+  isStarred(id: string) {
+    return !!this.saved.get(id)?.starred;
+  }
+
+  private putSaved(x: SavedItem) {
+    this.saved.set(x.id, x);
+    this.queue.put('saved', x);
+  }
+
+  /** 阅读 / 听力 / 翻译题收藏 / 取消收藏（make 只在新建时调用） */
+  toggleStar(id: string, make: () => SavedItem) {
+    const m = this.saved.get(id);
+    if (m?.starred) {
+      if (m.wrong > 0) {
+        const next = { ...m };
+        delete next.starred;
+        this.putSaved(next);
+      } else this.removeSaved(id, false);
+    } else this.putSaved(m ? { ...m, starred: true } : { ...make(), id, wrong: 0, starred: true, t: Date.now() });
+    this.emit();
+  }
+
+  /** 交卷 / 结束时把答错的题记进错题本（已有的次数 +1，用最新的作答） */
+  addWrong(list: SavedItem[]) {
+    if (!list.length) return;
+    const now = Date.now();
+    for (const x of list) {
+      const prev = this.saved.get(x.id);
+      this.putSaved({ ...x, wrong: (prev?.wrong || 0) + 1, t: now, ...(prev?.starred ? { starred: true } : {}), ...(prev?.last ? { last: prev.last } : {}) } as SavedItem);
+    }
+    this.emit();
+  }
+
+  /** 重练结果：只记录，不自动移出；答错次数 +1 */
+  recordSaved(id: string, right: boolean, patch?: Partial<SavedItem>) {
+    const m = this.saved.get(id);
+    if (!m) return;
+    const now = Date.now();
+    const next = { ...m, ...patch, last: { t: now, right, ...(patch?.last || {}) } } as SavedItem;
+    if (!right) {
+      next.wrong = m.wrong + 1;
+      next.t = now;
+    }
+    this.putSaved(next);
+    this.emit();
+  }
+
+  removeSaved(id: string, emit = true) {
+    this.saved.delete(id);
+    this.queue.delete('saved', id);
+    if (emit) this.emit();
+  }
+
+  addSession(s: Session) {
+    this.sessions = [s, ...this.sessions];
+    this.queue.put('sessions', s);
+    if (this.sessions.length > MAX_SESSIONS) {
+      const drop = this.sessions.slice(MAX_SESSIONS);
+      this.sessions = this.sessions.slice(0, MAX_SESSIONS);
+      drop.forEach((d) => this.queue.delete('sessions', d.id));
+    }
+    this.emit();
+  }
+
+  /** 改一条练习记录（例如听力复盘时把有问题的题标掉） */
+  patchSession(id: string, patch: Partial<Session>) {
+    const i = this.sessions.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const next = { ...this.sessions[i], ...patch };
+    this.sessions = this.sessions.map((x, k) => (k === i ? next : x));
+    this.queue.put('sessions', next);
+    this.emit();
+  }
+
+  getCard(id: string) {
+    return this.cards.get(id);
+  }
+
+  // ------------------------------------------------------------------ 备份
+
+  /** 设置（含各模块偏好）；默认去掉 API Key */
+  private settingsForExport(includeKeys = false) {
+    return includeKeys ? this.settings : deepMerge(this.settings, { ai: { apiKey: '' }, tts: { apiKey: '' } });
+  }
+
+  /** 只有设置的文件（自动存档里的 设置.json），也能用“导入备份”导入 */
+  exportSettings(includeKeys = false) {
+    return { app: 'xiyu-assistant', format: 1, kind: 'settings' as const, exportedAt: new Date().toISOString(), settings: this.settingsForExport(includeKeys) };
+  }
+
+  exportBackup(includeKeys = false) {
+    return {
+      app: 'xiyu-assistant',
+      format: 1,
+      exportedAt: new Date().toISOString(),
+      settings: this.settingsForExport(includeKeys),
+      libraries: this.libraries.filter((l) => !l.builtin),
+      cards: [...this.cards.values()],
+      aiMistakes: [...this.aiMistakes.values()],
+      aiFlags: [...this.aiFlags.values()],
+      saved: [...this.saved.values()],
+      examples: Object.fromEntries(this.examples),
+      logs: this.logs,
+      sessions: this.sessions,
+    };
+  }
+
+  /** 导入新版备份或旧版错题存档。返回一句说明。 */
+  importData(data: unknown): string {
+    if (isLegacyArchive(data)) {
+      const result = migrateLegacy(data.mistakeStorage, BUILTIN_LIBRARY, this.libraries.filter((l) => !l.builtin));
+      this.applyMigration(result);
+      this.upgradeLibraries();
+      this.emit();
+      const s = result.stats;
+      return `已导入旧版错题：单词 ${s.vocabMistakes} 题、变位 ${s.verbMistakes} 题、语法 ${s.aiMistakes} 题`;
+    }
+    const d = data as ReturnType<AppStore['exportBackup']>;
+    if (!d || d.app !== 'xiyu-assistant') throw new Error('不是西语助手的备份文件');
+    // 旧备份里的词库是文本格式、卡片用旧编号：先升级，再合并
+    const libs = (d.libraries || []).filter((l) => !this.libraries.some((x) => x.id === l.id)).map(upgradeLibrary);
+    libs.forEach((l) => this.queue.put('libraries', l));
+    this.libraries = [...this.libraries, ...libs];
+    const maps = idMapsOf([...this.libraries, ...(d.libraries || []).map(upgradeLibrary)]);
+    d.cards = (d.cards || []).map((c) => upgradeCard(c, maps));
+    d.logs = (d.logs || []).map((l) => upgradeLog(l, maps));
+    for (const c of d.cards || []) {
+      const prev = this.cards.get(c.id);
+      if (!prev || (c.srs?.last || 0) > (prev.srs?.last || 0)) this.putCard(c);
+    }
+    for (const raw of (d.aiMistakes || []) as unknown[]) {
+      const m = toAiMistake(raw);
+      if (!m) continue;
+      const prev = this.aiMistakes.get(m.id);
+      const merged = prev ? { ...m, count: Math.max(prev.count, m.count), lastWrong: Math.max(prev.lastWrong, m.lastWrong), ...(prev.starred || m.starred ? { starred: true } : {}) } : m;
+      this.aiMistakes.set(m.id, merged);
+      this.queue.put('aiMistakes', merged);
+    }
+    // 例句：只收现有词库的；同一个词以备份里的为准
+    let exChanged = false;
+    for (const [lib, m] of Object.entries((d.examples || {}) as Record<string, ExampleMap>)) {
+      if (!this.libraries.some((l) => l.id === lib) || !m || typeof m !== 'object') continue;
+      this.examples.set(lib, { ...(this.examples.get(lib) || {}), ...m });
+      exChanged = true;
+    }
+    if (exChanged) this.saveExamples();
+    for (const x of (d.saved || []) as SavedItem[]) {
+      if (!x?.id || !x.kind) continue;
+      const prev = this.saved.get(x.id);
+      if (!prev || x.t > prev.t || (x.starred && !prev.starred)) this.putSaved(prev ? { ...prev, ...x, starred: x.starred || prev.starred } : x);
+    }
+    for (const f of (d.aiFlags || []) as AiFlag[]) {
+      if (!f?.id || this.aiFlags.has(f.id)) continue;
+      this.aiFlags.set(f.id, f);
+      this.queue.put('aiFlags', f);
+    }
+    const known = new Set(this.logs.map((l) => `${l.t}:${l.id}`));
+    for (const l of d.logs || []) {
+      if (known.has(`${l.t}:${l.id}`)) continue;
+      this.logs.push(l);
+      this.queue.add('logs', l);
+    }
+    this.logs.sort((a, b) => a.t - b.t);
+    for (const s of d.sessions || []) if (!this.sessions.some((x) => x.id === s.id)) this.addSession(s);
+    if (d.settings) {
+      // 当前填了 Key 就保留当前的；当前没填、文件里带了，就用文件里的
+      const keepKey = this.settings.ai.apiKey || d.settings.ai?.apiKey || '';
+      const keepTts = this.settings.tts.apiKey || (d.settings as Partial<Settings>).tts?.apiKey || '';
+      const { grammar, ...rest } = d.settings as Partial<Settings>;
+      this.settings = deepMerge(this.settings, { ...rest, ai: { ...d.settings.ai, apiKey: keepKey }, tts: { ...(d.settings as Partial<Settings>).tts, apiKey: keepTts } });
+      if (grammar) this.settings = { ...this.settings, grammar: migrateGrammarPrefs(grammar) };
+      this.saveSettings();
+    }
+    this.emit();
+    if ((d as { kind?: string }).kind === 'settings') return '已导入设置';
+    return `已导入备份：${(d.cards || []).length} 张卡片、${(d.aiMistakes || []).length} 题语法错题、${libs.length} 套词库`;
+  }
+
+  async resetAll() {
+    for (const name of ['libraries', 'cards', 'aiMistakes', 'logs', 'sessions', 'kv', 'aiBank', 'aiFlags', 'saved'] as const) this.queue.clear(name);
+    this.queue.put('kv', true, 'initialized');
+    await this.queue.flush();
+    this.cards.clear();
+    this.aiMistakes.clear();
+    this.bank.clear();
+    this.aiFlags.clear();
+    this.saved.clear();
+    this.examples.clear();
+    this.aiSeen = [];
+    this.logs = [];
+    this.sessions = [];
+    this.libraries = [BUILTIN_LIBRARY];
+    this.settings = DEFAULT_SETTINGS;
+    this.migration = null;
+    this.emit();
+  }
+
+  flush() {
+    return this.queue.flush();
+  }
+}
+
+export const store = new AppStore();
+
+export type { SrsState };

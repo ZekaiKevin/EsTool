@@ -1,0 +1,170 @@
+{
+ "slot": "B1-T1-001",
+ "model": "Claude Opus 5.5",
+ "segments": [
+  {
+   "speakers": [
+    {
+     "name": "Esteban",
+     "gender": "m"
+    }
+   ],
+   "turns": [
+    {
+     "s": "Esteban",
+     "text": "¿Necesita unos días de descanso? En el Hotel Mirador de Villa de Leyva tenemos un plan de fin de semana para dos personas: dos noches, desayuno incluido y una visita guiada por el pueblo. Y si reserva antes del quince de marzo, le regalamos la cena del sábado. Llámenos o escríbanos, con mucho gusto lo atendemos.",
+     "zh": "需要休息几天吗？莱瓦镇的观景酒店为两人推出周末套餐：两晚住宿，含早餐，外加镇上导览。三月十五日前预订，还赠送周六晚餐。欢迎来电或来信，我们很乐意为您服务。"
+    }
+   ]
+  },
+  {
+   "speakers": [
+    {
+     "name": "Noelia",
+     "gender": "f"
+    }
+   ],
+   "turns": [
+    {
+     "s": "Noelia",
+     "text": "Buenos días, le llamo de Alquiler Rápido. Le confirmo que puede recoger su coche el viernes, como estaba previsto, pero no en el aeropuerto, como usted pidió, sino en nuestra oficina de la estación de tren. Lo siento, es que en el aeropuerto no nos quedan coches de ese tamaño. Por favor, traiga el carné de conducir y la tarjeta.",
+     "zh": "早上好，我是快速租车公司的。跟您确认一下，您的车可以按原计划周五取，但不是按您要求的在机场，而是在我们火车站的门店。抱歉，机场那边已经没有那个尺寸的车了。请带上驾照和银行卡。"
+    }
+   ]
+  },
+  {
+   "speakers": [
+    {
+     "name": "María",
+     "gender": "f"
+    }
+   ],
+   "turns": [
+    {
+     "s": "María",
+     "text": "¿Quieres sacarte el carné este verano? En la Autoescuela Central empezamos un curso intensivo el uno de julio. Las clases de teoría son por la tarde y las prácticas las eliges tú. Además, si te apuntas con un amigo, los dos pagáis la mitad de la matrícula. Ven a vernos a la calle Mayor.",
+     "zh": "今年夏天想考驾照吗？中央驾校七月一日开设强化班。理论课在下午，实操时间由你自己选。另外，如果和朋友一起报名，两人报名费都减半。欢迎来大街找我们。"
+    }
+   ]
+  },
+  {
+   "speakers": [
+    {
+     "name": "Lautaro",
+     "gender": "m"
+    }
+   ],
+   "turns": [
+    {
+     "s": "Lautaro",
+     "text": "Hola, Mariela, te habla Lautaro, del taller. Mirá, ya revisamos el auto: los frenos están bien, el problema era la batería. Si querés, te la cambiamos hoy mismo y lo podés pasar a buscar mañana a la mañana. Eso sí, antes llamame para decirme si estás de acuerdo con el precio, ¿dale?",
+     "zh": "喂，玛丽埃拉，我是修车厂的劳塔罗。车我们已经检查了：刹车没问题，毛病出在电瓶。你愿意的话，今天就给你换，明天上午就能来取。不过换之前先给我回个电话，告诉我价格行不行，好吗？"
+    }
+   ]
+  },
+  {
+   "speakers": [
+    {
+     "name": "Guadalupe",
+     "gender": "f"
+    }
+   ],
+   "turns": [
+    {
+     "s": "Guadalupe",
+     "text": "Buenas tardes. Les informamos que este sábado el Museo de Arte Popular va a abrir hasta las once de la noche por la Noche de Museos. La entrada va a ser gratuita a partir de las siete, pero las salas del segundo piso van a estar cerradas por mantenimiento. Les recomendamos llegar temprano.",
+     "zh": "下午好。通知各位：本周六因“博物馆之夜”，民间艺术博物馆将开放至晚上十一点。七点以后免费入场，但二楼展厅因维护关闭。建议各位早点到。"
+    }
+   ]
+  },
+  {
+   "speakers": [
+    {
+     "name": "Patricia",
+     "gender": "f"
+    }
+   ],
+   "turns": [
+    {
+     "s": "Patricia",
+     "text": "¡Por fin abrimos! El restaurante La Huerta te espera desde el próximo lunes en la plaza del Carmen. Cocina de temporada con productos de la zona y menú del día por doce euros. Durante la primera semana, a todos los que vengan a cenar les invitamos al postre. Reserva por teléfono, que el local es pequeño.",
+     "zh": "我们终于开张了！“菜园”餐厅下周一起在卡门广场恭候光临。时令菜，用本地食材，每日套餐十二欧元。开业第一周，所有来吃晚饭的客人都赠送甜点。餐厅不大，请电话预订。"
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "seg": 1,
+   "stem": "¿Qué ofrece el hotel a quien reserve antes de una fecha?",
+   "options": [
+    "Una noche más gratis.",
+    "Una visita guiada por el pueblo.",
+    "Una comida sin pagar."
+   ],
+   "answer": "c",
+   "evidence": "le regalamos la cena del sábado",
+   "why": "提前预订赠送周六晚餐，即“免费的一顿饭”；导览是套餐本来就包含的，不是提前预订的优惠。"
+  },
+  {
+   "seg": 2,
+   "stem": "¿Qué ha cambiado en la reserva del coche?",
+   "options": [
+    "El día de la recogida.",
+    "El tamaño del coche.",
+    "El lugar donde se recoge."
+   ],
+   "answer": "c",
+   "evidence": "no en el aeropuerto, como usted pidió, sino en nuestra oficina de la estación de tren",
+   "why": "取车地点从机场改到火车站；日期还是原定的周五，车的尺寸也没变，只是机场没有这种车。"
+  },
+  {
+   "seg": 3,
+   "stem": "Según el anuncio, ¿cómo se puede pagar menos?",
+   "options": [
+    "Inscribiéndose con otra persona.",
+    "Haciendo las prácticas por la tarde.",
+    "Empezando el curso en julio."
+   ],
+   "answer": "a",
+   "evidence": "si te apuntas con un amigo, los dos pagáis la mitad de la matrícula",
+   "why": "和朋友一起报名报名费减半；下午是理论课时间，七月开课只是日期，都不省钱。"
+  },
+  {
+   "seg": 4,
+   "stem": "¿Qué tiene que hacer Mariela?",
+   "options": [
+    "Llamar al taller antes de la reparación.",
+    "Recoger el coche hoy mismo.",
+    "Llevar el coche para revisar los frenos."
+   ],
+   "answer": "a",
+   "evidence": "antes llamame para decirme si estás de acuerdo con el precio",
+   "why": "劳塔罗要她先回电确认价格；车明天上午才能取，不是今天；刹车已经检查过没问题。"
+  },
+  {
+   "seg": 5,
+   "stem": "¿Qué pasará el sábado en el museo?",
+   "options": [
+    "Todas las salas estarán abiertas hasta tarde.",
+    "No habrá que pagar por la noche.",
+    "Habrá actividades en el segundo piso."
+   ],
+   "answer": "b",
+   "evidence": "La entrada va a ser gratuita a partir de las siete",
+   "why": "七点以后免费入场；二楼展厅关闭，所以不是所有展厅都开放，也没有二楼的活动。"
+  },
+  {
+   "seg": 6,
+   "stem": "¿Qué regala el restaurante la primera semana?",
+   "options": [
+    "El menú del día a los primeros clientes.",
+    "El postre a quienes cenen allí.",
+    "Una bebida a quien reserve por teléfono."
+   ],
+   "answer": "b",
+   "evidence": "a todos los que vengan a cenar les invitamos al postre",
+   "why": "第一周来吃晚饭的客人送甜点；每日套餐要付十二欧元，电话预订只是因为餐厅小。"
+  }
+ ]
+}

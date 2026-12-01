@@ -1,0 +1,365 @@
+// 题库的内存镜像 + 存取。出题流程（语法 / 听力 / 阅读 / 翻译）出好题就 add，作答后 record；
+// 开始页和题库页按条件挑题、计数。第一次打开时把旧的余量回收题库和以前的成绩补进来。
+import { store } from '../db/store';
+import type { Format, Item, Level, Passage } from '../ai/model';
+import { SKILLS, skillById } from '../ai/skills';
+import { fingerprintOf } from '../ai/model';
+import { gapToItem } from '../ai/item';
+import type { Accent, ListenLevel } from '../listen/model';
+import type { ReadPaper } from '../read/model';
+import type { TransDir, TransLevel, TransSentence } from '../translate/model';
+import { loadClip } from '../listen/storage';
+import { encodeOggOpus } from '../audio/opus';
+import { backfillEntries } from './backfill';
+import { bankAll, bankDelete, bankGet, bankKeys, bankPut, bankPutMany, clipKeyOf, type BankClip } from './storage';
+import {
+  MAX_ATTEMPTS,
+  available,
+  bankId,
+  spread,
+  type BankAttempt,
+  type BankEntry,
+  type BankKind,
+  type GrammarEntry,
+  type ListenEntry,
+  type PassageEntry,
+  type ReadEntry,
+  type SourceScope,
+  type TransEntry,
+} from './model';
+
+/** 补入旧题的版本：改了补入规则时加一，下次打开再补一遍（已有的条目不覆盖） */
+const BACKFILL_VERSION = 1;
+
+type Listener = () => void;
+
+class BankStore {
+  entries = new Map<string, BankEntry>();
+  loaded = false;
+  private loading: Promise<void> | null = null;
+  private listeners = new Set<Listener>();
+  private ver = 0;
+
+  subscribe = (fn: Listener) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  version = () => this.ver;
+  private emit() {
+    this.ver++;
+    this.listeners.forEach((l) => l());
+  }
+
+  /** 打开时调用一次（在主数据载入之后）；重复调用返回同一个 Promise */
+  load(): Promise<void> {
+    if (this.loading) return this.loading;
+    this.loading = (async () => {
+      for (const e of await bankAll<BankEntry>('entries').catch(() => [] as BankEntry[])) if (e?.id && e.kind) this.entries.set(e.id, e);
+      this.loaded = true;
+      await this.migrate();
+      this.emit();
+    })();
+    return this.loading;
+  }
+
+  /** 测试用：清空内存（不动存储） */
+  reset() {
+    this.entries.clear();
+    this.loaded = false;
+    this.loading = null;
+    this.emit();
+  }
+
+  private async migrate() {
+    const done = (await bankGet<number>('meta', 'backfill').catch(() => undefined)) || 0;
+    if (done < BACKFILL_VERSION) await this.backfill();
+    else for (const b of store.bank.values()) this.addGrammar(b.item, { model: '', t: b.t, old: true });
+    store.drainLegacyBank();
+  }
+
+  /**
+   * 把以前的记录补进题库（已有的不动）。第一次打开时自动跑一次；导入备份后再跑一次（备份里的旧成绩也补进来）。
+   * 返回补进来的题数。
+   */
+  async backfill() {
+    const list = backfillEntries({
+      sessions: store.sessions,
+      aiMistakes: [...store.aiMistakes.values()],
+      legacyBank: [...store.bank.values()],
+      logs: store.logs,
+      flags: [...store.aiFlags.values()],
+      // 短文答错的空进了错题本：短文本身已经在题库里，不再拆成单题补
+      skip: new Set(this.list('passage').flatMap((e) => e.passage.gaps.map((_, i) => gapToItem(e.passage, i).id))),
+    });
+    const fresh = list.filter((e) => !this.entries.has(e.id));
+    for (const e of fresh) this.put(e);
+    await bankPut('meta', 'backfill', BACKFILL_VERSION);
+    if (fresh.length) this.emit();
+    // 旧卷子的录音还在浏览器里的（最近 5 套）：转成 Opus 存进题库
+    void this.copyOldAudio(fresh.filter((e): e is ListenEntry => e.kind === 'listen'));
+    return fresh.length;
+  }
+
+  private async copyOldAudio(list: ListenEntry[]) {
+    for (const e of list) {
+      const run = e.runs?.[0];
+      if (!run) continue;
+      for (const seg of e.content.segments) {
+        const c = await loadClip(run, seg.id).catch(() => undefined);
+        if (c) await this.putClip(e.id, seg.id, c.ogg ? { ogg: c.ogg, seconds: c.seconds } : c.wav ? { wav: c.wav, seconds: c.seconds } : null);
+      }
+    }
+  }
+
+  private put(e: BankEntry) {
+    this.entries.set(e.id, e);
+    void bankPut('entries', e.id, e);
+  }
+
+  get(id: string) {
+    return this.entries.get(id);
+  }
+  list<K extends BankKind>(kind: K): Extract<BankEntry, { kind: K }>[] {
+    return [...this.entries.values()].filter((e): e is Extract<BankEntry, { kind: K }> => e.kind === kind);
+  }
+
+  // ------------------------------------------------------------------ 入库
+
+  /** 已有同一题（同 id）时只补上缺的出题信息，不动作答记录 */
+  private upsert(e: BankEntry) {
+    const prev = this.entries.get(e.id);
+    if (prev) {
+      if (!prev.model && e.model) {
+        this.put({ ...prev, model: e.model, verifier: e.verifier, tts: e.tts } as BankEntry);
+        this.emit();
+      }
+      return prev;
+    }
+    this.put(e);
+    this.emit();
+    return e;
+  }
+
+  addGrammar(item: Item, o: { model: string; verifier?: string; t?: number; old?: boolean }) {
+    if (!item?.id || !item.text) return null;
+    const { ref: _ref, ...clean } = item;
+    const e: GrammarEntry = { id: bankId.grammar(item.id), kind: 'grammar', t: o.t ?? Date.now(), model: o.model, source: 'ai', review: item.verified ? 'pass' : 'none', attempts: [], item: clean };
+    if (o.verifier && o.verifier !== o.model) e.verifier = o.verifier;
+    if (o.old) e.old = true;
+    if (store.isFlagged(item.id)) e.flagged = Date.now();
+    return this.upsert(e);
+  }
+
+  addPassage(p: Passage, o: { paper: 4 | 8; section: string; model: string; verifier?: string }) {
+    const e: PassageEntry = {
+      id: bankId.passage(p.id),
+      kind: 'passage',
+      t: Date.now(),
+      model: o.model,
+      source: p.src ? 'article' : 'ai',
+      review: !p.verified ? 'none' : p.gaps.some((g) => g.disputed || g.unsure) ? 'split' : 'pass',
+      attempts: [],
+      paper: o.paper,
+      section: o.section,
+      passage: p,
+    };
+    if (o.verifier && o.verifier !== o.model) e.verifier = o.verifier;
+    return this.upsert(e);
+  }
+
+  addListen(e: Omit<ListenEntry, 'kind' | 'attempts' | 't' | 'audio'> & { t?: number }) {
+    return this.upsert({ ...e, kind: 'listen', attempts: [], t: e.t ?? Date.now(), audio: {} } as ListenEntry) as ListenEntry;
+  }
+
+  addRead(e: Omit<ReadEntry, 'kind' | 'attempts' | 't'>) {
+    return this.upsert({ ...e, kind: 'read', attempts: [], t: Date.now() } as ReadEntry) as ReadEntry;
+  }
+
+  addTrans(s: TransSentence, model: string) {
+    const e: TransEntry = { id: bankId.trans(s.id), kind: 'trans', t: Date.now(), model, source: s.origin === 'corpus' ? 'article' : s.origin === 'bank' ? 'import' : 'ai', attempts: [], s };
+    return this.upsert(e) as TransEntry;
+  }
+
+  /** 导入的翻译句库：没进题库的补进来（算“没做过”） */
+  syncImported(sentences: TransSentence[]) {
+    let n = 0;
+    for (const s of sentences) {
+      const id = bankId.trans(s.id);
+      if (this.entries.has(id)) continue;
+      this.put({ id, kind: 'trans', t: Date.now(), model: '', source: 'import', attempts: [], s });
+      n++;
+    }
+    if (n) this.emit();
+  }
+
+  // ------------------------------------------------------------------ 作答
+
+  record(id: string, a: BankAttempt) {
+    const e = this.entries.get(id);
+    if (!e) return;
+    this.put({ ...e, attempts: [...e.attempts, a].slice(-MAX_ATTEMPTS) } as BankEntry);
+    this.emit();
+  }
+
+  /** 算我对：最近一次改成做对 */
+  overrideLast(id: string) {
+    const e = this.entries.get(id);
+    const last = e?.attempts[e.attempts.length - 1];
+    if (!e || !last) return;
+    this.put({ ...e, attempts: [...e.attempts.slice(0, -1), { ...last, right: last.total }] } as BankEntry);
+    this.emit();
+  }
+
+  /** 听力：记下用到这一部分的卷子（复盘时按卷子找录音） */
+  addRun(id: string, run: string) {
+    const e = this.entries.get(id);
+    if (!e || e.kind !== 'listen' || e.runs?.includes(run)) return;
+    this.put({ ...e, runs: [...(e.runs || []), run].slice(-20) });
+  }
+
+  setVoices(id: string, voices: Record<string, Record<string, string>>) {
+    const e = this.entries.get(id);
+    if (e?.kind === 'listen') this.put({ ...e, voices });
+  }
+
+  flag(id: string, reason?: string) {
+    const e = this.entries.get(id);
+    if (!e || e.flagged) return;
+    this.put({ ...e, flagged: Date.now(), ...(reason ? { flagReason: reason } : {}) } as BankEntry);
+    this.emit();
+  }
+  unflag(id: string) {
+    const e = this.entries.get(id);
+    if (!e?.flagged) return;
+    const { flagged: _f, flagReason: _r, ...rest } = e;
+    this.put(rest as BankEntry);
+    this.emit();
+  }
+
+  /** 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息 */
+  /** 等写进存储才返回：导入后马上刷新也不会丢 */
+  async merge(list: BankEntry[]) {
+    let added = 0;
+    let merged = 0;
+    const rows: [string, BankEntry][] = [];
+    for (const e of list) {
+      if (!e?.id || !e.kind || !Array.isArray(e.attempts)) continue;
+      const prev = this.entries.get(e.id);
+      if (!prev) {
+        this.entries.set(e.id, e);
+        rows.push([e.id, e]);
+        added++;
+        continue;
+      }
+      const key = (a: BankAttempt) => `${a.t}|${a.right}|${a.total}|${a.score ?? ''}`;
+      const have = new Set(prev.attempts.map(key));
+      const attempts = [...prev.attempts, ...e.attempts.filter((a) => !have.has(key(a)))].sort((a, b) => a.t - b.t).slice(-MAX_ATTEMPTS);
+      const next = { ...prev, attempts, model: prev.model || e.model, t: Math.min(prev.t, e.t) } as BankEntry;
+      if (e.flagged && !prev.flagged) next.flagged = e.flagged;
+      this.entries.set(next.id, next);
+      rows.push([next.id, next]);
+      merged++;
+    }
+    this.emit();
+    await bankPutMany('entries', rows);
+    return { added, merged };
+  }
+
+  /** 清空所有数据时：题库连同录音一起清掉 */
+  async clearAll() {
+    for (const id of await bankKeys('entries')) await bankDelete('entries', id);
+    for (const k of await bankKeys('audio')) await bankDelete('audio', k);
+    this.entries.clear();
+    this.emit();
+  }
+
+  async remove(ids: string[]) {
+    const gone = new Set<string>();
+    for (const id of ids) {
+      if (!this.entries.delete(id)) continue;
+      gone.add(id);
+      await bankDelete('entries', id);
+    }
+    if (!gone.size) return;
+    this.emit();
+    for (const k of await bankKeys('audio')) if (gone.has(k.slice(0, k.lastIndexOf('/')))) await bankDelete('audio', k);
+  }
+
+  // ------------------------------------------------------------------ 录音
+
+  /** 存一段录音：能编码就转成 Opus */
+  async putClip(id: string, segId: string, clip: BankClip | null) {
+    if (!clip) return;
+    let c = clip;
+    if (!c.ogg && c.wav) {
+      const ogg = await encodeOggOpus(c.wav).catch(() => null);
+      if (ogg) c = { ogg, seconds: c.seconds };
+    }
+    await bankPut('audio', clipKeyOf(id, segId), c);
+    const e = this.entries.get(id);
+    if (e?.kind === 'listen' && e.audio[segId] !== c.seconds) {
+      this.put({ ...e, audio: { ...e.audio, [segId]: c.seconds } });
+      this.emit();
+    }
+  }
+  getClip(id: string, segId: string) {
+    return bankGet<BankClip>('audio', clipKeyOf(id, segId));
+  }
+  /** 旧卷子的录音被浏览器清掉后：从题库里找 */
+  async clipForRun(runId: string, segId: string): Promise<BankClip | undefined> {
+    if (!this.loaded) await this.load();
+    for (const e of this.entries.values()) {
+      if (e.kind !== 'listen' || !e.runs?.includes(runId) || !(segId in e.audio)) continue;
+      const c = await this.getClip(e.id, segId);
+      if (c) return c;
+    }
+    return undefined;
+  }
+
+  // ------------------------------------------------------------------ 挑题
+
+  /** 语法单题的候选：级别（专四只要专四题；专八两种都行）、考点、题型 */
+  grammarPool(o: { level: Level; skills?: string[] | null; formats?: Format[]; exam?: boolean }, scope: SourceScope, now = Date.now()) {
+    const skills = o.skills ? new Set(o.skills) : null;
+    return this.list('grammar').filter((e) => {
+      const it = e.item;
+      if (o.level === 4 && it.level !== 4) return false;
+      if (store.isFlagged(it.id) || !available(e, scope, now)) return false;
+      if (o.exam) {
+        const sk = skillById(it.skill);
+        return it.format === 'choice' && !!sk && sk.weight[o.level] > 0;
+      }
+      if (skills && !skills.has(it.skill)) return false;
+      if (!o.formats?.length || o.formats.includes(it.format)) return true;
+      // 考点不支持所选题型时，出题用的是它的第一个题型
+      const sk = skillById(it.skill);
+      return !!sk && !sk.formats.some((f) => o.formats!.includes(f)) && sk.formats[0] === it.format;
+    });
+  }
+
+  pickGrammar(o: Parameters<BankStore['grammarPool']>[0] & { n: number; exclude?: Set<string> }, scope: SourceScope): Item[] {
+    const pool = this.grammarPool(o, scope).filter((e) => !o.exclude?.has(e.item.id));
+    return spread(pool, (e) => fingerprintOf(e.item), o.n).map((e) => e.item);
+  }
+
+  passagePool(o: { paper: 4 | 8; section: string; size: number; corpus: boolean }, scope: SourceScope, now = Date.now()) {
+    return this.list('passage').filter((e) => e.paper === o.paper && e.section === o.section && e.passage.gaps.length === o.size && !!e.passage.src === o.corpus && available(e, scope, now));
+  }
+
+  listenPool(o: { level: ListenLevel; task: string; accent: Accent }, scope: SourceScope, now = Date.now()) {
+    return this.list('listen').filter((e) => e.level === o.level && e.task === o.task && (o.accent === 'mix' || e.accent === 'es') && available(e, scope, now));
+  }
+
+  readPool(o: { paper: ReadPaper; task: string }, scope: SourceScope, now = Date.now()) {
+    return this.list('read').filter((e) => e.paper === o.paper && e.task === o.task && available(e, scope, now));
+  }
+
+  transPool(o: { dir: TransDir; level: TransLevel; topics: string[] }, scope: SourceScope, now = Date.now()) {
+    return this.list('trans').filter((e) => e.s.dir === o.dir && e.s.level === o.level && (!o.topics.length || o.topics.includes(e.s.topic)) && available(e, scope, now));
+  }
+}
+
+export const bank = new BankStore();
+
+/** 考试卷别 → 能出的考点（显示用） */
+export const examSkillIds = (level: Level) => SKILLS.filter((s) => s.weight[level] > 0 && s.formats.includes('choice')).map((s) => s.id);

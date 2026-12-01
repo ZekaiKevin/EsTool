@@ -1,0 +1,117 @@
+# 听力任务包：话题池与名字池（派单用）
+
+TOPICS = {
+    'A2-T1': [
+        'comprar fruta en el mercado', 'elegir un regalo para un amigo', 'pedir algo en una cafetería', 'reservar mesa en un restaurante',
+        'quedar para ir al cine', 'preguntar cómo llegar a la estación', 'comprar un billete de tren', 'en la farmacia',
+        'en la consulta del médico', 'alquilar una bicicleta', 'en la biblioteca del instituto', 'hablar con la profesora sobre un examen',
+        'apuntarse a un curso de baile', 'comprar ropa: la talla y el color', 'comprar zapatos', 'en la peluquería',
+        'buscar un producto en el supermercado', 'pagar en la caja', 'organizar una cena en casa', 'planear una excursión al campo',
+        'decidir qué ropa llevar según el tiempo', 'buscar unas llaves perdidas', 'en la recepción de un hotel', 'enviar un paquete en correos',
+        'el horario del gimnasio', 'en la panadería', 'comprar un móvil', 'en un taxi', 'en la parada del autobús',
+        'visitar un piso para alquilar', 'hablar con un vecino', 'preparar una fiesta de cumpleaños', 'comprar entradas para un concierto',
+        'en la taquilla de un museo', 'en la oficina de turismo', 'elegir horario en una escuela de idiomas', 'comprar flores',
+        'llevar el coche al taller', 'pedir comida a domicilio', 'en el dentista', 'en la piscina municipal', 'facturar la maleta en el aeropuerto',
+        'en un mercadillo', 'cuidar al perro de un amigo', 'cambiar un producto en una tienda', 'buscar un regalo para la madre',
+    ],
+    'A2-T2': [
+        'una tienda que abre', 'las rebajas de unos grandes almacenes', 'el tráfico en la ciudad', 'el tiempo del fin de semana',
+        'un concierto gratuito en la plaza', 'una exposición de fotografía', 'un curso gratuito de informática', 'un mercado de segunda mano',
+        'una carrera popular', 'el horario de verano de la piscina', 'la feria del libro', 'un cine de verano al aire libre',
+        'un nuevo autobús nocturno', 'una oferta de un supermercado', 'la inauguración de un parque', 'un festival de cine infantil',
+        'unas obras en una calle del centro', 'el nuevo horario de la biblioteca', 'un concurso de cocina', 'la fiesta del barrio',
+        'una campaña de donación de sangre', 'una oferta de viajes', 'un restaurante que abre', 'un taller de manualidades para niños',
+        'una oferta de empleo en unos almacenes', 'el museo cierra por obras', 'un partido de fútbol benéfico', 'una feria de artesanía',
+        'una escuela de música nueva', 'el circo llega a la ciudad', 'un descuento para estudiantes en el transporte', 'un concurso de fotografía',
+        'la semana de la salud', 'un mercado de productos ecológicos', 'una visita guiada gratuita', 'una tienda de bicicletas',
+    ],
+    'A2-T3': [
+        'las vacaciones del verano pasado', 'un cambio de casa', 'un trabajo nuevo', 'los planes del fin de semana', 'un curso que empiezan',
+        'la familia', 'las compras de Navidad', 'la boda de un amigo', 'un nuevo compañero de piso', 'la vuelta de un viaje',
+        'la rutina diaria', 'la comida sana', 'los deportes que practican', 'una mascota nueva', 'una visita al médico',
+        'las clases de inglés', 'el cumpleaños de una amiga', 'un concierto al que fueron', 'la ropa que han comprado', 'los planes para el verano',
+        'un examen importante', 'el barrio donde viven', 'una película que han visto', 'los domingos', 'un fin de semana en la montaña',
+        'las fiestas del pueblo', 'el primer día en un trabajo', 'una cena en un restaurante nuevo', 'un regalo especial', 'las tareas de la casa',
+    ],
+    'A2-T4': [
+        'un mensaje para cambiar una cita', 'megafonía de un supermercado', 'un aviso en la estación de tren', 'un mensaje de la consulta del dentista',
+        'publicidad de una academia de idiomas', 'un mensaje de una amiga', 'instrucciones en un museo', 'un aviso del ayuntamiento',
+        'un mensaje del taller mecánico', 'megafonía de un aeropuerto', 'un mensaje de la escuela de los niños', 'publicidad de un gimnasio',
+        'un aviso en unos grandes almacenes', 'un mensaje de un compañero de trabajo', 'un mensaje de la tintorería', 'megafonía de un estadio',
+        'publicidad de una pizzería', 'un aviso en el metro', 'un mensaje del dueño del piso', 'un mensaje de una tienda: el pedido ha llegado',
+        'megafonía en un tren', 'un aviso en la piscina', 'publicidad de una agencia de viajes', 'un mensaje de la biblioteca',
+        'un mensaje de un hermano', 'un aviso en un hospital', 'megafonía en un barco', 'un mensaje de una peluquería',
+        'publicidad de una tienda de muebles', 'un aviso en un camping', 'un mensaje de un restaurante sobre una reserva',
+        'megafonía de un centro comercial: un niño perdido', 'un mensaje de una empresa de mensajería', 'un aviso en un parque de atracciones',
+        'un mensaje del médico de familia', 'publicidad de una frutería',
+    ],
+    'B1-T1': [
+        'una oferta de un gimnasio', 'un amigo que cambia una cita', 'un aviso en un centro comercial', 'una academia de idiomas',
+        'un museo con horario especial', 'una clínica que confirma una cita', 'un viaje organizado', 'una tienda de muebles',
+        'un festival de música', 'cambios en el transporte público', 'un curso de cocina', 'una biblioteca municipal',
+        'un mensaje del dueño de un piso', 'una empresa que llama para una entrevista', 'una asociación que busca voluntarios', 'un restaurante que abre',
+        'un compañero de clase y un trabajo en grupo', 'una compañía aérea: un vuelo con retraso', 'un hotel con una oferta de fin de semana',
+        'un banco que cambia sus horarios', 'una inmobiliaria', 'un mensaje de la madre', 'un aviso de la comunidad de vecinos',
+        'un teatro que cambia la fecha de una función', 'una tienda de electrónica: devolver un producto', 'un campamento de verano para niños',
+        'un servicio de alquiler de coches', 'una amiga que pide un favor', 'una feria de empleo', 'las normas de un parque natural',
+        'una autoescuela', 'un taller que llama por una reparación', 'una campaña de reciclaje', 'el plazo de matrícula de la universidad',
+        'un supermercado con servicio a domicilio', 'un balneario con descuento', 'un jefe que cambia una reunión', 'un concurso de fotografía',
+        'una compañía de teléfono', 'un mercado de productos locales',
+    ],
+    'B1-T2': [
+        'dejó su trabajo en un banco para dedicarse a la fotografía', 'vivió un año en el extranjero con una beca', 'abrió una pequeña librería con cafetería',
+        'aprendió un oficio tradicional: la cerámica', 'hizo un viaje largo en bicicleta', 'volvió a estudiar de adulto',
+        'se mudó del campo a una gran ciudad', 'dejó la ciudad para vivir en un pueblo', 'trabajó como voluntario en un hospital',
+        'aprendió a nadar de mayor', 'perdió el miedo a hablar en público', 'creó un huerto urbano con sus vecinos',
+        'trabajó una temporada en un crucero', 'cuidó de sus abuelos durante un año', 'empezó a correr maratones',
+        'cambió de carrera en la universidad', 'vivió con una familia de acogida en otro país', 'organizó la boda de su hermana',
+        'aprendió a tocar un instrumento', 'trabajó de guía turístico en verano', 'arregló la vieja casa de su familia',
+        'adoptó un perro de un refugio', 'participó en un intercambio de estudiantes', 'encontró trabajo gracias a una afición',
+        'hizo el Camino de Santiago', 'trabajó en la cocina de un restaurante tradicional', 'empezó un canal de vídeos de cocina',
+        'dio clases de idiomas como voluntario', 'pasó un invierno en un pueblo de montaña', 'aprendió carpintería y montó un taller',
+    ],
+    # B1-T3：每条新闻一个类别
+    'B1-T3': [
+        'sociedad', 'el tiempo', 'cultura', 'empleo', 'transporte', 'deportes', 'medio ambiente', 'tecnología',
+        'salud', 'educación', 'turismo', 'consumo', 'ciencia', 'vivienda', 'gastronomía',
+    ],
+    # B1-T4：整组一个共同话题
+    'B1-T4': [
+        'una celebración especial', 'un viaje que salió mal', 'su primer trabajo', 'una mudanza', 'un regalo inolvidable',
+        'un día en que se perdió', 'una comida que salió fatal', 'un malentendido con otro idioma', 'su primer viaje en avión',
+        'un vecino peculiar', 'una entrevista de trabajo', 'un concierto inolvidable', 'una avería en la carretera', 'un examen importante',
+        'una noche sin dormir', 'una mascota', 'una boda', 'algo que perdió y encontró', 'una fiesta sorpresa', 'el primer día de clase',
+        'un encuentro casual con un viejo amigo', 'unas vacaciones en la playa', 'un error en el trabajo', 'aprender a conducir',
+        'una tormenta', 'un día de compras', 'una visita al médico', 'una primera cita', 'un partido memorable', 'una excursión a la montaña',
+    ],
+    'B1-T5': [
+        'un viaje reciente', 'los estudios', 'un cambio de trabajo', 'la salud y el deporte', 'una reunión familiar', 'los planes del verano',
+        'buscar piso', 'una serie que están viendo', 'un curso en línea', 'organizar una fiesta', 'trabajar desde casa', 'un restaurante nuevo',
+        'las redes sociales', 'comprar un coche', 'el voluntariado', 'un concierto', 'vivir en un pueblo o en la ciudad', 'un compañero de trabajo',
+        'un viaje de trabajo', 'aprender a cocinar', 'una boda', 'una mascota', 'unas clases de baile', 'reciclar en casa', 'un libro',
+        'cómo ir al trabajo', 'una entrevista de trabajo', 'unas vacaciones en la nieve', 'una visita a los abuelos', 'una exposición',
+    ],
+}
+
+NAMES = {
+    'es-ES': {
+        'm': ['Javier', 'Sergio', 'Álvaro', 'Pablo', 'Daniel', 'Adrián', 'Hugo', 'Rubén', 'Marcos', 'Iván', 'Óscar', 'Jorge', 'Raúl', 'Alberto',
+              'Nacho', 'Gonzalo', 'Íñigo', 'Jaime', 'Víctor', 'Mario', 'Diego', 'Andrés', 'Luis', 'Manuel', 'Antonio', 'Fernando', 'Ramón',
+              'Enrique', 'Tomás', 'Rafael', 'Alejandro', 'Carlos', 'Miguel', 'Juan', 'Pedro', 'Héctor'],
+        'f': ['Lucía', 'Marta', 'Elena', 'Carmen', 'Laura', 'Paula', 'Irene', 'Nuria', 'Sara', 'Cristina', 'Raquel', 'Silvia', 'Beatriz', 'Pilar',
+              'Rocío', 'Alicia', 'Inés', 'Teresa', 'Ana', 'Julia', 'Noelia', 'Lorena', 'Begoña', 'Sonia', 'Patricia', 'Natalia', 'Clara', 'Eva',
+              'Mercedes', 'Rosa', 'María', 'Isabel', 'Marina', 'Celia', 'Blanca', 'Susana'],
+    },
+    'es-MX': {
+        'm': ['Alejandro', 'Rodrigo', 'Emiliano', 'Arturo', 'Ricardo', 'Gerardo', 'Héctor', 'Mauricio', 'Eduardo', 'Rogelio', 'Armando', 'Ulises'],
+        'f': ['Guadalupe', 'Ximena', 'Fernanda', 'Daniela', 'Valeria', 'Mariana', 'Paola', 'Itzel', 'Regina', 'Verónica', 'Adriana', 'Gabriela'],
+    },
+    'es-AR': {
+        'm': ['Facundo', 'Matías', 'Agustín', 'Nicolás', 'Federico', 'Martín', 'Lautaro', 'Joaquín', 'Ezequiel', 'Leandro', 'Gastón', 'Hernán'],
+        'f': ['Agustina', 'Florencia', 'Camila', 'Micaela', 'Carolina', 'Valentina', 'Julieta', 'Belén', 'Romina', 'Milagros', 'Lucila', 'Mariela'],
+    },
+    'es-CO': {
+        'm': ['Felipe', 'Camilo', 'Julián', 'Sebastián', 'Esteban', 'Mauricio', 'Hernando', 'Jairo', 'Fabián', 'Germán', 'Wilson', 'Duván'],
+        'f': ['Catalina', 'Juliana', 'Manuela', 'Natalia', 'Ángela', 'Paola', 'Liliana', 'Viviana', 'Marcela', 'Yolanda', 'Lorena', 'Tatiana'],
+    },
+}
