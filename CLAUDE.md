@@ -42,7 +42,7 @@ tsc 噪音过滤：`npx tsc --noEmit 2>&1 | grep "^src\|^tests" | grep -v "TS702
 - `src/features/*`：各页面。`src/app`：路由和外壳。
 
 ## 题库数据与工具
-- `data/语法题库-3511题.json`、`data/听力题库-270份.json`、`data/阅读题库-420份.json`、`data/翻译题库-960句.json`：题库导入文件（设置 → 题库 → 导入题库）。阅读、翻译第 1 批由 gemini-neon 出题，没做复核；专四、专八和 A2 Tarea 4 的选择题正确项偏长（最长项是答案的比例 57–76%）。
+- `data/语法题库-3511题.json`、`data/听力题库-270份.json`、`data/阅读题库-420份.json`、`data/翻译题库-960句.json`：题库导入文件（设置 → 题库 → 导入题库）。阅读、翻译第 1 批由 gemini-neon 出题，没做复核；阅读选择题正确项偏长的 441 题已用修改包改过（最长项是答案的比例降到 27–37%）。
 - `tools/listen-bank/`：听力题库任务包流水线（Antigravity 里的模型按派单表出题 → 检查脚本 → 盲答复核 → 转成导入文件），见该目录 README。
 - `tools/read-bank/`、`tools/trans-bank/`：阅读（7 包）、翻译（4 包）题库任务包，流程同听力；阅读盲答复核，翻译逐句审校。转换用软件自己的 `normalizeRead` / `parseGenObject`（`tools/ts-load.cjs` 加载 src/lib）。`tools/bank_import_test.mjs` 在真实页面里导入并从题库开练。任务包生成在 `tools/packs/<listen|read|trans>/`（不进仓库）。
 - 语法题外部格式 `{format:'xiyu-grammar', version:1, model, skill, items:[…]}`，经 `normalizeItem` 和过滤器（相似度、选项长度泄题、ra/se 冲突）转换；当时的转换脚本没有保留，需要时按这些函数重写。
