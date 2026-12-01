@@ -1,11 +1,14 @@
 // 翻译任务包 → xiyu-bank 导入文件（用软件自己的 parseGenObject 转换，和现场出题存进题库的格式一样）
 // 审校标了问题、写题的对话既没改也没答复的句子不收。
-// 用法：node convert.cjs <项目目录> <输出文件> <任务包目录…>
+// 用法：node convert.cjs [--model=名字] <项目目录> <输出文件> <任务包目录…>
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const [project, outFile, ...packs] = process.argv.slice(2);
+// --model=名字：统一改写条目的模型名（不写就用输出文件里的 model）
+const argv = process.argv.slice(2);
+const MODEL = (argv.find((a) => a.startsWith('--model=')) || '').slice(8).trim();
+const [project, outFile, ...packs] = argv.filter((a) => !a.startsWith('--model='));
 const load = require('../ts-load.cjs')(project);
 const { parseGenObject } = load('translate/prompt');
 const { TOPICS } = load('translate/model');
@@ -51,7 +54,7 @@ for (const dir of packs) {
       const id = bankId.trans(s.id);
       if (seen.has(id)) { r.dup++; continue; }
       seen.add(id);
-      const model = String(raw.model || '').trim();
+      const model = MODEL || String(raw.model || '').trim();
       const verifier = rv.state === 'fresh' && rv.model && rv.model !== model ? { verifier: rv.model } : {};
       entries.push({ id, kind: 'trans', t: base + order++ * 1000, model, ...verifier, source: 'ai', attempts: [], s });
       r.sentences++;

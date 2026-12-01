@@ -27,9 +27,14 @@ await page.waitForFunction(() => window.__xiyu?.bank);
 await page.evaluate(() => window.__xiyu.store.updateSettings({ ai: { baseUrl: 'https://mock.test/v1', protocol: 'openai', model: 'mock-model', apiKey: 'sk-test', rememberKey: false } }));
 
 const want = {};
+const snippets = { read: [], trans: [] }; // 用来确认页面上显示的是导入的内容
 for (const f of files) {
   const data = JSON.parse(fs.readFileSync(f, 'utf8'));
-  for (const e of data.entries) want[e.kind] = (want[e.kind] || 0) + 1;
+  for (const e of data.entries) {
+    want[e.kind] = (want[e.kind] || 0) + 1;
+    if (e.kind === 'read' && e.paper === 'EEE4') snippets.read.push(e.content.texts[0].body.replace(/⟦[^⟧]*⟧/g, ' ').split(/\s+/).slice(0, 6).join(' '));
+    if (e.kind === 'trans' && e.s.dir === 'zh-es' && e.s.level === 4) snippets.trans.push(e.s.src);
+  }
   await page.goto(`${url}#/settings`);
   await page.waitForSelector('#bank-section');
   await page.locator('[data-testid=bank-file]').setInputFiles({ name: path.basename(f), mimeType: 'application/json', buffer: fs.readFileSync(f) });
@@ -58,7 +63,8 @@ if (want.read) {
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${shotDir}/read-exam.png`, fullPage: false });
   const body = await page.locator('main').innerText();
-  assert(/El vecino|La familia/.test(body), 'reading text should render');
+  const flat = body.replace(/\s+/g, ' ');
+  assert(snippets.read.some((x) => flat.includes(x)), 'reading text should come from the imported bank');
   console.log('read exam ok; generation calls', calls);
   assert(calls === 0, 'reading should not call AI');
 }
@@ -73,7 +79,7 @@ if (want.trans) {
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${shotDir}/trans-quiz.png` });
   const body = await page.locator('main').innerText();
-  assert(/小王|要不是/.test(body), 'translation sentence should render');
+  assert(snippets.trans.some((x) => body.includes(x)), 'translation sentence should come from the imported bank');
   console.log('trans quiz ok; generation calls', calls);
   assert(calls === 0, 'translation should not call AI');
 }

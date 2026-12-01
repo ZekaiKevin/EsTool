@@ -6,7 +6,7 @@
 1. `python3 build.py`：从软件导出考点和长度要求（`export_spec.cjs` → `spec.json`），按 `pools.py` 的细分考点、场景生成 4 个任务包（`../packs/trans/*.zip`）。每个包里有 `派单表.json`（每份一个考点，10 句各自的细分点和场景，随机种子固定）、`提示词.md`、`审校提示词.md`、`check_trans.py`。
 2. 每个包交给一个 Antigravity 对话（可以同时开）：读 `提示词.md` → 写 `输出/<编号>.json` → 跑 `check_trans.py` 直到 0 错误。
 3. 可选的审校：新对话读 `审校提示词.md`，`--blind` 生成审校单，逐句写 `复核/审校/<编号>.json`，`--compare` 汇总到 `复核/问题.md`；写题的对话改句子，或在 `复核/答复/<编号>.json` 写理由。
-4. `node convert.cjs <项目目录> <输出.json> <任务包目录…>`：用软件自己的 `parseGenObject` 转成 `xiyu-bank` 导入文件（条目 id `t:<方向>:<原句>`，和现场出题一样）。审校标了问题、既没改也没答复的句子不收。
+4. `node convert.cjs [--model=名字] <项目目录> <输出.json> <任务包目录…>`（`--model=` 统一改写条目的模型名，不写就用输出文件里的 model）：用软件自己的 `parseGenObject` 转成 `xiyu-bank` 导入文件（条目 id `t:<方向>:<原句>`，和现场出题一样）。审校标了问题、既没改也没答复的句子不收。
 5. `node ../bank_import_test.mjs <dist/index.html> <截图目录> <导入文件…>`：在真实页面里导入、刷新、从题库开一组翻译。
 
 `test_fill.py <临时目录> [K]` 给每个包的前 K 份写假内容（第 1 句用提示词里的示范句），测检查脚本、审校和转换。

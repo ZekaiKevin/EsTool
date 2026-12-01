@@ -1,10 +1,13 @@
 // 阅读任务包 → xiyu-bank 导入文件（用软件自己的 normalizeRead 转换，和现场出题存进题库的格式一样）
-// 用法：node convert.cjs <项目目录> <输出文件> <任务包目录…>
+// 用法：node convert.cjs [--model=名字] <项目目录> <输出文件> <任务包目录…>
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const [project, outFile, ...packs] = process.argv.slice(2);
+// --model=名字：统一改写条目的模型名（不写就用输出文件里的 model）
+const argv = process.argv.slice(2);
+const MODEL = (argv.find((a) => a.startsWith('--model=')) || '').slice(8).trim();
+const [project, outFile, ...packs] = argv.filter((a) => !a.startsWith('--model='));
 const load = require('../ts-load.cjs')(project);
 const { normalizeRead, ReadInvalid } = load('read/parse');
 const { taskById, KEYS, LETTERS } = load('read/model');
@@ -98,7 +101,7 @@ for (const dir of packs) {
     const review = reviewOfQs(c.qs, !reviewed, true);
     if (reviewed) r.reviewed++;
     if (review === 'split') r.split++;
-    const model = String(raw.model || '').trim();
+    const model = MODEL || String(raw.model || '').trim();
     entries.push({
       id: `r:ag${plan.batch}-${slot.slot}`,
       kind: 'read',
