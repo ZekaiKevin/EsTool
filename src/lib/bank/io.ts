@@ -1,15 +1,18 @@
 // 题库的导出 / 导入。题库不进每天的备份（会越来越大），单独存：
-//   存档文件夹里的 题库/语法.json、听力.json、阅读.json、翻译.json，听力录音在 题库/录音/<条目>/<段>.ogg
+//   存档文件夹里的 题库/语法.json、听力.json、阅读.json、翻译.json、期末听力.json，录音在 题库/录音/<条目>/<段>.ogg
 //   设置页“导出题库”下载一个 JSON（不含录音）
 // 导入时认这两种：选 JSON 文件，或者选整个“题库”文件夹（连录音一起）。
 import { bank } from './store';
 import type { BankClip } from './storage';
 import type { BankEntry, BankKind } from './model';
+import { clipsOf, normalizeFinalContent, type FinalContent } from '../final/model';
+
+const finalClipIds = (c: FinalContent) => [...clipsOf(c, 'mc'), ...clipsOf(c, 'ty'), ...clipsOf(c, 'dc')];
 
 export interface BankFile {
   format: 'xiyu-bank';
   version: 1;
-  kind: 'all' | 'grammar' | 'listen' | 'read' | 'trans';
+  kind: 'all' | 'grammar' | 'listen' | 'read' | 'trans' | 'final';
   exportedAt: string;
   entries: BankEntry[];
 }
@@ -20,6 +23,7 @@ export const BANK_FILES: { name: string; kind: BankFile['kind']; kinds: BankKind
   { name: '听力.json', kind: 'listen', kinds: ['listen'] },
   { name: '阅读.json', kind: 'read', kinds: ['read'] },
   { name: '翻译.json', kind: 'trans', kinds: ['trans'] },
+  { name: '期末听力.json', kind: 'final', kinds: ['final'] },
 ];
 
 export const bankFile = (kind: BankFile['kind'], entries: BankEntry[]): BankFile => ({ format: 'xiyu-bank', version: 1, kind, exportedAt: new Date().toISOString(), entries });
@@ -48,9 +52,20 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
         bad++;
         continue;
       }
+      // 期末听力：内容不对的整条跳过
+      const entries = data.entries.filter((e) => {
+        if (e?.kind !== 'final') return true;
+        try {
+          e.content = normalizeFinalContent(e.content);
+          return /^f:/.test(e.id) && Number.isFinite(e.set);
+        } catch {
+          bad++;
+          return false;
+        }
+      });
       // 录音要跟着文件进来才算有：先清空，导入录音时再按原来的秒数补上
-      for (const e of data.entries) if (e.kind === 'listen') seconds.set(e.id, e.audio || {});
-      const r = await bank.merge(data.entries.map((e) => (e.kind === 'listen' ? { ...e, audio: {} } : e)));
+      for (const e of entries) if (e.kind === 'listen' || e.kind === 'final') seconds.set(e.id, e.audio || {});
+      const r = await bank.merge(entries.map((e) => (e.kind === 'listen' || e.kind === 'final' ? { ...e, audio: {} } : e)));
       added += r.added;
       merged += r.merged;
     } catch {
@@ -59,15 +74,15 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
   }
   // 录音：…/录音/<条目文件夹>/<段 id>.ogg
   const byDir = new Map<string, BankEntry>();
-  for (const e of bank.list('listen')) byDir.set(audioDirOf(e.id), e);
+  for (const e of [...bank.list('listen'), ...bank.list('final')]) byDir.set(audioDirOf(e.id), e);
   let clips = 0;
   for (const f of audio) {
     const path = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).split('/');
     if (path.length < 2) continue;
     const e = byDir.get(path[path.length - 2]);
-    if (!e || e.kind !== 'listen') continue;
+    if (!e || (e.kind !== 'listen' && e.kind !== 'final')) continue;
     const seg = path[path.length - 1].replace(/\.(ogg|wav)$/i, '');
-    if (!e.content.segments.some((g) => g.id === seg)) continue;
+    if (e.kind === 'listen' ? !e.content.segments.some((g) => g.id === seg) : !finalClipIds(e.content).includes(seg)) continue;
     const data = new Uint8Array(await f.arrayBuffer());
     const sec = seconds.get(e.id)?.[seg] ?? e.audio[seg] ?? 0;
     const clip: BankClip = /\.ogg$/i.test(f.name) ? { ogg: data, seconds: sec } : { wav: data, seconds: sec };

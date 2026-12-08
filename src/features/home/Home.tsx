@@ -236,7 +236,7 @@ export const Home = () => {
             { to: '/vocab', word: 'despertarse', name: '单词默写', foot: lib.lessons.length ? `第 ${lib.lessons[0]}–${lib.lessons[lib.lessons.length - 1]} 课 · ${lib.words.length.toLocaleString()} 词` : '暂无单词' },
             { to: '/verb', word: 'advirtamos', name: '变位特训', foot: `${verbCount} 个动词 · ${TENSES.length} 种时态` },
             { to: '/grammar', word: 'se casó ___', name: '语法练习', foot: 'AI 生成 · 专四 / 专八' },
-            { to: '/listen', word: '¿Me oyes?', name: '听力', foot: lastListen ? `DELE A2 / B1 · 上次 ${lastListen.right} / ${lastListen.total}` : 'DELE A2 / B1' },
+            { to: '/listen', word: '¿Me oyes?', name: '听力', foot: lastListen ? `DELE A2 / B1 · 上次 ${lastListen.right} / ${lastListen.total}` : 'DELE A2 / B1 · 期末' },
             { to: '/read', word: 'según el autor', name: '阅读', foot: `DELE / 专四 / 专八${corpusN ? ` · 语料库 ${corpusN} 篇` : ''}` },
             { to: '/translate', word: 'si hubiera…', name: '翻译', foot: `中译西 / 西译中${bankN ? ` · 题库 ${bankN} 题` : ''}` },
           ].map((c) => (

@@ -25,6 +25,7 @@ export const PartsCard = ({
   total,
   minutes,
   points,
+  unit = '题',
 }: {
   headingId: string;
   parts: Part[];
@@ -40,6 +41,8 @@ export const PartsCard = ({
   /** 整套限时 */
   minutes?: number | null;
   total?: number;
+  /** 每行和合计的单位：题数，或者直接按分（questions 填分值） */
+  unit?: '题' | '分';
 }) => {
   const all = total ?? parts.reduce((n, p) => n + p.questions, 0);
   const pick = scope === 'pick';
@@ -115,7 +118,7 @@ export const PartsCard = ({
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                   <span className="bar-grow block h-full rounded-full bg-accent" style={{ width: `${Math.round((t.questions / all) * 100)}%` }} />
                 </span>
-                <span className="tabular min-w-14 text-right font-mono text-[13px] font-semibold text-ink-2">{t.questions} 题</span>
+                <span className="tabular min-w-14 text-right font-mono text-[13px] font-semibold text-ink-2">{t.questions} {unit}</span>
               </span>
             </div>
           );
@@ -128,9 +131,9 @@ export const PartsCard = ({
             ? chosen.length
               ? minutes
                 ? `${chosenQ} 题 · 约 ${Math.max(1, Math.round((minutes * chosenQ) / all))} 分钟`
-                : `${chosen.length} 部分 · ${chosenQ} 题`
+                : `${chosen.length} 部分 · ${chosenQ} ${unit}`
               : '未选'
-            : `${all} 题${points != null ? ` ${points} 分` : ''}${minutes ? ` · ${minutes} 分钟` : ''}`}
+            : `${all} ${unit}${points != null ? ` ${points} 分` : ''}${minutes ? ` · ${minutes} 分钟` : ''}`}
         </span>
       </div>
     </Card>

@@ -297,7 +297,7 @@ class BankStore {
     }
     await bankPut('audio', clipKeyOf(id, segId), c);
     const e = this.entries.get(id);
-    if (e?.kind === 'listen' && e.audio[segId] !== c.seconds) {
+    if ((e?.kind === 'listen' || e?.kind === 'final') && e.audio[segId] !== c.seconds) {
       this.put({ ...e, audio: { ...e.audio, [segId]: c.seconds } });
       this.emit();
     }

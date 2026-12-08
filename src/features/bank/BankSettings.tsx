@@ -18,7 +18,7 @@ export const BankSettings = () => {
   }, []);
   const all = [...bank.entries.values()];
   const n = (k: string[]) => all.filter((e) => k.includes(e.kind)).length;
-  const clips = bank.list('listen').reduce((k, e) => k + Object.keys(e.audio).length, 0);
+  const clips = [...bank.list('listen'), ...bank.list('final')].reduce((k, e) => k + Object.keys(e.audio).length, 0);
 
   const onFiles = async (list: FileList | null, input: HTMLInputElement | null) => {
     const files = [...(list || [])];
@@ -43,6 +43,7 @@ export const BankSettings = () => {
           <dt className="text-ink-3">分布</dt>
           <dd className="m-0 text-ink-2">
             语法 {n(['grammar', 'passage'])}，听力 {n(['listen'])}，阅读 {n(['read'])}，翻译 {n(['trans'])}
+            {n(['final']) > 0 && `，期末听力 ${n(['final'])} 套`}
           </dd>
           {clips > 0 && (
             <>

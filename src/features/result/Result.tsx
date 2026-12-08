@@ -12,6 +12,7 @@ import { ExamReport } from '../grammar/ExamReport';
 import { ListenReport } from '../listen/ListenReport';
 import { ReadReport } from '../read/ReadReport';
 import { TranslateReport } from '../translate/TranslateReport';
+import { FinalReport } from '../final/FinalReport';
 
 const C = 2 * Math.PI * 54;
 
@@ -59,6 +60,7 @@ export const Result = ({ id }: { id: string }) => {
 
   if (s.exam) return <ExamReport s={s} />;
   if (s.listen) return <ListenReport s={s} />;
+  if (s.final) return <FinalReport s={s} />;
   if (s.read) return <ReadReport s={s} />;
   if (s.translate) return <TranslateReport s={s} />;
 
