@@ -585,6 +585,46 @@ const run = async () => {
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.waitForSelector('text=开始出题');
 
+  log('语法 · 期末模拟：题库空时提示导入；导入 5 套后第 2 套全选正确答案得 40 / 40（不调 AI）');
+  await page.getByRole('radio', { name: '期末模拟' }).click();
+  await page.waitForSelector('text=题库里没有期末语法');
+  await page.waitForTimeout(600);
+  await shot('15-final-empty');
+  await page.goto(`${url}#/settings`);
+  const fgFile = fs.readFileSync(path.join(root, 'data/期末语法-5套.json'));
+  await page.locator('[data-testid=bank-file]').setInputFiles({ name: '期末语法-5套.json', mimeType: 'application/json', buffer: fgFile });
+  await page.waitForSelector('text=/已导入 5 题/');
+  await page.goto(`${url}#/grammar`);
+  await page.getByRole('radio', { name: '第 2 套' }).click();
+  await page.waitForTimeout(400);
+  await shot('15-final-start');
+  await page.getByRole('button', { name: /开始第 2 套/ }).click();
+  await page.waitForSelector('[aria-label="答题卡"]');
+  await page.waitForSelector('#q-40');
+  const finalAnswers = await S(() => {
+    const e = window.__xiyu.getExam?.() ?? null;
+    return e ? e.sections.flatMap((s) => s.items.map((it) => it.gaps[0].answer)) : null;
+  });
+  assert(finalAnswers?.length === 40, '期末卷题目没出来');
+  {
+    const groups = page.locator('[role=radiogroup][aria-label^="第 "]');
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (let i = 0; i < 40; i++) await groups.nth(i).locator('button[role=radio]', { has: page.locator('span[lang=es]', { hasText: new RegExp(`^${esc(finalAnswers[i])}$`) }) }).click();
+  }
+  await shot('15-final-paper');
+  await page.getByRole('button', { name: '交卷' }).first().click();
+  const sure = page.getByRole('button', { name: '交卷' }).last();
+  if (await sure.isVisible().catch(() => false)) await sure.click();
+  await page.waitForURL(/#\/result\//);
+  await page.waitForTimeout(2000);
+  await shot('15-final-report');
+  assert((await page.locator('main').innerText()).includes('40 / 40 题正确'), '期末卷全对没有 40 / 40');
+  const fgRec = await S(() => window.__xiyu.bank.get('fg:es3-2')?.attempts.at(-1));
+  assert(fgRec?.right === 40 && fgRec.total === 40, `题库里第 2 套的作答记录不对：${JSON.stringify(fgRec)}`);
+  assert(await page.getByRole('button', { name: '开始第 3 套' }).isVisible(), '成绩单应能开始下一套');
+  await page.goto(`${url}#/grammar`);
+  await page.waitForSelector('text=卷面');
+
   log('模拟考试：专四卷（三部分并行出题，篇章审题有分歧时整篇重出）');
   await page.getByRole('radio', { name: '模拟考试' }).click();
   await page.waitForSelector('text=卷面');
@@ -1233,7 +1273,7 @@ const run = async () => {
     const fin = rec?.dirs.get('f_es3-4');
     return { files: [...d.files.keys()].sort(), audioDirs: rec ? rec.dirs.size : 0, clip: first ? [...first.files.keys()][0] : '', grammar: JSON.parse(d.files.get('语法.json') || '{}').entries?.length || 0, finalSets: JSON.parse(d.files.get('期末听力.json') || '{}').entries?.length || 0, finalClips: fin ? fin.files.size : 0 };
   });
-  assert(bankArch.files.join() === '听力.json,期末听力.json,翻译.json,语法.json,阅读.json' && bankArch.audioDirs >= 5 && /\.ogg$/.test(bankArch.clip) && bankArch.grammar > 0 && bankArch.finalSets === 6 && bankArch.finalClips === 25, `存档里的题库不对：${JSON.stringify(bankArch)}`);
+  assert(bankArch.files.join() === '听力.json,期末听力.json,期末语法.json,翻译.json,语法.json,阅读.json' && bankArch.audioDirs >= 5 && /\.ogg$/.test(bankArch.clip) && bankArch.grammar > 0 && bankArch.finalSets === 6 && bankArch.finalClips === 25, `存档里的题库不对：${JSON.stringify(bankArch)}`);
   log(`  题库：${bankArch.files.join('、')}，录音 ${bankArch.audioDirs} 个文件夹`);
   assert(arch.backups.length === 1 && /^西语助手备份-\d{4}-\d{2}-\d{2}\.json$/.test(arch.backups[0]) && arch.backup.app === 'xiyu-assistant' && arch.backup.sessions.length >= 6, `备份文件不对：${JSON.stringify(arch.backups)}`);
   assert(arch.recNames.length >= 1 && /# \d{4} 年 \d+ 月 · 练习记录/.test(arch.rec) && arch.rec.includes('阅读') && arch.rec.includes('做错'), `练习记录不对：${arch.rec.slice(0, 200)}`);
@@ -1258,7 +1298,7 @@ const run = async () => {
   await page.reload();
   await page.waitForSelector('text=Buen');
   const persisted = await S(() => ({ sessions: window.__xiyu.store.sessions.length, libs: window.__xiyu.store.libraries.length }));
-  assert(persisted.sessions === 9 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
+  assert(persisted.sessions === 10 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
   await page.goto(`${url}#/settings`);
   await page.waitForSelector('#dict-section >> text=重新导入');
   await page.waitForTimeout(600);

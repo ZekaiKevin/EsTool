@@ -44,6 +44,7 @@ export const BankSettings = () => {
           <dd className="m-0 text-ink-2">
             语法 {n(['grammar', 'passage'])}，听力 {n(['listen'])}，阅读 {n(['read'])}，翻译 {n(['trans'])}
             {n(['final']) > 0 && `，期末听力 ${n(['final'])} 套`}
+            {n(['fgram']) > 0 && `，期末语法 ${n(['fgram'])} 套`}
           </dd>
           {clips > 0 && (
             <>

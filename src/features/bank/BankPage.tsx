@@ -66,7 +66,7 @@ const paperOf = (e: BankEntry) => {
   if (e.kind === 'passage') return e.paper === 8 ? '专八' : '专四';
   if (e.kind === 'listen') return `DELE ${e.level}`;
   if (e.kind === 'read') return READ_PAPERS[e.paper]?.name || e.paper;
-  if (e.kind === 'final') return '期末';
+  if (e.kind === 'final' || e.kind === 'fgram') return '期末';
   return e.s.level === 8 ? '专八' : '专四';
 };
 
@@ -76,6 +76,7 @@ const textOf = (e: BankEntry) => {
   if (e.kind === 'listen') return e.content.segments.flatMap((s) => s.turns.map((t) => plainText(t.text))).join(' ');
   if (e.kind === 'read') return e.content.texts.map((t) => `${t.title} ${plainBody(t.body)}`).join(' ');
   if (e.kind === 'final') return e.content.titles?.join(' ') || `第 ${e.set} 套`;
+  if (e.kind === 'fgram') return [...e.content.prep, ...e.content.mix].map((it) => it.text).join(' ');
   return `${e.s.src} ${e.s.ref}`;
 };
 
@@ -90,7 +91,7 @@ const tagsOf = (e: BankEntry): string[] => {
     const spec = READ_PAPERS[e.paper]?.tasks.find((t) => t.id === e.task);
     return [spec ? `${spec.no} ${spec.name}` : e.task, `${e.content.qs.length} 小题`];
   }
-  if (e.kind === 'final') return [`第 ${e.set} 套`];
+  if (e.kind === 'final' || e.kind === 'fgram') return [`第 ${e.set} 套`];
   return [DIR_LABEL[e.s.dir], e.s.topic].filter(Boolean);
 };
 
@@ -122,7 +123,7 @@ const stemOf = (e: BankEntry): ReactNode => {
   if (e.kind === 'passage') return <Blanked text={e.passage.text.slice(0, 160)} />;
   if (e.kind === 'listen') return plainText(e.content.segments[0]?.turns[0]?.text || '');
   if (e.kind === 'read') return e.content.texts[0]?.title || plainBody(e.content.texts[0]?.body || '').slice(0, 160);
-  if (e.kind === 'final') return `第 ${e.set} 套`;
+  if (e.kind === 'final' || e.kind === 'fgram') return `第 ${e.set} 套`;
   return e.s.src;
 };
 
@@ -328,7 +329,7 @@ const Body = ({ e }: { e: BankEntry }) => {
       </>
     );
   }
-  if (e.kind === 'final') return null;
+  if (e.kind === 'final' || e.kind === 'fgram') return null;
   const s = e.s;
   return (
     <>

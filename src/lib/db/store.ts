@@ -120,7 +120,8 @@ export const migrateGrammarPrefs = (raw: unknown): GrammarPrefs => {
     const formats = (Array.isArray(r.formats) ? r.formats : d.formats).filter((f): f is Format => FORMATS.includes(f as Format));
     const ec = (r.examCount && typeof r.examCount === 'object' ? r.examCount : {}) as Partial<GrammarPrefs['examCount']>;
     return {
-      mode: r.mode === 'practice' ? 'practice' : 'exam',
+      mode: r.mode === 'practice' || r.mode === 'final' ? r.mode : 'exam',
+      finalSet: clampInt(r.finalSet, 0, 99, 0),
       paper: Number(r.paper) === 8 ? 8 : 4,
       scope: r.scope === 'EEE8' || r.scope === 'ALL' ? 'EEE8' : 'EEE4',
       skills: skills.length ? [...new Set(skills)] : [...d.skills],

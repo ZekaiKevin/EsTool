@@ -1,6 +1,6 @@
 {
   "name": "xiyu-assistant",
-  "version": "31.3.0",
+  "version": "31.4.0",
   "private": true,
   "description": "西语助手：单词默写、变位特训、AI 语法练习（EEE4 / EEE8）。单文件离线可用。",
   "type": "module",
