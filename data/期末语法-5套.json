@@ -1,0 +1,4693 @@
+{
+ "format": "xiyu-bank",
+ "version": 1,
+ "kind": "fgram",
+ "exportedAt": "2026-12-10T00:00:00.000Z",
+ "entries": [
+  {
+   "id": "fg:es3-1",
+   "kind": "fgram",
+   "t": 1796860801000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 1,
+   "course": "Español III",
+   "content": {
+    "prep": [
+     {
+      "id": "choice::dedicó toda su vida ___ la investigación del cáncer.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Dedicó toda su vida ___ la investigación del cáncer.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "en",
+         "para",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dedicar algo a algo / alguien：把……献给、用于。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::si me dan a elegir, prefiero el té ___ café.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Si me dan a elegir, prefiero el té ___ café.",
+      "gaps": [
+       {
+        "answer": "al",
+        "alts": [],
+        "options": [
+         "al",
+         "del",
+         "más que",
+         "que el"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "preferir A a B：比起 B 更喜欢 A；a + el 缩合为 al，不用 que。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el ladrón se aprovechó ___ la confusión para escapar.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "El ladrón se aprovechó ___ la confusión para escapar.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "en"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aprovecharse de algo：利用某事（代词式要带 de；aprovechar 及物不带介词）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la factura total asciende ___ dos mil euros.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "La factura total asciende ___ dos mil euros.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ascender a + 数额：（金额）达到。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::llenó la maleta ___ libros y apenas podía cerrarla.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Llenó la maleta ___ libros y apenas podía cerrarla.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "llenar algo de / con algo：用……装满。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::a pesar del mal tiempo, seguimos trabajando ___ la lluvia hasta terminar.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "A pesar del mal tiempo, seguimos trabajando ___ la lluvia hasta terminar.",
+      "gaps": [
+       {
+        "answer": "bajo",
+        "alts": [],
+        "options": [
+         "bajo",
+         "debajo",
+         "según",
+         "sobre"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "bajo la lluvia：在雨中。debajo 后面要加 de。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ mi abuela, en su pueblo nunca hacía tanto frío como ahora.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "___ mi abuela, en su pueblo nunca hacía tanto frío como ahora.",
+      "gaps": [
+       {
+        "answer": "Según",
+        "alts": [],
+        "options": [
+         "Bajo",
+         "Según",
+         "Sobre",
+         "Tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "según + 人：据某人说。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::dudo ___ pasar por parís o ir directamente a berlín.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Dudo ___ pasar por París o ir directamente a Berlín.",
+      "gaps": [
+       {
+        "answer": "entre",
+        "alts": [],
+        "options": [
+         "con",
+         "de",
+         "entre",
+         "sobre"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dudar entre hacer una cosa u otra：在两件事之间犹豫。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::los vecinos del barrio se ayudan ___ sí para salir adelante.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "Los vecinos del barrio se ayudan ___ sí para salir adelante.",
+      "gaps": [
+       {
+        "answer": "entre",
+        "alts": [],
+        "options": [
+         "con",
+         "de",
+         "entre",
+         "para"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "entre sí (mismos)：相互之间；con + sí 要写成 consigo。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no sé exactamente a qué hora llegaremos; ___ las seis, más o menos.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "No sé exactamente a qué hora llegaremos; ___ las seis, más o menos.",
+      "gaps": [
+       {
+        "answer": "sobre",
+        "alts": [],
+        "options": [
+         "bajo",
+         "según",
+         "sobre",
+         "tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sobre + 钟点：大约在……时候。",
+      "trans": "",
+      "verified": true
+     }
+    ],
+    "mix": [
+     {
+      "id": "choice::le pedí que me ___ el libro antes del viernes.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Le pedí que me ___ el libro antes del viernes.",
+      "gaps": [
+       {
+        "answer": "devolviera",
+        "alts": [],
+        "options": [
+         "devolverá",
+         "devolvía",
+         "devolviera",
+         "devuelve"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "pedir que + 虚拟式；主句是过去时，从句用虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::si ___ más tiempo libre, aprendería a tocar el piano.",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Si ___ más tiempo libre, aprendería a tocar el piano.",
+      "gaps": [
+       {
+        "answer": "tuviera",
+        "alts": [],
+        "options": [
+         "tendría",
+         "tenga",
+         "tenía",
+         "tuviera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "与现在事实相反的假设：si + 虚拟式过去未完成时，主句简单条件式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::mi jefe me trata como si yo ___ su criado.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Mi jefe me trata como si yo ___ su criado.",
+      "gaps": [
+       {
+        "answer": "fuera",
+        "alts": [],
+        "options": [
+         "fuera",
+         "sea",
+         "sería",
+         "soy"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "como si 后只用虚拟式过去未完成时或过去完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::cuando llegamos a la estación, el tren ya ___.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Cuando llegamos a la estación, el tren ya ___.",
+      "gaps": [
+       {
+        "answer": "había salido",
+        "alts": [],
+        "options": [
+         "ha salido",
+         "había salido",
+         "saldría",
+         "salió"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "过去某一时刻之前已完成的动作用陈述式过去完成时，ya 是标志。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::nadie sabía la edad de aquel señor; ___ unos setenta años.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "Nadie sabía la edad de aquel señor; ___ unos setenta años.",
+      "gaps": [
+       {
+        "answer": "tendría",
+        "alts": [],
+        "options": [
+         "tendrá",
+         "tendría",
+         "tenga",
+         "tuviera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "简单条件式表示对过去情况的猜测。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::¡si yo ___ un millón de euros!",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "¡Si yo ___ un millón de euros!",
+      "gaps": [
+       {
+        "answer": "tuviera",
+        "alts": [],
+        "options": [
+         "tendría",
+         "tenga",
+         "tengo",
+         "tuviera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "si 引导的愿望句：¡Si + 虚拟式过去未完成时!，表示与现实相反的强烈愿望。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no sé qué tiempo hará mañana, pero aunque ___, iremos a la playa.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "No sé qué tiempo hará mañana, pero aunque ___, iremos a la playa.",
+      "gaps": [
+       {
+        "answer": "llueva",
+        "alts": [],
+        "options": [
+         "lloverá",
+         "llovería",
+         "llueva",
+         "llueve"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aunque 表示尚未发生、不确定的情况，用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::por mucho que ___, no conseguirás convencerle.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Por mucho que ___, no conseguirás convencerle.",
+      "gaps": [
+       {
+        "answer": "insistas",
+        "alts": [],
+        "options": [
+         "insistas",
+         "insistiendo",
+         "insistieras",
+         "insistirás"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "por mucho que 表示“无论多么”，指将来的假设用虚拟式现在时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ lo que hagas, tus padres siempre te apoyarán.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "___ lo que hagas, tus padres siempre te apoyarán.",
+      "gaps": [
+       {
+        "answer": "Hagas",
+        "alts": [],
+        "options": [
+         "Haces",
+         "Hagas",
+         "Harás",
+         "Hicieras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "重复结构 hagas lo que hagas：无论你做什么，两处都用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el gobierno ___ a los jóvenes a emprender sus propios negocios.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "El gobierno ___ a los jóvenes a emprender sus propios negocios.",
+      "gaps": [
+       {
+        "answer": "alienta",
+        "alts": [],
+        "options": [
+         "alienta",
+         "aprovecha",
+         "asume",
+         "recorre"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "alentar a alguien a hacer algo：鼓励某人做某事。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::tienes que ___ el trabajo antes de entregarlo para que no queden errores.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Tienes que ___ el trabajo antes de entregarlo para que no queden errores.",
+      "gaps": [
+       {
+        "answer": "revisar",
+        "alts": [],
+        "options": [
+         "asumir",
+         "exagerar",
+         "recorrer",
+         "revisar"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "revisar：检查、复查。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el nuevo ministro ___ el poder en un momento muy difícil para el país.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "El nuevo ministro ___ el poder en un momento muy difícil para el país.",
+      "gaps": [
+       {
+        "answer": "asumió",
+        "alts": [],
+        "options": [
+         "alentó",
+         "ascendió",
+         "aseguró",
+         "asumió"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "asumir el poder：掌权；ascender 是不及物动词（ascender a…）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la policía ___ toda la ciudad buscando al niño perdido.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "La policía ___ toda la ciudad buscando al niño perdido.",
+      "gaps": [
+       {
+        "answer": "recorrió",
+        "alts": [],
+        "options": [
+         "aprovechó",
+         "ascendió",
+         "asumió",
+         "recorrió"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "recorrer：走遍、跑遍某地。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::compré una ___ de huevos, es decir, doce.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Compré una ___ de huevos, es decir, doce.",
+      "gaps": [
+       {
+        "answer": "docena",
+        "alts": [],
+        "options": [
+         "centena",
+         "decena",
+         "docena",
+         "quincena"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "集合数词：docena 一打（12），decena 十个，quincena 十五天。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::¡apaga la tele! te lo he dicho por ___ vez.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "¡Apaga la tele! Te lo he dicho por ___ vez.",
+      "gaps": [
+       {
+        "answer": "milésima",
+        "alts": [],
+        "options": [
+         "mil",
+         "milésima",
+         "milésimo",
+         "millar"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "por milésima vez：第一千遍（序数词与 vez 保持阴性）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::un ___ de los alumnos de la facultad viene del sur.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Un ___ de los alumnos de la facultad viene del sur.",
+      "gaps": [
+       {
+        "answer": "tercio",
+        "alts": [],
+        "options": [
+         "tercera",
+         "tercio",
+         "tres",
+         "triple"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "分数作名词：un tercio de…；作形容词才说 la tercera parte de…。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el camarero sirve la comida y le dice al cliente: «¡que ___!»",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "El camarero sirve la comida y le dice al cliente: «¡Que ___!»",
+      "gaps": [
+       {
+        "answer": "aproveche",
+        "alts": [],
+        "options": [
+         "aprovechaba",
+         "aprovecharía",
+         "aproveche",
+         "aprovechó"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "¡Que aproveche!：请慢用（que + 虚拟式表祝愿，对 usted）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::se enamoró de ella a ___ vista.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Se enamoró de ella a ___ vista.",
+      "gaps": [
+       {
+        "answer": "primera",
+        "alts": [],
+        "options": [
+         "la primera",
+         "primer",
+         "primera",
+         "una"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "a primera vista：一见（钟情）；固定搭配不加冠词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no te preocupes más. ya he hablado con ___ se encarga de este proyecto.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "No te preocupes más. Ya he hablado con ___ se encarga de este proyecto.",
+      "gaps": [
+       {
+        "answer": "el que",
+        "alts": [],
+        "options": [
+         "cual",
+         "el cual",
+         "el que",
+         "que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "没有先行词的定语从句用 el que / quien，el cual 不能引导无先行词从句。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la chica ___ asistió a la fiesta de ayer sufrió una fractura.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "La chica ___ asistió a la fiesta de ayer sufrió una fractura.",
+      "gaps": [
+       {
+        "answer": "que",
+        "alts": [],
+        "options": [
+         "cual",
+         "la cual",
+         "que",
+         "quien"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "限定性定语从句（无逗号）中作主语只能用 que；quien / la cual 只用于解释性从句。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::existe una opinión generalizada según ___ las matemáticas son la ciencia más difícil.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Existe una opinión generalizada según ___ las matemáticas son la ciencia más difícil.",
+      "gaps": [
+       {
+        "answer": "la cual",
+        "alts": [],
+        "options": [
+         "cual",
+         "la cual",
+         "que",
+         "quien"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "según 后的关系代词要用 el cual / la cual…（与 opinión 一致）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::pese a ___ mucho dinero, viven con austeridad.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Pese a ___ mucho dinero, viven con austeridad.",
+      "gaps": [
+       {
+        "answer": "tener",
+        "alts": [],
+        "options": [
+         "que tienen",
+         "tener",
+         "tengan",
+         "tienen"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "pese a / a pesar de + 原形动词；aunque 不能直接接原形动词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::salió de casa sin que nadie lo ___.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Salió de casa sin que nadie lo ___.",
+      "gaps": [
+       {
+        "answer": "viera",
+        "alts": [],
+        "options": [
+         "ver",
+         "vería",
+         "viera",
+         "vio"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sin que 后永远用虚拟式；主句过去时，用虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ importante es que todos estéis sanos.",
+      "skill": "article",
+      "level": 4,
+      "format": "choice",
+      "text": "___ importante es que todos estéis sanos.",
+      "gaps": [
+       {
+        "answer": "Lo",
+        "alts": [],
+        "options": [
+         "El",
+         "La",
+         "Lo",
+         "Los"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "lo + 形容词：使形容词名词化，表示“……的事 / 方面”。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::juan es ___ alto como pedro.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Juan es ___ alto como Pedro.",
+      "gaps": [
+       {
+        "answer": "tan",
+        "alts": [],
+        "options": [
+         "más",
+         "tal",
+         "tan",
+         "tanto"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "tanto…como 修饰形容词或副词时缩尾为 tan。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::aquel día el profesor habló ___ que se quedó sin voz.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Aquel día el profesor habló ___ que se quedó sin voz.",
+      "gaps": [
+       {
+        "answer": "tanto",
+        "alts": [],
+        "options": [
+         "muy",
+         "tan",
+         "tanto",
+         "tantos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "结果从句：动词 + tanto que；形容词 / 副词前用 tan…que。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::¿quieres venir al cine ___?",
+      "skill": "obj-pron",
+      "level": 4,
+      "format": "choice",
+      "text": "¿Quieres venir al cine ___?",
+      "gaps": [
+       {
+        "answer": "conmigo",
+        "alts": [],
+        "options": [
+         "con me",
+         "con mí",
+         "con yo",
+         "conmigo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "介词 con 与 mí、ti 连用变成 conmigo、contigo。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::es una pena que no ___ venir a la fiesta.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Es una pena que no ___ venir a la fiesta.",
+      "gaps": [
+       {
+        "answer": "puedas",
+        "alts": [],
+        "options": [
+         "podías",
+         "podrás",
+         "puedas",
+         "puedes"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "es una pena que + 虚拟式（表评价、情感的无人称结构）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me temo que el examen ya ___.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Me temo que el examen ya ___.",
+      "gaps": [
+       {
+        "answer": "ha terminado",
+        "alts": [],
+        "options": [
+         "ha terminado",
+         "haya terminado",
+         "terminara",
+         "termine"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "temerse que 意为“估计、恐怕”，只接陈述式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no hay nadie que ___ más adecuado para el puesto que juan.",
+      "skill": "subj-rel",
+      "level": 4,
+      "format": "choice",
+      "text": "No hay nadie que ___ más adecuado para el puesto que Juan.",
+      "gaps": [
+       {
+        "answer": "sea",
+        "alts": [],
+        "options": [
+         "era",
+         "es",
+         "sea",
+         "será"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "先行词被否定（no hay nadie que…），定语从句用虚拟式。",
+      "trans": "",
+      "verified": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "fg:es3-2",
+   "kind": "fgram",
+   "t": 1796860802000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 2,
+   "course": "Español III",
+   "content": {
+    "prep": [
+     {
+      "id": "choice::este joven decidió dedicarse ___ servicio voluntario para devolver a la sociedad lo que recibió.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Este joven decidió dedicarse ___ servicio voluntario para devolver a la sociedad lo que recibió.",
+      "gaps": [
+       {
+        "answer": "al",
+        "alts": [],
+        "options": [
+         "al",
+         "del",
+         "en el",
+         "por el"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dedicarse a algo：从事、投身于；a + el = al。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::paco fue ascendido ___ coronel el año pasado.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Paco fue ascendido ___ coronel el año pasado.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ascender a alguien a + 职位：把某人提拔为……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::cuando fuimos a verle, su tío nos llenó ___ atenciones y regalos.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Cuando fuimos a verle, su tío nos llenó ___ atenciones y regalos.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "llenar a alguien de algo：使某人充满……；给予大量……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::sus padres le alentaron ___ no abandonar la carrera.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Sus padres le alentaron ___ no abandonar la carrera.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "alentar a alguien a hacer algo：鼓励某人做某事。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::antes de salir, asegúrate ___ que las puertas están bien cerradas.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Antes de salir, asegúrate ___ que las puertas están bien cerradas.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "asegurarse de que：确认、确保（不可省 de）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ la muerte de aquel político, se revelaron algunos secretos.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "___ la muerte de aquel político, se revelaron algunos secretos.",
+      "gaps": [
+       {
+        "answer": "Tras",
+        "alts": [],
+        "options": [
+         "Bajo",
+         "Entre",
+         "Según",
+         "Tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "tras：在……之后。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::los señores fueron conducidos a un lugar seguro ___ la protección del ejército.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "Los señores fueron conducidos a un lugar seguro ___ la protección del ejército.",
+      "gaps": [
+       {
+        "answer": "bajo",
+        "alts": [],
+        "options": [
+         "ante",
+         "bajo",
+         "sobre",
+         "tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "bajo la protección de：在……的保护下。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::luego se quejó ___ que hacía mucho calor en la sala.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Luego se quejó ___ que hacía mucho calor en la sala.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "quejarse de que：抱怨……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::parte el bocadillo ___ la mitad, por favor.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "Parte el bocadillo ___ la mitad, por favor.",
+      "gaps": [
+       {
+        "answer": "por",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "por la mitad：从中间（分开）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me lo dijo mitad ___ serio, mitad en broma.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Me lo dijo mitad ___ serio, mitad en broma.",
+      "gaps": [
+       {
+        "answer": "en",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "mitad en serio, mitad en broma：半开玩笑地。",
+      "trans": "",
+      "verified": true
+     }
+    ],
+    "mix": [
+     {
+      "id": "choice::cuando el soldado volvió de la guerra, se alegró mucho de que su novia lo ___.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Cuando el soldado volvió de la guerra, se alegró mucho de que su novia lo ___.",
+      "gaps": [
+       {
+        "answer": "esperara",
+        "alts": [],
+        "options": [
+         "esperaba",
+         "esperara",
+         "esperaría",
+         "espere"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "alegrarse de que + 虚拟式；主句过去时，用虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::los mecánicos revisaban la máquina periódicamente para que ___ bien.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Los mecánicos revisaban la máquina periódicamente para que ___ bien.",
+      "gaps": [
+       {
+        "answer": "funcionara",
+        "alts": [],
+        "options": [
+         "funcionaba",
+         "funcionara",
+         "funcionaría",
+         "funcione"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "para que + 虚拟式；主句过去时，从句用虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::si todos se ___ y nadie mintiera, viviríamos como en el paraíso.",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Si todos se ___ y nadie mintiera, viviríamos como en el paraíso.",
+      "gaps": [
+       {
+        "answer": "amaran",
+        "alts": [],
+        "options": [
+         "aman",
+         "amaran",
+         "amarían",
+         "amen"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "不现实的条件：si + 虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::ayer ___ las doce cuando llegué a casa.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "Ayer ___ las doce cuando llegué a casa.",
+      "gaps": [
+       {
+        "answer": "serían",
+        "alts": [],
+        "options": [
+         "fueran",
+         "sean",
+         "serán",
+         "serían"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "简单条件式表示对过去的推测：（大概是）十二点。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me ___ saber qué significa esta señal escrita en la pared.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "Me ___ saber qué significa esta señal escrita en la pared.",
+      "gaps": [
+       {
+        "answer": "gustaría",
+        "alts": [],
+        "options": [
+         "gustara",
+         "gustará",
+         "gustaría",
+         "guste"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "简单条件式表示礼貌、委婉。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::—¿me ayudas con la mudanza? —___ con mucho gusto, pero no tengo tiempo.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "—¿Me ayudas con la mudanza? —___ con mucho gusto, pero no tengo tiempo.",
+      "gaps": [
+       {
+        "answer": "Te ayudaría",
+        "alts": [],
+        "options": [
+         "Te ayudara",
+         "Te ayudaré",
+         "Te ayudaría",
+         "Te ayude"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "简单条件式表示委婉拒绝。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me ___ cuando sonó el timbre, así que al final me quedé.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Me ___ cuando sonó el timbre, así que al final me quedé.",
+      "gaps": [
+       {
+        "answer": "iba",
+        "alts": [],
+        "options": [
+         "fui",
+         "he ido",
+         "iba",
+         "iré"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "陈述式过去未完成时表示未遂的意愿：正要走（没走成）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::llegó tarde otra vez, ___ enfadó mucho a su jefe.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Llegó tarde otra vez, ___ enfadó mucho a su jefe.",
+      "gaps": [
+       {
+        "answer": "lo cual",
+        "alts": [],
+        "options": [
+         "cual",
+         "el cual",
+         "la cual",
+         "lo cual"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "先行词是前面整件事，用 lo cual（中性）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::lenovo publicó los resultados de su primer trimestre fiscal, durante ___ las ventas crecieron un 1,1 %.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Lenovo publicó los resultados de su primer trimestre fiscal, durante ___ las ventas crecieron un 1,1 %.",
+      "gaps": [
+       {
+        "answer": "el cual",
+        "alts": [],
+        "options": [
+         "cual",
+         "el cual",
+         "la cual",
+         "que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "与介词连用、先行词 trimestre 为阳性单数：durante el cual。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::él siempre nos miente como si no ___ la verdad.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Él siempre nos miente como si no ___ la verdad.",
+      "gaps": [
+       {
+        "answer": "supiéramos",
+        "alts": [],
+        "options": [
+         "sabemos",
+         "sabríamos",
+         "sepamos",
+         "supiéramos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "como si + 虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el sinvergüenza ___ de mi inocencia y me engañó.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "El sinvergüenza ___ de mi inocencia y me engañó.",
+      "gaps": [
+       {
+        "answer": "se aprovechó",
+        "alts": [],
+        "options": [
+         "aprovechó",
+         "se aprovechó",
+         "se aseguró",
+         "se dedicó"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aprovecharse de algo：利用（带贬义）；aprovechar 不带 de。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::juan siempre ___ cuando cuenta una historia: diez minutos se convierten en una hora.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Juan siempre ___ cuando cuenta una historia: diez minutos se convierten en una hora.",
+      "gaps": [
+       {
+        "answer": "exagera",
+        "alts": [],
+        "options": [
+         "alienta",
+         "asegura",
+         "asume",
+         "exagera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "exagerar：夸张、夸大。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no creo que debas ___ semejante responsabilidad.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "No creo que debas ___ semejante responsabilidad.",
+      "gaps": [
+       {
+        "answer": "asumir",
+        "alts": [],
+        "options": [
+         "aprovechar",
+         "ascender",
+         "asumir",
+         "dedicar"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "asumir una responsabilidad：承担责任。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::un hombre ___ le pidió su número de teléfono.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Un hombre ___ le pidió su número de teléfono.",
+      "gaps": [
+       {
+        "answer": "cincuentón",
+        "alts": [],
+        "options": [
+         "cincuenta",
+         "cincuentena",
+         "cincuentón",
+         "quincuagésimo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "cincuentón：五十来岁的人（略带不敬），可作名词或形容词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::había una ___ de personas esperando en la puerta, unas diez.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Había una ___ de personas esperando en la puerta, unas diez.",
+      "gaps": [
+       {
+        "answer": "decena",
+        "alts": [],
+        "options": [
+         "centena",
+         "década",
+         "decena",
+         "docena"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "decena：十个左右；docena 是十二个；década 指十年。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::los enfermeros llevaron al herido en una ___.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Los enfermeros llevaron al herido en una ___.",
+      "gaps": [
+       {
+        "answer": "camilla",
+        "alts": [],
+        "options": [
+         "camilla",
+         "camita",
+         "caseta",
+         "casilla"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "camilla：担架。形似指小词，但已有独立含义。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::con este atasco, ___ madrid está paralizado.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Con este atasco, ___ Madrid está paralizado.",
+      "gaps": [
+       {
+        "answer": "medio",
+        "alts": [],
+        "options": [
+         "la media",
+         "mediado",
+         "medio",
+         "mitad"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "medio 作形容词有时表示“大半、几乎整个”。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el trabajo está a ___ hacer; todavía falta mucho.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "El trabajo está a ___ hacer; todavía falta mucho.",
+      "gaps": [
+       {
+        "answer": "medio",
+        "alts": [],
+        "options": [
+         "media",
+         "medias",
+         "medio",
+         "mitad"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "a medio hacer：做了一半。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::los resultados del examen ___ publicados ayer por la universidad.",
+      "skill": "se",
+      "level": 4,
+      "format": "choice",
+      "text": "Los resultados del examen ___ publicados ayer por la universidad.",
+      "gaps": [
+       {
+        "answer": "fueron",
+        "alts": [],
+        "options": [
+         "fueron",
+         "habían",
+         "han",
+         "se"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "被动语态 ser + 过去分词，分词与主语性数一致；ayer 用简单过去时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::en la boda, todas las chicas iban ___ de blanco.",
+      "skill": "agreement",
+      "level": 4,
+      "format": "choice",
+      "text": "En la boda, todas las chicas iban ___ de blanco.",
+      "gaps": [
+       {
+        "answer": "vestidas",
+        "alts": [],
+        "options": [
+         "vestida",
+         "vestidas",
+         "vestidos",
+         "vestir"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ir + 过去分词（双重补语），分词与主语性数一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la ___ parte de la población vive en la capital.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "La ___ parte de la población vive en la capital.",
+      "gaps": [
+       {
+        "answer": "tercera",
+        "alts": [],
+        "options": [
+         "tercer",
+         "tercera",
+         "tercio",
+         "tres"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "分数作形容词：la tercera parte de…（阴性，和 parte 一致）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::este año celebramos el ___ aniversario de la universidad.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Este año celebramos el ___ aniversario de la universidad.",
+      "gaps": [
+       {
+        "answer": "centésimo",
+        "alts": [],
+        "options": [
+         "centena",
+         "centenario",
+         "centésimo",
+         "cien"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "周年纪念用序数词：el centésimo aniversario（百年）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ terminado todo, se marchó a casa.",
+      "skill": "nonfinite",
+      "level": 4,
+      "format": "choice",
+      "text": "___ terminado todo, se marchó a casa.",
+      "gaps": [
+       {
+        "answer": "Habiendo",
+        "alts": [],
+        "options": [
+         "Ha",
+         "Haber",
+         "Habido",
+         "Habiendo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "副动词完成体 habiendo + 过去分词：做完……之后 / 由于已经……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::hoy en día puedes ganar dinero ___ publicidad en internet.",
+      "skill": "nonfinite",
+      "level": 4,
+      "format": "choice",
+      "text": "Hoy en día puedes ganar dinero ___ publicidad en internet.",
+      "gaps": [
+       {
+        "answer": "poniendo",
+        "alts": [],
+        "options": [
+         "pone",
+         "poner",
+         "poniendo",
+         "puesto"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "副动词表示方式：通过……的方式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ y encerrados los dueños de la casa, los bandidos empezaron a buscar cosas de valor.",
+      "skill": "nonfinite",
+      "level": 4,
+      "format": "choice",
+      "text": "___ y encerrados los dueños de la casa, los bandidos empezaron a buscar cosas de valor.",
+      "gaps": [
+       {
+        "answer": "Atados",
+        "alts": [],
+        "options": [
+         "Atadas",
+         "Atado",
+         "Atados",
+         "Atando"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "独立分词结构：过去分词与其逻辑主语 los dueños 性数一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::necesitamos una secretaria que ___ ruso; no importa quién sea.",
+      "skill": "subj-rel",
+      "level": 4,
+      "format": "choice",
+      "text": "Necesitamos una secretaria que ___ ruso; no importa quién sea.",
+      "gaps": [
+       {
+        "answer": "hable",
+        "alts": [],
+        "options": [
+         "habla",
+         "hablaba",
+         "hablará",
+         "hable"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "先行词不确定（还没找到），定语从句用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no creo que ___ fácil convencerle.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "No creo que ___ fácil convencerle.",
+      "gaps": [
+       {
+        "answer": "sea",
+        "alts": [],
+        "options": [
+         "es",
+         "fue",
+         "sea",
+         "será"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "否定的认知动词 no creer que + 虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no contesta el teléfono. a lo mejor ___ en la ducha.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "No contesta el teléfono. A lo mejor ___ en la ducha.",
+      "gaps": [
+       {
+        "answer": "está",
+        "alts": [],
+        "options": [
+         "está",
+         "estaría",
+         "esté",
+         "estuviera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "a lo mejor 只接陈述式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::—¿dónde está juan? —no sé, ___ en la biblioteca.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "—¿Dónde está Juan? —No sé, ___ en la biblioteca.",
+      "gaps": [
+       {
+        "answer": "estará",
+        "alts": [],
+        "options": [
+         "estará",
+         "estaría",
+         "esté",
+         "estuvo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "将来未完成时表示对现在的猜测。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ estáis todos listos, podéis empezar a hacer preguntas al presidente.",
+      "skill": "connector",
+      "level": 4,
+      "format": "choice",
+      "text": "___ estáis todos listos, podéis empezar a hacer preguntas al presidente.",
+      "gaps": [
+       {
+        "answer": "Ya que",
+        "alts": [],
+        "options": [
+         "Aunque",
+         "Para que",
+         "Sin que",
+         "Ya que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ya que：既然。",
+      "trans": "",
+      "verified": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "fg:es3-3",
+   "kind": "fgram",
+   "t": 1796860803000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 3,
+   "course": "Español III",
+   "content": {
+    "prep": [
+     {
+      "id": "choice::dedica un cuarto de hora ___ hacer gimnasia todos los días.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Dedica un cuarto de hora ___ hacer gimnasia todos los días.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "en"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dedicar tiempo a hacer algo：花时间做某事。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::dudo ___ que apruebe el examen si no estudia un poco más.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Dudo ___ que apruebe el examen si no estudia un poco más.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dudar (de) que + 虚拟式：怀疑。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::ascendió ___ importancia y ahora ya es gerente de la empresa.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Ascendió ___ importancia y ahora ya es gerente de la empresa.",
+      "gaps": [
+       {
+        "answer": "en",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ascender en + 地位等：（地位）提升。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me llené ___ indignación al oír sus palabras.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Me llené ___ indignación al oír sus palabras.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "llenarse de + 情感：充满某种感情。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::aspiramos ___ que podamos trabajar juntos en el futuro.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Aspiramos ___ que podamos trabajar juntos en el futuro.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aspirar a que + 虚拟式：渴望、力求。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::todos tenemos que contribuir ___ que en este mundo haya menos guerras.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Todos tenemos que contribuir ___ que en este mundo haya menos guerras.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "en"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "contribuir a que + 虚拟式：有助于、为……出力。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::diciéndole la verdad, me expongo ___ que se enfade.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Diciéndole la verdad, me expongo ___ que se enfade.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "exponerse a que + 虚拟式：冒着……的风险。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::te dejo el coche ___ cambio de que me ayudes con la mudanza.",
+      "skill": "connector",
+      "level": 4,
+      "format": "choice",
+      "text": "Te dejo el coche ___ cambio de que me ayudes con la mudanza.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "a cambio de (que)：作为交换。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::¿tienes alguna noticia ___ el examen de mañana?",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "¿Tienes alguna noticia ___ el examen de mañana?",
+      "gaps": [
+       {
+        "answer": "sobre",
+        "alts": [],
+        "options": [
+         "bajo",
+         "según",
+         "sobre",
+         "tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sobre：关于。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ la casa hay un jardín pequeño con dos árboles.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "___ la casa hay un jardín pequeño con dos árboles.",
+      "gaps": [
+       {
+        "answer": "Tras",
+        "alts": [],
+        "options": [
+         "Contra",
+         "Hasta",
+         "Según",
+         "Tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "tras：在……后面。",
+      "trans": "",
+      "verified": true
+     }
+    ],
+    "mix": [
+     {
+      "id": "choice::viajando por el desierto, no podemos imaginar que aquí ___ una gran selva hace veinte años.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Viajando por el desierto, no podemos imaginar que aquí ___ una gran selva hace veinte años.",
+      "gaps": [
+       {
+        "answer": "fuera",
+        "alts": [],
+        "options": [
+         "era",
+         "es",
+         "fuera",
+         "sería"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "否定的认知动词 no imaginar que + 虚拟式；指过去，用过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::como el 8 era su número mágico, la pareja deseaba que el bebé ___ el día 8 de agosto.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Como el 8 era su número mágico, la pareja deseaba que el bebé ___ el día 8 de agosto.",
+      "gaps": [
+       {
+        "answer": "naciera",
+        "alts": [],
+        "options": [
+         "nace",
+         "nacería",
+         "naciera",
+         "nazca"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "desear que + 虚拟式；主句过去时，从句用虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::si mañana ___ el fin del mundo, ¿qué les dirías a tus seres queridos?",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Si mañana ___ el fin del mundo, ¿qué les dirías a tus seres queridos?",
+      "gaps": [
+       {
+        "answer": "fuera",
+        "alts": [],
+        "options": [
+         "es",
+         "fuera",
+         "sea",
+         "sería"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "不现实的假设：si + 虚拟式过去未完成时 + 简单条件式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::yo que usted, ___ callado.",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Yo que usted, ___ callado.",
+      "gaps": [
+       {
+        "answer": "permanecería",
+        "alts": [],
+        "options": [
+         "permanecería",
+         "permaneciera",
+         "permanezca",
+         "permanezco"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "yo que tú / usted 相当于假设条件，主句用简单条件式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::con un buen profesor ___ mucho más.",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Con un buen profesor ___ mucho más.",
+      "gaps": [
+       {
+        "answer": "aprenderías",
+        "alts": [],
+        "options": [
+         "aprendas",
+         "aprenderías",
+         "aprendiendo",
+         "aprendieras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "con + 名词替代假设条件从句，主句用简单条件式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::anoche mariano se puso tan malo que se ___; por suerte hoy ya está mejor.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Anoche Mariano se puso tan malo que se ___; por suerte hoy ya está mejor.",
+      "gaps": [
+       {
+        "answer": "moría",
+        "alts": [],
+        "options": [
+         "ha muerto",
+         "moría",
+         "morirá",
+         "murió"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "过去未完成时表示未遂：差点死了（实际没死）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::salía el autobús cuando por fin ___ alcanzarlo.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Salía el autobús cuando por fin ___ alcanzarlo.",
+      "gaps": [
+       {
+        "answer": "logré",
+        "alts": [],
+        "options": [
+         "lograba",
+         "lograría",
+         "logré",
+         "logro"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "背景用过去未完成时，突发的完成动作用简单过去时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::ayer ___ más de diez kilómetros por el monte.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Ayer ___ más de diez kilómetros por el monte.",
+      "gaps": [
+       {
+        "answer": "anduvimos",
+        "alts": [],
+        "options": [
+         "andamos",
+         "andimos",
+         "anduvemos",
+         "anduvimos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "andar 的简单过去时不规则：anduve, anduviste, anduvo, anduvimos…",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::por fin hemos ___ el problema.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Por fin hemos ___ el problema.",
+      "gaps": [
+       {
+        "answer": "resuelto",
+        "alts": [],
+        "options": [
+         "resolvido",
+         "resolviendo",
+         "resuelto",
+         "resuelvo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "resolver 的过去分词不规则：resuelto。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me dijo que ya ___ la película dos veces.",
+      "skill": "reported",
+      "level": 4,
+      "format": "choice",
+      "text": "Me dijo que ya ___ la película dos veces.",
+      "gaps": [
+       {
+        "answer": "había visto",
+        "alts": [],
+        "options": [
+         "había visto",
+         "veía",
+         "verá",
+         "viera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "转述过去之前完成的动作，用陈述式过去完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::los ladrones ___ un descuido del dueño para robar el coche.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Los ladrones ___ un descuido del dueño para robar el coche.",
+      "gaps": [
+       {
+        "answer": "aprovecharon",
+        "alts": [],
+        "options": [
+         "aprovecharon",
+         "asumieron",
+         "dedicaron",
+         "se aprovecharon"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aprovechar algo（及物，不带 de）：利用；se aprovecharon 后要加 de。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::después de ___ casi cien pisos, esta mujer compró el primero.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Después de ___ casi cien pisos, esta mujer compró el primero.",
+      "gaps": [
+       {
+        "answer": "recorrer",
+        "alts": [],
+        "options": [
+         "ascender",
+         "asumir",
+         "llenar",
+         "recorrer"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "recorrer：走遍、看遍。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::las leyes ___ la libertad de los ciudadanos.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Las leyes ___ la libertad de los ciudadanos.",
+      "gaps": [
+       {
+        "answer": "aseguran",
+        "alts": [],
+        "options": [
+         "ascienden",
+         "aseguran",
+         "exageran",
+         "recorren"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "asegurar algo：保障。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la maestra pidió a los alumnos que lo describieran con sus ___ palabras.",
+      "skill": "agreement",
+      "level": 4,
+      "format": "choice",
+      "text": "La maestra pidió a los alumnos que lo describieran con sus ___ palabras.",
+      "gaps": [
+       {
+        "answer": "propias",
+        "alts": [],
+        "options": [
+         "mismo",
+         "propia",
+         "propias",
+         "propios"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "propio 放在名词前表示“自己的”，与名词性数一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el ___ de edad de los estudiantes de esta clase es de veinte años.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "El ___ de edad de los estudiantes de esta clase es de veinte años.",
+      "gaps": [
+       {
+        "answer": "promedio",
+        "alts": [],
+        "options": [
+         "medio",
+         "mitad",
+         "promedio",
+         "término"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "el promedio：平均数。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::este país tiene cuarenta ___ de habitantes.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Este país tiene cuarenta ___ de habitantes.",
+      "gaps": [
+       {
+        "answer": "millones",
+        "alts": [],
+        "options": [
+         "mil",
+         "millón",
+         "millonarios",
+         "millones"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "millón 是名词，复数 millones，后面接 de + 名词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::—¿puedo usar tu ordenador un momento? —¡no ___ más!",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "—¿Puedo usar tu ordenador un momento? —¡No ___ más!",
+      "gaps": [
+       {
+        "answer": "faltaría",
+        "alts": [],
+        "options": [
+         "falta",
+         "faltara",
+         "faltará",
+         "faltaría"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "¡No faltaría más!：当然可以 / 那还用说（条件式的惊叹用法）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::entré en la habitación oscura, no ___ miedo.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Entré en la habitación oscura, no ___ miedo.",
+      "gaps": [
+       {
+        "answer": "sin",
+        "alts": [],
+        "options": [
+         "con",
+         "de",
+         "por",
+         "sin"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "no sin：委婉肯定，“不免……”。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ trabaja en este hospital es mi hermano.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "___ trabaja en este hospital es mi hermano.",
+      "gaps": [
+       {
+        "answer": "Quien",
+        "alts": [],
+        "options": [
+         "Cual",
+         "El cual",
+         "Que",
+         "Quien"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "无先行词的定语从句可以由 quien 引导，que / el cual 不行。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::hay ___ dice que este invierno nevará mucho.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Hay ___ dice que este invierno nevará mucho.",
+      "gaps": [
+       {
+        "answer": "quien",
+        "alts": [],
+        "options": [
+         "cual",
+         "el cual",
+         "que",
+         "quien"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "hay quien…：有人……（quien 引导无先行词从句）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::siempre lleva ___ el perrito cuando sale de paseo.",
+      "skill": "obj-pron",
+      "level": 4,
+      "format": "choice",
+      "text": "Siempre lleva ___ el perrito cuando sale de paseo.",
+      "gaps": [
+       {
+        "answer": "consigo",
+        "alts": [],
+        "options": [
+         "con se",
+         "con sí",
+         "consigo",
+         "consigos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "con + sí 变为 consigo，没有复数形式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::entre tú y ___ no hay secretos.",
+      "skill": "obj-pron",
+      "level": 4,
+      "format": "choice",
+      "text": "Entre tú y ___ no hay secretos.",
+      "gaps": [
+       {
+        "answer": "yo",
+        "alts": [],
+        "options": [
+         "conmigo",
+         "me",
+         "mí",
+         "yo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "entre、según、hasta、excepto 等后面用主格代词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no toquen el agua aun cuando se ___ toda la casa.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "No toquen el agua aun cuando se ___ toda la casa.",
+      "gaps": [
+       {
+        "answer": "queme",
+        "alts": [],
+        "options": [
+         "quema",
+         "quemará",
+         "quemaría",
+         "queme"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aun cuando 表示假设的让步（即使……也），用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::aunque ellos me ___, no me saludaron.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Aunque ellos me ___, no me saludaron.",
+      "gaps": [
+       {
+        "answer": "vieron",
+        "alts": [],
+        "options": [
+         "vean",
+         "ven",
+         "vieran",
+         "vieron"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aunque 表示已发生的事实，用陈述式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no te imaginas ___ difícil que fue el examen.",
+      "skill": "article",
+      "level": 4,
+      "format": "choice",
+      "text": "No te imaginas ___ difícil que fue el examen.",
+      "gaps": [
+       {
+        "answer": "lo",
+        "alts": [],
+        "options": [
+         "el",
+         "la",
+         "lo",
+         "tan"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "lo + 形容词 + que：表示程度（多么……）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no conozco a ningún vecino que ___ aquí desde hace tanto tiempo.",
+      "skill": "subj-rel",
+      "level": 4,
+      "format": "choice",
+      "text": "No conozco a ningún vecino que ___ aquí desde hace tanto tiempo.",
+      "gaps": [
+       {
+        "answer": "viva",
+        "alts": [],
+        "options": [
+         "viva",
+         "vive",
+         "vivía",
+         "vivirá"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "先行词被否定，定语从句用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::le rogamos que nos ___ más tiempo para cumplir la tarea.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Le rogamos que nos ___ más tiempo para cumplir la tarea.",
+      "gaps": [
+       {
+        "answer": "dé",
+        "alts": [],
+        "options": [
+         "da",
+         "daría",
+         "de",
+         "dé"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "rogar que + 虚拟式；dar 的虚拟式 dé 带重音，与介词 de 区别。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me cansa que mis padres siempre ___ lo mismo.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Me cansa que mis padres siempre ___ lo mismo.",
+      "gaps": [
+       {
+        "answer": "repitan",
+        "alts": [],
+        "options": [
+         "repetirán",
+         "repitan",
+         "repiten",
+         "repitieran"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "表示情感的动词 cansar 等 + que + 虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::es evidente que ___ razón; no hace falta discutir más.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Es evidente que ___ razón; no hace falta discutir más.",
+      "gaps": [
+       {
+        "answer": "tienes",
+        "alts": [],
+        "options": [
+         "tendrías",
+         "tengas",
+         "tienes",
+         "tuvieras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "肯定的 es evidente / es cierto que + 陈述式；否定时才用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::esta es la mejor película ___ he visto en mi vida.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Esta es la mejor película ___ he visto en mi vida.",
+      "gaps": [
+       {
+        "answer": "que",
+        "alts": [],
+        "options": [
+         "cual",
+         "donde",
+         "que",
+         "quien"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "限定性从句中作宾语、无介词，用 que。",
+      "trans": "",
+      "verified": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "fg:es3-4",
+   "kind": "fgram",
+   "t": 1796860804000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 4,
+   "course": "Español III",
+   "content": {
+    "prep": [
+     {
+      "id": "choice::como no funcionaba el ascensor, ascendimos ___ segundo piso por la escalera.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Como no funcionaba el ascensor, ascendimos ___ segundo piso por la escalera.",
+      "gaps": [
+       {
+        "answer": "al",
+        "alts": [],
+        "options": [
+         "al",
+         "con el",
+         "del",
+         "en el"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ascender a algo：登上、上升到。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::juan duda mucho ___ aquellos compañeros; nunca le dicen la verdad.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Juan duda mucho ___ aquellos compañeros; nunca le dicen la verdad.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "en"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dudar de alguien：不信任某人。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::prefiere la física ___ las matemáticas.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Prefiere la física ___ las matemáticas.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "por",
+         "que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "preferir A a B：比起 B 更喜欢 A。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::estoy muy contento ___ hablar con ustedes.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Estoy muy contento ___ hablar con ustedes.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "para"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "estar contento de + 原形（主语一致）/ de que + 虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::tengo miedo ___ que te vayas.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Tengo miedo ___ que te vayas.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "tener miedo de que + 虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::eres el culpable ___ que hayamos perdido el trabajo.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Eres el culpable ___ que hayamos perdido el trabajo.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "en"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "el culpable de que + 虚拟式（名词补语从句）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::a todos nos sorprendió el hecho ___ que juan se jubilara tan pronto.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "A todos nos sorprendió el hecho ___ que Juan se jubilara tan pronto.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "el hecho de que：……这一事实（不可省 de）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::está dedicado ___ estudiar la historia de chile.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Está dedicado ___ estudiar la historia de Chile.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "estar dedicado a + 名词 / 原形：致力于。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ su edad, ya no puede acostarse tan tarde.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "___ su edad, ya no puede acostarse tan tarde.",
+      "gaps": [
+       {
+        "answer": "Según",
+        "alts": [],
+        "options": [
+         "Bajo",
+         "Según",
+         "Sobre",
+         "Tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "según + 名词：根据、就……来看。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no puedo ver bien la pantalla porque tu hermana está ___ medio.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "No puedo ver bien la pantalla porque tu hermana está ___ medio.",
+      "gaps": [
+       {
+        "answer": "en",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "estar en medio：在中间、挡着。",
+      "trans": "",
+      "verified": true
+     }
+    ],
+    "mix": [
+     {
+      "id": "choice::es necesario que ___ todos los puntos clave del subjuntivo.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Es necesario que ___ todos los puntos clave del subjuntivo.",
+      "gaps": [
+       {
+        "answer": "aprendamos",
+        "alts": [],
+        "options": [
+         "aprendamos",
+         "aprendemos",
+         "aprenderemos",
+         "aprendíamos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "es necesario que + 虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el cielo está despejado; no parece que ___ a llover.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "El cielo está despejado; no parece que ___ a llover.",
+      "gaps": [
+       {
+        "answer": "vaya",
+        "alts": [],
+        "options": [
+         "irá",
+         "iría",
+         "va",
+         "vaya"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "parece que + 陈述式；no parece que + 虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::deploramos que ___ tantas personas a causa de la epidemia.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Deploramos que ___ tantas personas a causa de la epidemia.",
+      "gaps": [
+       {
+        "answer": "hayan muerto",
+        "alts": [],
+        "options": [
+         "han muerto",
+         "hayan muerto",
+         "morirán",
+         "murieron"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "deplorar que（为……难过）+ 虚拟式；主句现在时，已完成的事用虚拟式现在完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::sería un hombre muy inteligente, ___ nunca consiguió ningún éxito.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "Sería un hombre muy inteligente, ___ nunca consiguió ningún éxito.",
+      "gaps": [
+       {
+        "answer": "aunque",
+        "alts": [],
+        "options": [
+         "aunque",
+         "como",
+         "porque",
+         "si"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "条件式表示猜测引起的让步：就算他很聪明吧，但……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me preguntó si yo ___ la hora de la reunión del día siguiente.",
+      "skill": "reported",
+      "level": 4,
+      "format": "choice",
+      "text": "Me preguntó si yo ___ la hora de la reunión del día siguiente.",
+      "gaps": [
+       {
+        "answer": "anunciaría",
+        "alts": [],
+        "options": [
+         "anunciara",
+         "anunciaré",
+         "anunciaría",
+         "anuncie"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "简单条件式表示以过去为起点的将来。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::si pudiera, te ___ con mucho gusto.",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Si pudiera, te ___ con mucho gusto.",
+      "gaps": [
+       {
+        "answer": "ayudaría",
+        "alts": [],
+        "options": [
+         "ayudaré",
+         "ayudaría",
+         "ayude",
+         "ayudo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "si + 虚拟式过去未完成时，主句用简单条件式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::¡si no ___ exámenes finales!",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "¡Si no ___ exámenes finales!",
+      "gaps": [
+       {
+        "answer": "tuviéramos",
+        "alts": [],
+        "options": [
+         "tendríamos",
+         "tenemos",
+         "tengamos",
+         "tuviéramos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "愿望句 ¡Si + 虚拟式过去未完成时!",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::vengas o no ___, aprenderemos la unidad siguiente.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Vengas o no ___, aprenderemos la unidad siguiente.",
+      "gaps": [
+       {
+        "answer": "vengas",
+        "alts": [],
+        "options": [
+         "vendrás",
+         "vengas",
+         "vienes",
+         "vinieras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "让步重复结构：vengas o no vengas（来不来都……），用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me pidió que no me ___ de él.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Me pidió que no me ___ de él.",
+      "gaps": [
+       {
+        "answer": "riera",
+        "alts": [],
+        "options": [
+         "reía",
+         "reyera",
+         "riera",
+         "riyera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "reír 的虚拟式过去未完成时：riera, rieras, riera…",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el juez le pidió que ___ toda la verdad.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "El juez le pidió que ___ toda la verdad.",
+      "gaps": [
+       {
+        "answer": "dijera",
+        "alts": [],
+        "options": [
+         "decía",
+         "diciera",
+         "dijera",
+         "dijiera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "decir 的虚拟式过去未完成时：dijera（j 后不加 i）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::querían que yo ___ una solución al problema.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Querían que yo ___ una solución al problema.",
+      "gaps": [
+       {
+        "answer": "propusiera",
+        "alts": [],
+        "options": [
+         "propondría",
+         "proponiera",
+         "propuse",
+         "propusiera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "proponer 的虚拟式过去未完成时：propusiera（由简单过去时 propusieron 变来）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la compra ___ a un millón de dólares.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "La compra ___ a un millón de dólares.",
+      "gaps": [
+       {
+        "answer": "asciende",
+        "alts": [],
+        "options": [
+         "alienta",
+         "asciende",
+         "asume",
+         "llena"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "ascender a + 数额：（金额）达到。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el enfermo ___ con dificultad cuando sube las escaleras.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "El enfermo ___ con dificultad cuando sube las escaleras.",
+      "gaps": [
+       {
+        "answer": "alienta",
+        "alts": [],
+        "options": [
+         "alienta",
+         "asegura",
+         "exagera",
+         "recorre"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "alentar 不及物时意为“呼吸”。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::nuestro equipo trabaja día y noche para hacer ___ sus sueños.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Nuestro equipo trabaja día y noche para hacer ___ sus sueños.",
+      "gaps": [
+       {
+        "answer": "realidad",
+        "alts": [],
+        "options": [
+         "real",
+         "realidad",
+         "realizado",
+         "realmente"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "hacer realidad algo：使……成为现实。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me pagan cada ___, es decir, dos veces al mes.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Me pagan cada ___, es decir, dos veces al mes.",
+      "gaps": [
+       {
+        "answer": "quincena",
+        "alts": [],
+        "options": [
+         "quinceañera",
+         "quincena",
+         "quincenal",
+         "quincuagésima"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "quincena：十五天、半个月（集合数词）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::al ver lo que había hecho su hijo, la madre se llenó de ___.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Al ver lo que había hecho su hijo, la madre se llenó de ___.",
+      "gaps": [
+       {
+        "answer": "indignación",
+        "alts": [],
+        "options": [
+         "indigna",
+         "indignación",
+         "indignado",
+         "indignar"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "llenarse de + 名词：充满……（这里要名词）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::tenemos que vivir cada día como si no ___ mañana.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Tenemos que vivir cada día como si no ___ mañana.",
+      "gaps": [
+       {
+        "answer": "hubiera",
+        "alts": [],
+        "options": [
+         "habría",
+         "hay",
+         "haya",
+         "hubiera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "como si + 虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::en ___ lugar, quiero daros las gracias a todos.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "En ___ lugar, quiero daros las gracias a todos.",
+      "gaps": [
+       {
+        "answer": "primer",
+        "alts": [],
+        "options": [
+         "el primer",
+         "primer",
+         "primera",
+         "primero"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "en primer lugar：首先；primero 在阳性单数名词前缩尾，固定搭配不加冠词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::hizo grandes aportaciones a la ciencia, a pesar de ___ no consiguió un puesto acorde a sus méritos.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Hizo grandes aportaciones a la ciencia, a pesar de ___ no consiguió un puesto acorde a sus méritos.",
+      "gaps": [
+       {
+        "answer": "las cuales",
+        "alts": [],
+        "options": [
+         "cuales",
+         "las cuales",
+         "que",
+         "quienes"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "复合介词 a pesar de 后用 el cual / las cuales…，与 aportaciones 一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el alcalde agradece el buen comportamiento de los vecinos, gracias ___ no ha habido casos de contagio.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "El alcalde agradece el buen comportamiento de los vecinos, gracias ___ no ha habido casos de contagio.",
+      "gaps": [
+       {
+        "answer": "al cual",
+        "alts": [],
+        "options": [
+         "a cual",
+         "al cual",
+         "del cual",
+         "el cual"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "gracias a + el cual = gracias al cual。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::en esta tienda ___ venden ordenadores de segunda mano.",
+      "skill": "se",
+      "level": 4,
+      "format": "choice",
+      "text": "En esta tienda ___ venden ordenadores de segunda mano.",
+      "gaps": [
+       {
+        "answer": "se",
+        "alts": [],
+        "options": [
+         "es",
+         "están",
+         "se",
+         "son"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "自复被动句：se + 动词变位，动词与主语 ordenadores 一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la ciudad ___ destruida por el terremoto en 1906.",
+      "skill": "se",
+      "level": 4,
+      "format": "choice",
+      "text": "La ciudad ___ destruida por el terremoto en 1906.",
+      "gaps": [
+       {
+        "answer": "fue",
+        "alts": [],
+        "options": [
+         "fue",
+         "ha",
+         "había",
+         "se"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "被动语态 ser + 过去分词 + por + 施事者。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ entrar en clase, saludé al profesor.",
+      "skill": "nonfinite",
+      "level": 4,
+      "format": "choice",
+      "text": "___ entrar en clase, saludé al profesor.",
+      "gaps": [
+       {
+        "answer": "Al",
+        "alts": [],
+        "options": [
+         "A",
+         "Al",
+         "El",
+         "En"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "al + 原形动词：在……的时候。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ un poco más, aprobarías sin problemas.",
+      "skill": "nonfinite",
+      "level": 4,
+      "format": "choice",
+      "text": "___ un poco más, aprobarías sin problemas.",
+      "gaps": [
+       {
+        "answer": "Estudiando",
+        "alts": [],
+        "options": [
+         "Estudiado",
+         "Estudiando",
+         "Estudiar",
+         "Estudias"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "副动词表示条件：如果（多学一点）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ de hambre y enfermedad, aquel hombre solo podía vivir recogiendo basura.",
+      "skill": "nonfinite",
+      "level": 4,
+      "format": "choice",
+      "text": "___ de hambre y enfermedad, aquel hombre solo podía vivir recogiendo basura.",
+      "gaps": [
+       {
+        "answer": "Sufriendo",
+        "alts": [],
+        "options": [
+         "Sufre",
+         "Sufrido",
+         "Sufriendo",
+         "Sufrir"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "副动词表示原因。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ yo como mi hijo se lo agradecemos vivamente.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "___ yo como mi hijo se lo agradecemos vivamente.",
+      "gaps": [
+       {
+        "answer": "Tanto",
+        "alts": [],
+        "options": [
+         "Así",
+         "Tan",
+         "Tanto",
+         "Tantos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "并列连词 tanto…como 永远不变形，即使连接名词或代词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::gustavo no recibe ___ elogios como raúl.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Gustavo no recibe ___ elogios como Raúl.",
+      "gaps": [
+       {
+        "answer": "tantos",
+        "alts": [],
+        "options": [
+         "tan",
+         "tantas",
+         "tanto",
+         "tantos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "比较结构中 tanto 修饰名词时与名词性数一致：tantos elogios。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::es la chica ___ simpática que conozco.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Es la chica ___ simpática que conozco.",
+      "gaps": [
+       {
+        "answer": "más",
+        "alts": [],
+        "options": [
+         "más",
+         "mucho",
+         "muy",
+         "tan"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "相对最高级：定冠词 + 名词 + más + 形容词 + que / de。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ bueno de este trabajo es el horario.",
+      "skill": "article",
+      "level": 4,
+      "format": "choice",
+      "text": "___ bueno de este trabajo es el horario.",
+      "gaps": [
+       {
+        "answer": "Lo",
+        "alts": [],
+        "options": [
+         "El",
+         "La",
+         "Lo",
+         "Los"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "lo + 形容词 + de：……的好处 / 方面。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::después de discutirlo, juan decidió que nos ___.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Después de discutirlo, Juan decidió que nos ___.",
+      "gaps": [
+       {
+        "answer": "separáramos",
+        "alts": [],
+        "options": [
+         "separábamos",
+         "separáramos",
+         "separaríamos",
+         "separemos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "decidir 带命令含义时，从句用虚拟式；主句过去时用过去未完成时。",
+      "trans": "",
+      "verified": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "fg:es3-5",
+   "kind": "fgram",
+   "t": 1796860805000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 5,
+   "course": "Español III",
+   "content": {
+    "prep": [
+     {
+      "id": "choice::los chicos a esta edad prefieren ___ las chicas más guapas.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Los chicos a esta edad prefieren ___ las chicas más guapas.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "de",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "直接宾语是特指的人，要加 a。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::llenó todo el verano ___ lecturas.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Llenó todo el verano ___ lecturas.",
+      "gaps": [
+       {
+        "answer": "con",
+        "alts": [],
+        "options": [
+         "a",
+         "con",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "llenar algo con / de algo：用……填满（他整个夏天都在看书）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::se dedicó ___ movimiento obrero durante toda su vida.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Se dedicó ___ movimiento obrero durante toda su vida.",
+      "gaps": [
+       {
+        "answer": "al",
+        "alts": [],
+        "options": [
+         "al",
+         "del",
+         "en el",
+         "por el"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "dedicarse a algo：投身于。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::se aprovechan ___ que ella está enferma para calumniarla.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Se aprovechan ___ que ella está enferma para calumniarla.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aprovecharse de que + 陈述式：利用……这一点。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::esperaré ___ que termines de cenar.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Esperaré ___ que termines de cenar.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "esperar a que + 虚拟式：等到……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::se negó ___ que su hija se casara con aquel hombre.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Se negó ___ que su hija se casara con aquel hombre.",
+      "gaps": [
+       {
+        "answer": "a",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "negarse a que + 虚拟式：拒绝（让）……",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::desde el principio sospechaban ___ el nuevo empleado.",
+      "skill": "regimen",
+      "level": 4,
+      "format": "choice",
+      "text": "Desde el principio sospechaban ___ el nuevo empleado.",
+      "gaps": [
+       {
+        "answer": "de",
+        "alts": [],
+        "options": [
+         "a",
+         "de",
+         "en",
+         "por"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sospechar de alguien：怀疑某人。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::a los europeos les gusta tostarse ___ el sol.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "A los europeos les gusta tostarse ___ el sol.",
+      "gaps": [
+       {
+        "answer": "bajo",
+        "alts": [],
+        "options": [
+         "bajo",
+         "según",
+         "sobre",
+         "tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "bajo el sol：在阳光下。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me costó tres mil pesos ___ los portes.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "Me costó tres mil pesos ___ los portes.",
+      "gaps": [
+       {
+        "answer": "sin",
+        "alts": [],
+        "options": [
+         "bajo",
+         "según",
+         "sin",
+         "tras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sin + 名词：不算……、除……之外。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::este año la tasa de crecimiento está por encima ___ promedio.",
+      "skill": "prep",
+      "level": 4,
+      "format": "choice",
+      "text": "Este año la tasa de crecimiento está por encima ___ promedio.",
+      "gaps": [
+       {
+        "answer": "del",
+        "alts": [],
+        "options": [
+         "al",
+         "del",
+         "en el",
+         "por el"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "por encima / debajo del promedio：高于 / 低于平均水平。",
+      "trans": "",
+      "verified": true
+     }
+    ],
+    "mix": [
+     {
+      "id": "choice::cuando llegó la policía, los ladrones ya ___.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "Cuando llegó la policía, los ladrones ya ___.",
+      "gaps": [
+       {
+        "answer": "habían huido",
+        "alts": [],
+        "options": [
+         "habían huido",
+         "hayan huido",
+         "huyeran",
+         "huyeron"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "过去某时刻之前已完成，用陈述式过去完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::¿cómo consigo que mi novio siempre ___ que tengo razón?",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "¿Cómo consigo que mi novio siempre ___ que tengo razón?",
+      "gaps": [
+       {
+        "answer": "piense",
+        "alts": [],
+        "options": [
+         "pensara",
+         "pensará",
+         "piensa",
+         "piense"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "conseguir que + 虚拟式；主句现在时，用虚拟式现在时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me sorprende que no ___ nadie en la oficina a estas horas.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Me sorprende que no ___ nadie en la oficina a estas horas.",
+      "gaps": [
+       {
+        "answer": "haya",
+        "alts": [],
+        "options": [
+         "habrá",
+         "hay",
+         "haya",
+         "hubo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sorprender que + 虚拟式（情感）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::si yo ___ ahora lo que ocurrirá dentro de tres años, no dudaría entre seguir estudiando y trabajar.",
+      "skill": "si",
+      "level": 4,
+      "format": "choice",
+      "text": "Si yo ___ ahora lo que ocurrirá dentro de tres años, no dudaría entre seguir estudiando y trabajar.",
+      "gaps": [
+       {
+        "answer": "supiera",
+        "alts": [],
+        "options": [
+         "sabía",
+         "sabría",
+         "sepa",
+         "supiera"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "与现在事实相反的假设：si + 虚拟式过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::aunque ___, saldríamos a la playa.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Aunque ___, saldríamos a la playa.",
+      "gaps": [
+       {
+        "answer": "lloviera",
+        "alts": [],
+        "options": [
+         "llovería",
+         "llovía",
+         "lloviera",
+         "llueva"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "aunque + 虚拟式过去未完成时，配主句条件式，让步语气很强。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no lo haría a pesar de que ___ tiempo.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "No lo haría a pesar de que ___ tiempo.",
+      "gaps": [
+       {
+        "answer": "tuviera",
+        "alts": [],
+        "options": [
+         "tendría",
+         "tenga",
+         "tuviera",
+         "tuvo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "a pesar de que + 虚拟式过去未完成时，与主句条件式呼应。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ que me dijera detalladamente lo que ocurrió ayer.",
+      "skill": "fut-cond",
+      "level": 4,
+      "format": "choice",
+      "text": "___ que me dijera detalladamente lo que ocurrió ayer.",
+      "gaps": [
+       {
+        "answer": "Desearía",
+        "alts": [],
+        "options": [
+         "Deseando",
+         "Desearé",
+         "Desearía",
+         "Desee"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "简单条件式表示委婉请求；从句用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::me miró como si nunca me ___ antes.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Me miró como si nunca me ___ antes.",
+      "gaps": [
+       {
+        "answer": "hubiera visto",
+        "alts": [],
+        "options": [
+         "ha visto",
+         "había visto",
+         "haya visto",
+         "hubiera visto"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "como si + 虚拟式过去完成时，表示比主句更早的假想。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::el perro de mi vecino ha ___ esta mañana.",
+      "skill": "past",
+      "level": 4,
+      "format": "choice",
+      "text": "El perro de mi vecino ha ___ esta mañana.",
+      "gaps": [
+       {
+        "answer": "muerto",
+        "alts": [],
+        "options": [
+         "morido",
+         "muerte",
+         "muerto",
+         "muriendo"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "morir 的过去分词不规则：muerto。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::nos pidió que no le ___ nunca más.",
+      "skill": "subj-noun",
+      "level": 4,
+      "format": "choice",
+      "text": "Nos pidió que no le ___ nunca más.",
+      "gaps": [
+       {
+        "answer": "mintiéramos",
+        "alts": [],
+        "options": [
+         "mentíamos",
+         "mentiéramos",
+         "mintamos",
+         "mintiéramos"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "mentir 的虚拟式过去未完成时词根变 i：mintiéramos。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::le ___ que los rumores eran falsos.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Le ___ que los rumores eran falsos.",
+      "gaps": [
+       {
+        "answer": "aseguraron",
+        "alts": [],
+        "options": [
+         "alentaron",
+         "aseguraron",
+         "asumieron",
+         "exageraron"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "asegurar que + 陈述式：断言、保证。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no ___ la severidad; solo es un niño.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "No ___ la severidad; solo es un niño.",
+      "gaps": [
+       {
+        "answer": "exageres",
+        "alts": [],
+        "options": [
+         "asciendas",
+         "asegures",
+         "exageres",
+         "recorras"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "exagerar：过分、夸大（不要太严厉了）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::estamos decididos a ___ realidad nuestros sueños.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Estamos decididos a ___ realidad nuestros sueños.",
+      "gaps": [
+       {
+        "answer": "hacer",
+        "alts": [],
+        "options": [
+         "dar",
+         "hacer",
+         "poner",
+         "tener"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "hacer realidad：实现。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::es una ___ soltera que vive con su gato.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Es una ___ soltera que vive con su gato.",
+      "gaps": [
+       {
+        "answer": "cuarentona",
+        "alts": [],
+        "options": [
+         "cuadragésima",
+         "cuarenta",
+         "cuarentena",
+         "cuarentona"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "cuarentona：四十来岁的女人；cuarentena 是隔离期 / 四十个。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::dame ___ kilo de tomates, por favor.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "Dame ___ kilo de tomates, por favor.",
+      "gaps": [
+       {
+        "answer": "medio",
+        "alts": [],
+        "options": [
+         "media",
+         "medio",
+         "mitad",
+         "un medio"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "medio 作形容词直接放在名词前，与 kilo 一致，不加 un。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::habla ___, que el bebé está durmiendo.",
+      "skill": "synonym",
+      "level": 4,
+      "format": "choice",
+      "text": "Habla ___, que el bebé está durmiendo.",
+      "gaps": [
+       {
+        "answer": "despacito",
+        "alts": [],
+        "options": [
+         "despacecito",
+         "despaciito",
+         "despacioito",
+         "despacito"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "副词也可以加指小词缀：despacio → despacito。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no te enfades; te lo dije medio en ___.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "No te enfades; te lo dije medio en ___.",
+      "gaps": [
+       {
+        "answer": "broma",
+        "alts": [],
+        "options": [
+         "broma",
+         "chiste",
+         "juego",
+         "risa"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "en broma：开玩笑地。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::viajar en ___ clase es carísimo.",
+      "skill": "polysemy",
+      "level": 4,
+      "format": "choice",
+      "text": "Viajar en ___ clase es carísimo.",
+      "gaps": [
+       {
+        "answer": "primera",
+        "alts": [],
+        "options": [
+         "primer",
+         "primera",
+         "primero",
+         "uno"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "viajar en primera clase：坐头等舱，序数词与 clase 一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ pasa es que mariano ya no vive aquí.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "___ pasa es que Mariano ya no vive aquí.",
+      "gaps": [
+       {
+        "answer": "Lo que",
+        "alts": [],
+        "options": [
+         "El que",
+         "Lo cual",
+         "Lo que",
+         "Que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "lo que 指抽象的事；lo cual 不能引导无先行词从句。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la gente comía corteza de árbol durante las épocas en ___ escaseaban otros alimentos.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "La gente comía corteza de árbol durante las épocas en ___ escaseaban otros alimentos.",
+      "gaps": [
+       {
+        "answer": "las que",
+        "alts": [],
+        "options": [
+         "la cual",
+         "las que",
+         "lo que",
+         "los que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "介词 + 定冠词 + que，冠词与先行词 épocas 性数一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::una dieta de moda es ___ que hace promesas falsas.",
+      "skill": "relative",
+      "level": 4,
+      "format": "choice",
+      "text": "Una dieta de moda es ___ que hace promesas falsas.",
+      "gaps": [
+       {
+        "answer": "aquella",
+        "alts": [],
+        "options": [
+         "aquel",
+         "aquella",
+         "aquello",
+         "cual"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "无先行词时 la que 可换成 aquella que，与所指的 dieta 一致。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::según ___, manolo tiene una nueva novia muy guapa.",
+      "skill": "obj-pron",
+      "level": 4,
+      "format": "choice",
+      "text": "Según ___, Manolo tiene una nueva novia muy guapa.",
+      "gaps": [
+       {
+        "answer": "él",
+        "alts": [],
+        "options": [
+         "él",
+         "le",
+         "lo",
+         "sí"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "según 后面用主格代词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::las ancianas ya no pueden cuidar bien de ___ mismas.",
+      "skill": "obj-pron",
+      "level": 4,
+      "format": "choice",
+      "text": "Las ancianas ya no pueden cuidar bien de ___ mismas.",
+      "gaps": [
+       {
+        "answer": "sí",
+        "alts": [],
+        "options": [
+         "consigo",
+         "se",
+         "si",
+         "sí"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "第三人称自复形式的夺格代词是 sí（带重音），常与 mismo 连用。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::contó a su marido lo que había visto sin que este le ___.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Contó a su marido lo que había visto sin que este le ___.",
+      "gaps": [
+       {
+        "answer": "creyera",
+        "alts": [],
+        "options": [
+         "crea",
+         "creía",
+         "creyera",
+         "creyó"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "sin que + 虚拟式；主句过去时，用过去未完成时。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::___ que ya hace calor, yo tengo frío.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "___ que ya hace calor, yo tengo frío.",
+      "gaps": [
+       {
+        "answer": "Pese a",
+        "alts": [],
+        "options": [
+         "A pesar",
+         "Aun",
+         "Pese",
+         "Pese a"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "pese a que / a pesar de que + 陈述式（既成事实）。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::a pesar de ___ varias horas al día, no consigue aprobar.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "A pesar de ___ varias horas al día, no consigue aprobar.",
+      "gaps": [
+       {
+        "answer": "estudiar",
+        "alts": [],
+        "options": [
+         "estudia",
+         "estudiando",
+         "estudiar",
+         "estudie"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "a pesar de + 原形动词。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::estés ___ estés, te llamaré todos los días.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Estés ___ estés, te llamaré todos los días.",
+      "gaps": [
+       {
+        "answer": "donde",
+        "alts": [],
+        "options": [
+         "como",
+         "cuando",
+         "donde",
+         "que"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "重复结构 estés donde estés：无论你在哪里。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::por ___ que estudies, no aprobarás sin práctica.",
+      "skill": "subj-adv",
+      "level": 4,
+      "format": "choice",
+      "text": "Por ___ que estudies, no aprobarás sin práctica.",
+      "gaps": [
+       {
+        "answer": "mucho",
+        "alts": [],
+        "options": [
+         "mucho",
+         "muy",
+         "tan",
+         "tanto"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "por mucho que + 动词；por muy + 形容词 + que。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::no hay muchos jugadores que ___ mejores que yo.",
+      "skill": "subj-rel",
+      "level": 4,
+      "format": "choice",
+      "text": "No hay muchos jugadores que ___ mejores que yo.",
+      "gaps": [
+       {
+        "answer": "sean",
+        "alts": [],
+        "options": [
+         "eran",
+         "sean",
+         "serán",
+         "son"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "先行词被否定，定语从句用虚拟式。",
+      "trans": "",
+      "verified": true
+     },
+     {
+      "id": "choice::la ___ de los estudiantes universitarios se sienten muy estresados.",
+      "skill": "comparison",
+      "level": 4,
+      "format": "choice",
+      "text": "La ___ de los estudiantes universitarios se sienten muy estresados.",
+      "gaps": [
+       {
+        "answer": "mitad",
+        "alts": [],
+        "options": [
+         "media",
+         "medio",
+         "mitad",
+         "mitades"
+        ]
+       }
+      ],
+      "hint": "",
+      "expl": "la mitad de…：……的一半。",
+      "trans": "",
+      "verified": true
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-// 题库：出过的所有题（语法单题、语法短文、听力、阅读、翻译）和导入的期末听力都存一份，标上出题时间、出题模型、复核状态和每次作答。
+// 题库：出过的所有题（语法单题、语法短文、听力、阅读、翻译）和导入的期末听力、期末语法都存一份，标上出题时间、出题模型、复核状态和每次作答。
 // 以后出题可以从这里挑现成的（防背答案：做对的题 7 天内不再出；做错的优先）。
 // 听力、阅读按“部分”存（一段录音 / 一组文章和它的几道小题算一条），语法单题、翻译按单题存。
 import type { Item, Passage } from '../ai/model';
@@ -7,7 +7,7 @@ import type { ReadContent, ReadPaper } from '../read/model';
 import type { TransSentence } from '../translate/model';
 import type { FinalContent } from '../final/model';
 
-export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans' | 'final';
+export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans' | 'final' | 'fgram';
 /** ai = AI 生成；article = 真实文章（挖空 / 取句）；book = 课本原句；import = 导入的句库 */
 export type BankSource = 'ai' | 'article' | 'book' | 'import';
 /** pass = 复核通过；none = 没复核（关了复核或复核请求出错）；split = 复核有分歧（两个答案都给分或标了存疑） */
@@ -101,7 +101,23 @@ export interface FinalEntry extends BaseEntry {
   /** 存了录音的段：段 id → 秒数 */
   audio: Record<string, number>;
 }
-export type BankEntry = GrammarEntry | PassageEntry | ListenEntry | ReadEntry | TransEntry | FinalEntry;
+/** 期末语法单选（一套 = 介词 + 综合两部分，全是四选一），只从导入文件来 */
+export interface FinalGrammarEntry extends BaseEntry {
+  kind: 'fgram';
+  /** 第几套 */
+  set: number;
+  /** 课程，如 Español III */
+  course: string;
+  note?: string;
+  content: FinalGrammarContent;
+}
+export interface FinalGrammarContent {
+  /** 介词 */
+  prep: Item[];
+  /** 综合：常用语、变位、选动词、选名词、语法 */
+  mix: Item[];
+}
+export type BankEntry = GrammarEntry | PassageEntry | ListenEntry | ReadEntry | TransEntry | FinalEntry | FinalGrammarEntry;
 
 export const DAY = 86_400_000;
 /** 做对后多久才会再被挑中 */
