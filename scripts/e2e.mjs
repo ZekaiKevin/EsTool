@@ -584,6 +584,35 @@ const run = async () => {
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.waitForSelector('text=开始出题');
 
+  log('期末模拟：内置题目，不调 AI；全选正确答案得 40 / 40');
+  await page.getByRole('radio', { name: '期末模拟' }).click();
+  await page.getByRole('radio', { name: /第二套/ }).click();
+  await page.waitForTimeout(400);
+  await shot('15-final-start');
+  await page.getByRole('button', { name: /开始第二套/ }).click();
+  await page.waitForSelector('[aria-label="答题卡"]');
+  await page.waitForSelector('#q-40');
+  const finalAnswers = await S(() => {
+    const e = window.__xiyu.getExam?.() ?? null;
+    return e ? e.sections.flatMap((s) => s.items.map((it) => it.gaps[0].answer)) : null;
+  });
+  assert(finalAnswers?.length === 40, '期末卷题目没出来');
+  {
+    const groups = page.locator('[role=radiogroup][aria-label^="第 "]');
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (let i = 0; i < 40; i++) await groups.nth(i).locator('button[role=radio]', { has: page.locator('span[lang=es]', { hasText: new RegExp(`^${esc(finalAnswers[i])}$`) }) }).click();
+  }
+  await shot('15-final-paper');
+  await page.getByRole('button', { name: '交卷' }).first().click();
+  const sure = page.getByRole('button', { name: '交卷' }).last();
+  if (await sure.isVisible().catch(() => false)) await sure.click();
+  await page.waitForURL(/#\/result\//);
+  await page.waitForTimeout(2000);
+  await shot('15-final-report');
+  assert((await page.locator('main').innerText()).includes('40 / 40 题正确'), '期末卷全对没有 40 / 40');
+  await page.goto(`${url}#/grammar`);
+  await page.waitForSelector('text=卷面');
+
   log('模拟考试：专四卷（三部分并行出题，篇章审题有分歧时整篇重出）');
   await page.getByRole('radio', { name: '模拟考试' }).click();
   await page.waitForSelector('text=卷面');
@@ -1188,7 +1217,7 @@ const run = async () => {
   await page.reload();
   await page.waitForSelector('text=Buen');
   const persisted = await S(() => ({ sessions: window.__xiyu.store.sessions.length, libs: window.__xiyu.store.libraries.length }));
-  assert(persisted.sessions === 8 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
+  assert(persisted.sessions === 9 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
   await page.goto(`${url}#/settings`);
   await page.waitForSelector('#dict-section >> text=重新导入');
   await page.waitForTimeout(600);

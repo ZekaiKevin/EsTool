@@ -28,7 +28,8 @@ const SCOPES: { value: 'EEE4' | 'EEE8'; label: string }[] = [
 export const prefsOf = (g: unknown): GrammarPrefs => {
   const p = (g || {}) as Partial<GrammarPrefs>;
   return {
-    mode: p.mode === 'practice' ? 'practice' : 'exam',
+    mode: p.mode === 'practice' || p.mode === 'final' ? p.mode : 'exam',
+    finalSet: typeof p.finalSet === 'number' && p.finalSet >= 0 ? Math.floor(p.finalSet) : 0,
     paper: Number(p.paper) === 8 ? 8 : 4,
     scope: p.scope === 'EEE8' || p.scope === 'ALL' ? 'EEE8' : 'EEE4',
     skills: Array.isArray(p.skills) ? p.skills : DEFAULT_GRAMMAR_PREFS.skills,
