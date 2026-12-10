@@ -34,14 +34,16 @@ tsc 噪音过滤：`npx tsc --noEmit 2>&1 | grep "^src\|^tests" | grep -v "TS702
 - `src/lib/ai`：出题、审题、提示词、AI 客户端。`src/lib/tts`：Gemini 语音（含 gemini-3.8-flash-lite-tts）。
 - `src/lib/listen`：DELE 听力。`model.ts` 的 `TASKS` 定义 A2 / B1 各部分（段数、题数、词数、说话人、kind = mc / speaker / bank）；`parse.ts` 的 `normalizeTask` 是模型输出 → `TaskContent` 的唯一入口（导入题库也走它）。
 - `src/lib/bank`：题库，独立的 IndexedDB `xiyu-bank`（entries / audio / meta），不进日常备份。
-  - 条目 kind：grammar（id `g:`）、passage（`p:`）、listen（`l:`）、read（`r:`）、trans（`t:`）。
+  - 条目 kind：grammar（id `g:`）、passage（`p:`）、listen（`l:`）、read（`r:`）、trans（`t:`）、final（`f:`，期末听力，一套一条，只从导入文件来）。
   - 抽题顺序：上次做错 → 没做过（按 t 先进先出）→ 做对且过了 7 天冷却。翻译 ≥ 7 分算做对。
   - 来源偏好 SourcePref：mode = ai / bank / mix，scope = new / wrong / all，默认 mix / new。
   - 导入文件格式 `{format:'xiyu-bank', version:1, kind, exportedAt, entries}`；同 id 再导入只合并作答记录，不覆盖内容。
   - 听力条目可以不带录音：练习时现合成，合成结果存回题库。
+- `src/lib/final`：期末模拟听力（听力理解 + 听译 + 听写）。`model.ts` 的 `normalizeFinalContent` 校验导入内容，`finalTtsRequest` 生成合成请求；`dictado.ts` 是听写判分。页面在 `src/features/final`（`/listen/final`）。
 - `src/features/*`：各页面。`src/app`：路由和外壳。
 
 ## 题库数据与工具
 - `data/语法题库-3511题.json`、`data/听力题库-270份.json`：已审过的题库导入文件（设置 → 题库 → 导入题库）。
+- `data/期末听力-6套.json`：期末模拟听力 6 套（第 1–3 套含虚拟过去完成时，标备用）；`data/期末听力-第7-12套.json`：第 7–12 套。都由 `tools/final-listen/convert.mjs` 从出卷用的 final.json 转成，见该目录 README。
 - `tools/listen-bank/`：听力题库任务包流水线（Antigravity 里的模型按派单表出题 → 检查脚本 → 盲答复核 → 转成导入文件），见该目录 README。
 - 语法题外部格式 `{format:'xiyu-grammar', version:1, model, skill, items:[…]}`，经 `normalizeItem` 和过滤器（相似度、选项长度泄题、ra/se 冲突）转换；当时的转换脚本没有保留，需要时按这些函数重写。

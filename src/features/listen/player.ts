@@ -32,7 +32,37 @@ export const stopAudio = () => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 自动化测试（地址带 ?e2e）时把读题、停顿、作答的等待缩短到几十分之一 */
-const TIME_SCALE = typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search) ? 0.02 : 1;
+export const TIME_SCALE = typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search) ? 0.02 : 1;
+
+/** 放一个音频，放完（或被打断、出错）返回 */
+export const playOne = (url: string, rate: () => number, alive: () => boolean) => {
+  const a = audio();
+  if (!a) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      a.onended = null;
+      a.onerror = null;
+      clearInterval(watch);
+      resolve();
+    };
+    a.onended = done;
+    a.onerror = done;
+    // 被打断（token 变了）也要结束等待
+    const watch = setInterval(() => {
+      if (!alive()) {
+        a.pause();
+        done();
+      }
+    }, 120);
+    a.src = url;
+    a.playbackRate = rate();
+    void a.play().catch(done);
+  });
+};
+/** 播放中改速度 */
+export const setRate = (r: number) => {
+  if (el) el.playbackRate = r;
+};
 
 /** 依次放一组段落；token 变了（重听、跳过、离开）就停 */
 const playClips = async (runId: string, segIds: string[], rate: () => number, alive: () => boolean) => {
