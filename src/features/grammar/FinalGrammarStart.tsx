@@ -58,7 +58,7 @@ export const FinalGrammarStart = () => {
     return (
       <Card className="intro flex flex-col items-start gap-3 p-6">
         <h2 className="text-lg font-bold">题库里没有期末语法</h2>
-        <p className="text-sm text-ink-2">导入「期末语法-5套.json」</p>
+        <p className="text-sm text-ink-2">导入「期末语法-15套.json」</p>
         <Button onClick={() => navigate('/settings')}>去导入</Button>
       </Card>
     );

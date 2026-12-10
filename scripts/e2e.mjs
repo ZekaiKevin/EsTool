@@ -585,15 +585,15 @@ const run = async () => {
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.waitForSelector('text=开始出题');
 
-  log('语法 · 期末模拟：题库空时提示导入；导入 5 套后第 2 套全选正确答案得 40 / 40（不调 AI）');
+  log('语法 · 期末模拟：题库空时提示导入；导入 15 套后第 2 套全选正确答案得 40 / 40（不调 AI）');
   await page.getByRole('radio', { name: '期末模拟' }).click();
   await page.waitForSelector('text=题库里没有期末语法');
   await page.waitForTimeout(600);
   await shot('15-final-empty');
   await page.goto(`${url}#/settings`);
-  const fgFile = fs.readFileSync(path.join(root, 'data/期末语法-5套.json'));
-  await page.locator('[data-testid=bank-file]').setInputFiles({ name: '期末语法-5套.json', mimeType: 'application/json', buffer: fgFile });
-  await page.waitForSelector('text=/已导入 5 题/');
+  const fgFile = fs.readFileSync(path.join(root, 'data/期末语法-15套.json'));
+  await page.locator('[data-testid=bank-file]').setInputFiles({ name: '期末语法-15套.json', mimeType: 'application/json', buffer: fgFile });
+  await page.waitForSelector('text=/已导入 15 题/');
   await page.goto(`${url}#/grammar`);
   await page.getByRole('radio', { name: '第 2 套' }).click();
   await page.waitForTimeout(400);

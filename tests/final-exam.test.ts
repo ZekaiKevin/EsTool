@@ -1,4 +1,4 @@
-// 期末语法：导入文件（data/期末语法-5套.json）的内容、导入校验、开卷、判分。
+// 期末语法：导入文件（data/期末语法-15套.json）的内容、导入校验、开卷、判分。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { importBankFiles } from '../src/lib/bank/io';
 import { bank } from '../src/lib/bank/store';
 import type { FinalGrammarContent, FinalGrammarEntry } from '../src/lib/bank/model';
 
-const FILE = path.join(import.meta.dirname, '../data/期末语法-5套.json');
+const FILE = path.join(import.meta.dirname, '../data/期末语法-15套.json');
 const file = JSON.parse(fs.readFileSync(FILE, 'utf8'));
 
 const content = (c: FinalGrammarContent): PaperContent => ({
@@ -21,12 +21,12 @@ const content = (c: FinalGrammarContent): PaperContent => ({
   }),
 });
 
-test('期末语法导入文件：5 套，每套介词 10 + 综合 30，都能通过校验', () => {
+test('期末语法导入文件：15 套，每套介词 10 + 综合 30，都能通过校验', () => {
   assert.equal(file.format, 'xiyu-bank');
   assert.equal(file.kind, 'fgram');
   assert.deepEqual(
     file.entries.map((e: { id: string }) => e.id),
-    [1, 2, 3, 4, 5].map((n) => `fg:es3-${n}`),
+    Array.from({ length: 15 }, (_, i) => `fg:es3-${i + 1}`),
   );
   const ids = new Set<string>();
   for (const e of file.entries) {
@@ -42,7 +42,7 @@ test('期末语法导入文件：5 套，每套介词 10 + 综合 30，都能通
       ids.add(it.id);
     }
   }
-  assert.equal(ids.size, 200);
+  assert.equal(ids.size, 600);
 });
 
 test('期末语法校验：缺部分、答案不在选项里、考点不存在都整套报错', () => {
@@ -57,19 +57,19 @@ test('期末语法校验：缺部分、答案不在选项里、考点不存在�
 test('期末语法：从文件导入进题库（坏的一套跳过），再导入只合并', async () => {
   await bank.remove(bank.list('fgram').map((e) => e.id));
   const broken = { ...file, entries: [...file.entries, { ...file.entries[0], id: 'fg:es3-99', set: 99, content: { prep: [] } }] };
-  const msg = await importBankFiles([new File([JSON.stringify(broken)], '期末语法-5套.json')]);
-  assert.match(msg, /5/);
+  const msg = await importBankFiles([new File([JSON.stringify(broken)], '期末语法-15套.json')]);
+  assert.match(msg, /15/);
   const list = bank.list('fgram');
   assert.deepEqual(
     list.map((e) => e.set).sort((a, b) => a - b),
-    [1, 2, 3, 4, 5],
+    Array.from({ length: 15 }, (_, i) => i + 1),
   );
   // 做过一次再导入改过的文件：题目更新，作答记录还在
   bank.record('fg:es3-1', { t: 1, right: 30, total: 40 });
   const edited = structuredClone(file);
   edited.entries[0].content.mix[0].expl = '改过的解析';
-  await importBankFiles([new File([JSON.stringify(edited)], '期末语法-5套.json')]);
-  assert.equal(bank.list('fgram').length, 5);
+  await importBankFiles([new File([JSON.stringify(edited)], '期末语法-15套.json')]);
+  assert.equal(bank.list('fgram').length, 15);
   const e1 = bank.get('fg:es3-1') as FinalGrammarEntry;
   assert.equal(e1.content.mix[0].expl, '改过的解析');
   assert.equal(e1.attempts.length, 1);
