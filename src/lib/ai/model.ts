@@ -203,8 +203,10 @@ export type Answer = string[];
 
 /** 设置里的语法练习偏好 */
 export interface GrammarPrefs {
-  /** 语法练习页上次打开的是模拟考试还是专项练习 */
-  mode: 'exam' | 'practice';
+  /** 语法练习页上次打开的是模拟考试、专项练习还是期末模拟 */
+  mode: 'exam' | 'practice' | 'final';
+  /** 期末模拟上次选的那一套（从 0 开始） */
+  finalSet?: number;
   /** 模拟考试上次选的卷子 */
   paper: 4 | 8;
   /** 专项练习的难度（'ALL' 是旧版的“全部”，按专八处理） */

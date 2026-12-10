@@ -14,7 +14,8 @@ import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, useCountUp } from '../common';
 import { prefsOf } from './GrammarSetup';
 import { FlagItem } from './GrammarQuiz';
-import { startExam } from './exam';
+import { restartExam, startFinal } from './exam';
+import { FINAL_SET_COUNT, finalName } from '../../lib/ai/finalExam';
 
 const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -57,11 +58,16 @@ export const ExamReport = ({ s }: { s: Session }) => {
     store.updateSettings({ grammar: { ...g, mode: 'practice', scope: r.paper === 8 ? 'EEE8' : 'EEE4', skills: ids } as never });
     navigate('/grammar');
   };
+  const nextSet = ((r.set ?? 0) + 1) % FINAL_SET_COUNT;
   const again = () => {
     const g = prefsOf(settings.grammar);
-    startExam(r.paper, settings.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
+    if (r.paper === 'final') {
+      store.updateSettings({ grammar: { ...g, finalSet: nextSet } as never });
+      startFinal(nextSet);
+    } else restartExam(r.paper, r.set, settings.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
     navigate('/grammar/exam');
   };
+  const partName = (id: string) => (r.paper !== 'final' && PART_TAG[id] ? PART_TAG[id] : r.parts.find((p) => p.id === id)?.name || id);
 
   // 走势线：最多近 6 套
   const trend = history.slice(-6);
@@ -129,7 +135,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
               {weak.length ? `练最弱的 ${Math.min(3, weak.length)} 个考点` : '全部正确'}
             </button>
             <button type="button" onClick={again} className="press min-h-[52px] cursor-pointer rounded-[14px] border border-hero-track text-[15px] font-medium text-hero-ink hover:bg-hero-track/40">
-              开始一套{spec.name}
+              {r.paper === 'final' ? `开始${finalName(nextSet)}` : `开始一套${spec.name}`}
             </button>
           </div>
         </section>
@@ -149,7 +155,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
                 <div key={q.key} className="animate-rise flex flex-col gap-2.5 border-t border-line py-4.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{q.no}</span>
-                    <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-2">{PART_TAG[q.section] || q.section}</span>
+                    <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-2">{partName(q.section)}</span>
                     <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent-strong">{skillName(q.skill)}</span>
                     {q.verdict === 'accent' && <span className="rounded-md bg-warn-soft px-2 py-0.5 text-xs font-bold text-warn">只差重音</span>}
                     {q.disputed && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-3">复核存疑</span>}

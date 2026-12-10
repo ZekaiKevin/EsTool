@@ -16,7 +16,7 @@ import { Button, Notice, confirmDialog, cx } from '../../components/ui';
 import { IconChevronRight, IconX } from '../../components/icons';
 import { prefsOf } from './GrammarSetup';
 import { GapInput, type GapInputHandle } from './GapInput';
-import { clearExam, contentOf, setExamAnswer, startExam, submitExam, useExam, type ExamRun, type ExamSection } from './exam';
+import { clearExam, contentOf, restartExam, setExamAnswer, submitExam, useExam, type ExamRun, type ExamSection } from './exam';
 
 const KEYS = ['A', 'B', 'C', 'D'];
 const show = (a: string) => (a === '-' ? '不填' : a);
@@ -135,7 +135,7 @@ export const ExamPaper = () => {
 
   const retryAll = () => {
     const g = prefsOf(s.grammar);
-    startExam(exam.paper, s.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
+    restartExam(exam.paper, exam.set, s.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
     setActive(null);
   };
 

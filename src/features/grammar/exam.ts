@@ -21,6 +21,7 @@ import { newId } from '../../app/session';
 import { bank } from '../../lib/bank/store';
 import { DEFAULT_SOURCE, bankId, byPriority, type SourcePref } from '../../lib/bank/model';
 import { shuffle } from '../../lib/spanish/text';
+import { finalName, finalSet } from '../../lib/ai/finalExam';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, cloneCorpus, generateSlots, verifySettingsOf } from './engine';
 
 export interface ExamSection {
@@ -48,6 +49,8 @@ export interface ExamRun {
   brainstorm: boolean;
   /** 从题库页挑的短文 */
   fromBank?: boolean;
+  /** 期末卷：第几套（从 0 开始） */
+  set?: number;
 }
 
 let exam: ExamRun | null = null;
@@ -105,7 +108,7 @@ const passageObject = (text: string): unknown => {
   return hits.length ? hits[hits.length - 1] : null;
 };
 
-export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: boolean; verifyModel?: string; source?: 'ai' | 'corpus'; bank?: SourcePref }): ExamRun => {
+export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: boolean; verifyModel?: string; source?: 'ai' | 'corpus'; bank?: SourcePref }): ExamRun => {
   cancelExam();
   const spec = PAPERS[paper];
   const level = spec.level;
@@ -389,6 +392,32 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
   return exam;
 };
 
+/** 期末卷：内置题目，开卷即可作答 */
+export const startFinal = (set: number): ExamRun => {
+  cancelExam();
+  const spec = PAPERS.final;
+  const items = finalSet(set);
+  exam = {
+    id: newId(),
+    paper: 'final',
+    set,
+    title: `期末模拟 · ${finalName(set)}`,
+    sections: spec.sections.map((sec) => ({ spec: sec, items: sec.id === 'prep' ? items.prep : items.mix, passages: [], status: 'done', pending: 0, note: '' })),
+    status: 'ready',
+    error: '',
+    answers: {},
+    startedAt: Date.now(),
+    rejected: {},
+    brainstorm: false,
+  };
+  emit();
+  return exam;
+};
+
+/** 同一种卷子再开一套：期末卷重开同一套，其余重新出题 */
+export const restartExam = (paper: PaperId, set: number | undefined, settings: AiSettings, opts: Parameters<typeof startExam>[2]) =>
+  paper === 'final' ? startFinal(set ?? 0) : startExam(paper, settings, opts);
+
 /** 题库页挑的短文：只出这几篇所在的部分，不调 AI */
 export const startExamFromPassages = (paper: PaperId, list: { section: string; passage: Passage }[]): ExamRun | null => {
   cancelExam();
@@ -428,6 +457,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
   cancelExam();
   const content = contentOf(exam);
   const result = gradeExam(content, exam.answers);
+  if (exam.set != null) result.set = exam.set;
   const { ready } = numberQuestions(content);
   const byKey = new Map(ready.map((q) => [q.key, q]));
   const now = Date.now();
@@ -461,7 +491,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
     durationMs: Date.now() - exam.startedAt,
     bestStreak: 0,
     items: result.qs.map((q) => ({ prompt: q.prompt, answer: q.answer, user: q.user, verdict: q.verdict, tag: skillName(q.skill), note: q.why })),
-    compareKey: exam.fromBank ? 'exam:bank' : `exam:${spec.id}`,
+    compareKey: exam.fromBank ? 'exam:bank' : exam.paper === 'final' ? `exam:final:${exam.set ?? 0}` : `exam:${spec.id}`,
     exam: exam.fromBank ? { ...result, bank: true } : result,
     brainstorm: exam.brainstorm,
   };
