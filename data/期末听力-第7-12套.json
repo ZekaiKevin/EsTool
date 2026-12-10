@@ -1,0 +1,2371 @@
+{
+ "format": "xiyu-bank",
+ "version": 1,
+ "kind": "final",
+ "exportedAt": "2026-12-08T00:00:00.000Z",
+ "entries": [
+  {
+   "id": "f:es3-7",
+   "kind": "final",
+   "t": 1796688007000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 7,
+   "course": "Español III",
+   "level": 2,
+   "content": {
+    "mc": {
+     "segments": [
+      {
+       "id": "a1",
+       "speakers": [
+        {
+         "name": "Amparo",
+         "gender": "f"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Amparo",
+         "text": "Buenos días. Soy Amparo y llevo veinte años de cartera en los pueblos de la montaña asturiana; bueno, veintiuno en marzo. Cuando empecé, la bolsa iba llena de cartas escritas a mano, de postales de los nietos que veraneaban en la playa y, sobre todo, de giros: los hijos que trabajaban en Madrid o en Suiza mandaban dinero a sus padres todos los meses.",
+         "zh": "早上好。我是安帕罗，在阿斯图里亚斯山区的村子里当了二十年邮递员；嗯，到三月就二十一年了。我刚开始干的时候，邮包里装满了手写的信、在海边度假的孙辈寄来的明信片，最多的是汇款单：在马德里或瑞士打工的儿女每个月都给父母寄钱。"
+        },
+        {
+         "s": "Amparo",
+         "text": "Ahora casi todo son paquetes. Los jóvenes que han vuelto al pueblo y trabajan desde casa lo piden todo por internet, hasta la comida del perro. Los mayores no; ellos siguen recibiendo la carta del banco y alguna felicitación por Navidad.",
+         "zh": "现在几乎全是包裹。回到村里、在家办公的年轻人什么都在网上买，连狗粮都是。老人们不这样；他们收到的还是银行的信，再有几张圣诞贺卡。"
+        },
+        {
+         "s": "Amparo",
+         "text": "Y luego está lo que no aparece en ningún contrato. A muchos vecinos que viven solos les leo las cartas, porque ya no ven bien, y les subo las medicinas, porque la farmacia está a veinte kilómetros. Hay quien dice que eso no es cosa mía. Pero si la empresa me lo prohibiera, lo seguiría haciendo igual, aunque fuera los domingos.",
+         "zh": "还有一些事是任何合同里都没写的。很多独居的村民我会帮他们读信，因为他们眼睛已经不好了；我还给他们捎药上山，因为药店在二十公里外。有人说这不关我的事。可要是公司不许我这么做，我照样会做，哪怕是星期天去。"
+        },
+        {
+         "s": "Amparo",
+         "text": "El peor invierno que recuerdo fue hace seis años. Nevó tanto que cerraron la carretera tres días, y yo tenía una carta certificada del hospital para Belarmino, un señor mayor que vive solo allá arriba: era la cita para operarse de la vista. Cuando por fin pude subir, la fecha ya había pasado.",
+         "zh": "我记得最糟的一个冬天是六年前。雪大得公路封了三天，而我手上有一封医院寄给贝拉米诺的挂号信，他是一位独自住在山上的老人：信里是他做眼睛手术的预约。等我终于能上山时，日期已经过了。"
+        },
+        {
+         "s": "Amparo",
+         "text": "Me sentí fatal. Pero Belarmino, en vez de enfadarse, me sacó un café y me dijo: «Mujer, si llevo cinco años viendo mal, por unos meses más no me voy a morir». Al bajar, llamé al hospital, les conté lo de la nieve y le dieron otra fecha para la primavera.",
+         "zh": "我难受极了。可贝拉米诺没有生气，反而给我端来一杯咖啡，说：“姑娘，我都看不清五年了，再多几个月也死不了。”我下山后给医院打了电话，讲了大雪的事，医院给他另约了春天的日子。"
+        },
+        {
+         "s": "Amparo",
+         "text": "Desde entonces tengo apuntado el teléfono de cada vecino que vive solo. Si no puedo subir, los llamo y les digo qué les ha llegado. No es lo mismo, ya lo sé, pero algo es algo.",
+         "zh": "从那以后，我把每个独居村民的电话都记了下来。如果上不了山，我就打电话告诉他们收到了什么。我知道这不一样，但总比没有强。"
+        }
+       ],
+       "variety": "es-ES"
+      },
+      {
+       "id": "a2",
+       "speakers": [
+        {
+         "name": "Ximena",
+         "gender": "f"
+        },
+        {
+         "name": "Emiliano",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Ximena",
+         "text": "Oye, Emi, faltan tres semanas para la fiesta sorpresa de los sesenta de mi mamá. ¿Cocinamos nosotros o pedimos la comida?",
+         "zh": "哎，埃米，离妈妈六十岁的惊喜派对只剩三个星期了。是我们自己做饭，还是订餐？"
+        },
+        {
+         "s": "Emiliano",
+         "text": "Yo digo que la pidamos. Tú sales de la oficina a las ocho y yo hasta los sábados trabajo. ¿A qué hora vamos a cocinar para tanta gente?",
+         "zh": "我说还是订餐吧。你八点才下班，我连星期六都要上班。我们哪有时间给那么多人做饭？"
+        },
+        {
+         "s": "Ximena",
+         "text": "Ay, no. Mi mamá, que lleva treinta años haciendo el mole de todos los cumpleaños, dice que la comida de fuera no sabe a nada. Además, lo que cobra un taquero por venir a la casa es carísimo; con esa lana hacemos mole para cuarenta.",
+         "zh": "哎呀，不行。妈妈三十年来每个生日都亲手做莫莱酱，她说外面的饭菜一点味道都没有。再说，请塔可师傅上门贵得要命；那些钱够我们做四十个人的莫莱。"
+        },
+        {
+         "s": "Emiliano",
+         "text": "¿Para cuarenta? ¿A cuántos piensas invitar?",
+         "zh": "四十个人？你到底打算请多少人？"
+        },
+        {
+         "s": "Ximena",
+         "text": "A las tías de Puebla con los primos, a los compadres de mi papá, a las vecinas de la colonia...",
+         "zh": "普埃布拉的姨妈们和表兄弟姐妹，爸爸的干亲，还有小区里的邻居阿姨们……"
+        },
+        {
+         "s": "Emiliano",
+         "text": "Espérate tantito, hermanita. Juntando lo tuyo y lo mío tenemos seis mil pesos, y eso no da para tanta gente.",
+         "zh": "等一下，妹妹。你的钱加我的钱一共六千比索，不够请这么多人。"
+        },
+        {
+         "s": "Ximena",
+         "text": "Bueno, quitamos a las vecinas, que de todos modos la ven diario en el mercado. Pero a los primos no, porque si no los invitamos, la tía Lupe no nos vuelve a hablar.",
+         "zh": "好吧，邻居阿姨们就不请了，反正她们天天在市场见到妈妈。但表兄弟姐妹不能不请，要是不请，卢佩姨妈就再也不理我们了。"
+        },
+        {
+         "s": "Emiliano",
+         "text": "Órale. Y el mole... le pedimos la receta a mi mamá, ¿no? Ah, no, ¿qué estoy diciendo? Se la pedimos a la tía Lupe.",
+         "zh": "行。那莫莱……我们找妈妈要菜谱，对吧？啊，不对，我在说什么呢？找卢佩姨妈要。"
+        },
+        {
+         "s": "Ximena",
+         "text": "Exacto. Y el pastel sí lo encargamos en la pastelería de la esquina.",
+         "zh": "没错。蛋糕就在街角那家蛋糕店订。"
+        },
+        {
+         "s": "Emiliano",
+         "text": "Está bien, tú ganas. Pero conste que yo nada más pico la cebolla, ¿eh? Lo demás te toca a ti.",
+         "zh": "好吧，你赢了。不过说好了，我只管切洋葱啊，其余的都归你。"
+        }
+       ],
+       "variety": "es-MX"
+      }
+     ],
+     "qs": [
+      {
+       "id": "q1",
+       "seg": 0,
+       "stem": "Según Amparo, ¿quiénes enviaban giros cuando ella empezó a trabajar?",
+       "choices": [
+        "Los hijos que trabajaban fuera",
+        "Los bancos de Madrid y Suiza",
+        "Los nietos que veraneaban en la playa"
+       ],
+       "answer": 0,
+       "evidence": "los hijos que trabajaban en Madrid o en Suiza mandaban dinero a sus padres todos los meses",
+       "why": "细节题。录音说在马德里或瑞士打工的儿女每月给父母寄钱，即«Los hijos que trabajaban fuera»。«Los nietos que veraneaban en la playa»把寄明信片的孙辈安成了寄汇款的人（偷换主体）；«Los bancos de Madrid y Suiza»拼凑了录音里的 Madrid、Suiza 和后文的 banco，意思不符（原词陷阱）。"
+      },
+      {
+       "id": "q2",
+       "seg": 0,
+       "stem": "¿Qué ha cambiado en lo que reparte Amparo?",
+       "choices": [
+        "Lleva sobre todo pedidos de los vecinos jóvenes",
+        "Lleva más paquetes, pero solo en Navidad",
+        "Los vecinos mayores ya piden casi todo por internet"
+       ],
+       "answer": 0,
+       "evidence": "Ahora casi todo son paquetes. Los jóvenes que han vuelto al pueblo y trabajan desde casa lo piden todo por internet",
+       "why": "同义转述。现在几乎全是包裹，是回村在家办公的年轻人网购的，即«Lleva sobre todo pedidos de los vecinos jóvenes»。«Los vecinos mayores ya piden casi todo por internet»把年轻人的情况安到老人身上，录音明说 Los mayores no（偷换主体）；«Lleva más paquetes, pero solo en Navidad»前半对，后面多了“只在圣诞节”这个条件，圣诞节只和老人收到的贺卡有关（部分正确）。"
+      },
+      {
+       "id": "q3",
+       "seg": 0,
+       "stem": "¿Qué haría Amparo si la empresa le prohibiera ayudar a los vecinos?",
+       "choices": [
+        "Seguiría ayudándolos, pero solo con las cartas",
+        "Hablaría con sus jefes para cambiar la norma",
+        "Seguiría ayudándolos en sus días libres"
+       ],
+       "answer": 2,
+       "evidence": "si la empresa me lo prohibiera, lo seguiría haciendo igual, aunque fuera los domingos",
+       "why": "时态/语气理解：si + 虚拟过去未完成 → 条件式，是对现在不真实情况的假设。她说照样会做，哪怕是星期天，即«Seguiría ayudándolos en sus días libres»。«Seguiría ayudándolos, pero solo con las cartas»多加了“只帮读信”的限制，她还帮人捎药（部分正确）；«Hablaría con sus jefes para cambiar la norma»合乎常理，但录音没说（常识陷阱）。"
+      },
+      {
+       "id": "q4",
+       "seg": 0,
+       "stem": "¿Qué se deduce de la reacción de Belarmino?",
+       "choices": [
+        "Llevaba cinco años sin ir a ver al médico",
+        "No culpaba a Amparo por llegar tarde",
+        "Veía peor por haber perdido la cita"
+       ],
+       "answer": 1,
+       "evidence": "Pero Belarmino, en vez de enfadarse, me sacó un café",
+       "why": "推理。贝拉米诺没有生气，反而请她喝咖啡，还开玩笑说再等几个月也死不了，可见他不怪安帕罗送信来晚了，录音没有直说。«Llevaba cinco años sin ir a ver al médico»套用了 llevo cinco años，但原话是“看不清已经五年了”，不是五年没看医生（原词陷阱）；«Veía peor por haber perdido la cita»颠倒了因果：他视力不好才需要手术，不是错过预约才看不清（因果颠倒）。"
+      },
+      {
+       "id": "q5",
+       "seg": 0,
+       "stem": "Según Amparo, ¿qué pasó con la cita de Belarmino?",
+       "choices": [
+        "El hospital la cambió y por eso la carta llegó tarde",
+        "Amparo llamó al hospital y le dieron otra fecha",
+        "Belarmino llamó al hospital y pidió otra fecha"
+       ],
+       "answer": 1,
+       "evidence": "Al bajar, llamé al hospital, les conté lo de la nieve y le dieron otra fecha para la primavera.",
+       "why": "细节题。是安帕罗下山后给医院打电话，医院另约了春天的日子，即«Amparo llamó al hospital y le dieron otra fecha»。«Belarmino llamó al hospital y pidió otra fecha»把打电话的人换成了贝拉米诺（偷换主体）；«El hospital la cambió y por eso la carta llegó tarde»颠倒了因果：是大雪让信迟到、错过日期，医院才改期（因果颠倒）。"
+      },
+      {
+       "id": "q6",
+       "seg": 1,
+       "stem": "¿Por qué prefiere Emiliano pedir la comida?",
+       "choices": [
+        "Porque a los dos les falta tiempo",
+        "Porque a su mamá no le gusta lo casero",
+        "Porque ninguno de los dos sabe cocinar"
+       ],
+       "answer": 0,
+       "evidence": "Tú sales de la oficina a las ocho y yo hasta los sábados trabajo. ¿A qué hora vamos a cocinar para tanta gente?",
+       "why": "同义转述。他说妹妹八点才下班、自己连周六都上班，问哪有时间做饭，即«Porque a los dos les falta tiempo»。«Porque ninguno de los dos sabe cocinar»是常理上说得通的理由，但对话里没有（常识陷阱）；«Porque a su mamá no le gusta lo casero»和对话相反：妈妈说外面买的饭没味道，偏爱家里做的（与原文相反）。"
+      },
+      {
+       "id": "q7",
+       "seg": 1,
+       "stem": "¿Qué dice Emiliano sobre el dinero que tienen?",
+       "choices": [
+        "Que no alcanza para ninguna fiesta",
+        "Que invitar a tantos los dejó sin dinero",
+        "Que no alcanza para tantos invitados"
+       ],
+       "answer": 2,
+       "evidence": "Juntando lo tuyo y lo mío tenemos seis mil pesos, y eso no da para tanta gente.",
+       "why": "细节题。两人一共六千比索，不够请那么多人，即«Que no alcanza para tantos invitados»。«Que no alcanza para ninguna fiesta»说得太绝对，他只是说请不了那么多人（过度推断）；«Que invitar a tantos los dejó sin dinero»颠倒了因果：是钱有限所以不能多请人，而且客人还没请（因果颠倒）。"
+      },
+      {
+       "id": "q8",
+       "seg": 1,
+       "stem": "¿Por qué Emiliano cambia de idea sobre a quién pedirle la receta?",
+       "choices": [
+        "Porque su mamá ya no se acuerda de la receta",
+        "Para que su mamá no descubra la fiesta",
+        "Porque la tía Lupe cocina mejor que nadie"
+       ],
+       "answer": 1,
+       "evidence": "le pedimos la receta a mi mamá, ¿no? Ah, no, ¿qué estoy diciendo? Se la pedimos a la tía Lupe.",
+       "why": "推理。派对是给妈妈的惊喜（fiesta sorpresa），找妈妈要菜谱就会露馅，所以改找卢佩姨妈；对话没有直说原因。«Porque la tía Lupe cocina mejor que nadie»合乎常理，但对话没说（常识陷阱）；«Porque su mamá ya no se acuerda de la receta»和对话矛盾：妈妈做了三十年生日 mole，不可能忘（与原文相反）。"
+      },
+      {
+       "id": "q9",
+       "seg": 1,
+       "stem": "¿Qué actitud muestra Emiliano al final?",
+       "choices": [
+        "Está feliz de cocinar con su hermana",
+        "Piensa que él ha ganado la discusión",
+        "Acepta el plan sin mucho entusiasmo"
+       ],
+       "answer": 2,
+       "evidence": "Está bien, tú ganas. Pero conste que yo nada más pico la cebolla, ¿eh? Lo demás te toca a ti.",
+       "why": "态度题。他说“好吧，你赢了”，接受了在家做饭，但又声明自己只切洋葱、其余都归妹妹，可见是勉强让步，即«Acepta el plan sin mucho entusiasmo»。«Piensa que él ha ganado la discusión»照搬了 ganas，但赢的是妹妹（原词陷阱）；«Está feliz de cocinar con su hermana»符合一般想象，但他的话恰恰显得不太情愿（常识陷阱）。"
+      },
+      {
+       "id": "q10",
+       "seg": 1,
+       "stem": "Según la conversación, ¿cómo será probablemente la fiesta?",
+       "choices": [
+        "La comida será casera y la lista, más corta",
+        "Su mamá preparará el mole, como todos los años",
+        "Un taquero vendrá a preparar tacos"
+       ],
+       "answer": 0,
+       "evidence": "Bueno, quitamos a las vecinas",
+       "why": "推理。哥哥最后说“你赢了”，同意按妹妹的主张自己做莫莱（菜谱找卢佩姨妈要），邻居阿姨们也从名单上划掉了，所以是自家做饭、客人比原计划少；对话没有直接总结。«Un taquero vendrá a preparar tacos»拼凑了 taquero、venir，但请塔可师傅上门正是被否掉的做法（原词陷阱）；«Su mamá preparará el mole, como todos los años»把妈妈过去三十年的习惯当成了这次的安排，而这次是惊喜派对，菜要兄妹自己做（时间错位）。"
+      }
+     ]
+    },
+    "ty": [
+     {
+      "n": 63,
+      "zh": "我们在机场等了三个小时，还是没拿到行李箱，航空公司到现在也没给我们任何解释。",
+      "ref": "Llevamos tres horas en el aeropuerto sin recibir nuestras maletas, y la compañía aérea todavía no nos ha dado ninguna explicación.",
+      "alts": [
+       "Llevamos tres horas sin recoger el equipaje en el aeropuerto y la aerolínea aún no nos ha explicado nada.",
+       "Hace tres horas que esperamos las maletas en el aeropuerto y la compañía todavía no nos ha dado ninguna explicación."
+      ],
+      "point": "llevar + 时间 + sin + 不定式（已经多久没做某事）；todavía no + 现在完成时",
+      "rule": "Llevamos tres horas sin + 不定式 1 分（用 Hace tres horas que no… 也给分；写成 Llevamos tres horas no… 不给分）；todavía no nos ha dado ninguna explicación（双重否定、现在完成时）0.5 分；其余信息完整、无拼写错误 0.5 分。"
+     },
+     {
+      "n": 64,
+      "zh": "走进塞维利亚大教堂时，我感觉到里面比外面凉快得多，但很遗憾我们没时间听导游讲完。",
+      "ref": "Al entrar en la catedral de Sevilla, sentí que dentro hacía mucho más fresco que fuera, pero sentí mucho que no tuviéramos tiempo de escuchar al guía hasta el final.",
+      "alts": [
+       "Cuando entramos en la catedral de Sevilla, sentí que dentro hacía mucho más fresco que fuera; lo que siento es que no tuviéramos tiempo para oír toda la explicación del guía."
+      ],
+      "point": "sentir que + 陈述式 = 感觉到；sentir que + 虚拟式 = 遗憾；al + 不定式；比较级 mucho más… que",
+      "rule": "sentí que + 陈述式（hacía）表「感觉到」0.5 分；sentí mucho / siento que + 虚拟过去（tuviéramos）表「遗憾」0.75 分（两处语式用反各不给分）；al entrar / cuando entramos 与 mucho más fresco que fuera 0.5 分；其余内容 0.25 分。"
+     },
+     {
+      "n": 65,
+      "zh": "我们刚到湖边，大雾又把一切都遮住了；一个小时以后雾才散去，孩子们马上开始拍照。",
+      "ref": "Acabábamos de llegar al lago cuando la niebla volvió a cubrirlo todo; no se levantó hasta una hora después, y los niños se pusieron enseguida a hacer fotos.",
+      "alts": [
+       "Acabábamos de llegar al lago cuando la niebla lo tapó todo otra vez; solo una hora más tarde desapareció, y los niños empezaron enseguida a sacar fotos."
+      ],
+      "point": "acabar de + 不定式（acababa de … cuando）；volver a + 不定式；ponerse a + 不定式；no… hasta",
+      "rule": "acabábamos de llegar … cuando 0.5 分；volvió a cubrirlo todo / lo cubrió todo otra vez 0.5 分；no se levantó hasta una hora después（或 una hora después se levantó / se disipó）0.5 分；se pusieron a hacer fotos 0.5 分。"
+     }
+    ],
+    "dc": {
+     "title": "Una noche en la biblioteca",
+     "text": "La víspera del último examen, Gonzalo se quedó en la biblioteca repasando los apuntes. Hacia las nueve se sentó en un sillón de la tercera planta y se durmió sin darse cuenta. Cuando abrió los ojos, todas las luces estaban apagadas y la puerta principal estaba cerrada con llave. Según su móvil, eran las doce y cuarto.\n\nUn rato después apareció un vigilante con una linterna. «¿Qué hace usted aquí a estas horas?», le preguntó sorprendido. «Me quedé dormido estudiando», contestó el chico. «¿Podría abrirme la puerta?». El vigilante se rio y le dijo: «Cuando termine el examen mañana, váyase a dormir a casa».",
+     "zh": "最后一门考试的前一天晚上，贡萨洛留在图书馆复习笔记。九点左右，他在三楼的一张单人沙发上坐下，不知不觉就睡着了。睁开眼睛时，所有的灯都关了，正门也上了锁。手机上显示已经十二点一刻了。\n\n过了一会儿，一个保安拿着手电筒出现了。「这么晚了您在这儿干什么？」他吃惊地问。「我学着学着就睡着了，」小伙子回答，「您能帮我开一下门吗？」保安笑了，对他说：「明天考完试，回家去睡吧。」",
+     "chunks": [
+      {
+       "words": "La víspera del último examen",
+       "punct": "coma"
+      },
+      {
+       "words": "Gonzalo se quedó en la biblioteca",
+       "punct": ""
+      },
+      {
+       "words": "repasando los apuntes",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Hacia las nueve se sentó",
+       "punct": ""
+      },
+      {
+       "words": "en un sillón de la tercera planta",
+       "punct": ""
+      },
+      {
+       "words": "y se durmió sin darse cuenta",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Cuando abrió los ojos",
+       "punct": "coma"
+      },
+      {
+       "words": "todas las luces estaban apagadas",
+       "punct": ""
+      },
+      {
+       "words": "y la puerta principal",
+       "punct": ""
+      },
+      {
+       "words": "estaba cerrada con llave",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Según su móvil",
+       "punct": "coma"
+      },
+      {
+       "words": "eran las doce y cuarto",
+       "punct": "punto y aparte"
+      },
+      {
+       "words": "Un rato después apareció un vigilante",
+       "punct": ""
+      },
+      {
+       "words": "con una linterna",
+       "punct": "punto y seguido + abrir comillas + abrir interrogación"
+      },
+      {
+       "words": "Qué hace usted aquí a estas horas",
+       "punct": "cerrar interrogación + cerrar comillas + coma"
+      },
+      {
+       "words": "le preguntó sorprendido",
+       "punct": "punto y seguido + abrir comillas"
+      },
+      {
+       "words": "Me quedé dormido estudiando",
+       "punct": "cerrar comillas + coma"
+      },
+      {
+       "words": "contestó el chico",
+       "punct": "punto y seguido + abrir comillas + abrir interrogación"
+      },
+      {
+       "words": "Podría abrirme la puerta",
+       "punct": "cerrar interrogación + cerrar comillas + punto y seguido"
+      },
+      {
+       "words": "El vigilante se rio y le dijo",
+       "punct": "dos puntos + abrir comillas"
+      },
+      {
+       "words": "Cuando termine el examen mañana",
+       "punct": "coma"
+      },
+      {
+       "words": "váyase a dormir a casa",
+       "punct": "cerrar comillas + punto final"
+      }
+     ],
+     "rule": "满分 10 分，扣完为止，不低于 0 分。每个单词拼写错误扣 0.5 分；重音符号错误或遗漏每处扣 0.25 分，同一词不重复扣；标点（含 ¿ ? 与 « »）、大小写、分段错误每处扣 0.25 分；漏写一个词扣 0.5 分；多写词或写错词形按拼写错误扣 0.5 分；同一错误不重复扣分。数字须用字母拼写（nueve、doce y cuarto），写成阿拉伯数字按拼写错误扣分。注意：se rio 按现行正字法不加重音，写成 rió 不扣分。"
+    },
+    "titles": [
+     "Veinte años de cartera en la montaña",
+     "Los sesenta de mamá"
+    ]
+   },
+   "audio": {}
+  },
+  {
+   "id": "f:es3-8",
+   "kind": "final",
+   "t": 1796688008000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 8,
+   "course": "Español III",
+   "level": 3,
+   "content": {
+    "mc": {
+     "segments": [
+      {
+       "id": "a1",
+       "speakers": [
+        {
+         "name": "Ramón",
+         "gender": "m"
+        },
+        {
+         "name": "Begoña",
+         "gender": "f"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Ramón",
+         "text": "Buenas tardes. Hoy nos acompaña Begoña Sanz, restauradora de libros antiguos en Toledo. Begoña, ¿cuál es el peor enemigo de un libro viejo?",
+         "zh": "下午好。今天来到节目的是贝戈尼亚·桑斯，她在托莱多修复古书。贝戈尼亚，旧书最大的敌人是什么？"
+        },
+        {
+         "s": "Begoña",
+         "text": "Pues mira, todo el mundo dice que el tiempo, y no. El papel antiguo aguanta siglos si lo dejas tranquilo. Lo que no soporta es la humedad: salen manchas, hongos… y detrás de los hongos vienen los bichos, que se comen las hojas.",
+         "zh": "嗯，大家都说是时间，其实不是。古纸只要你不去动它，能撑好几个世纪。它受不了的是潮湿：一潮就出斑点、长霉……霉菌后面就跟来虫子，把书页啃掉。"
+        },
+        {
+         "s": "Ramón",
+         "text": "¿Y os llegan muchos arreglos caseros?",
+         "zh": "那你们会收到很多自己在家修过的书吗？"
+        },
+        {
+         "s": "Begoña",
+         "text": "Uf, muchísimos, sobre todo con cinta adhesiva. Alguien ve una hoja rota y, con toda su buena intención, le pone un trozo de celo. Durante unos años parece que funciona. Pero el pegamento se pone amarillo, se mete en el papel y, cuando el libro llega a mis manos, ya no sale sin llevarse un trocito de página.",
+         "zh": "唉，太多了，尤其是用胶带粘的。有人看到一页破了，出于一片好心，就贴上一块透明胶。头几年看起来好像没问题。可是胶会发黄，渗进纸里，等书到了我手上，要揭下来就得连带撕掉一小块纸。"
+        },
+        {
+         "s": "Ramón",
+         "text": "Hoy se escanea casi todo. ¿No te preocupa que la digitalización te deje sin trabajo?",
+         "zh": "现在几乎什么都扫描了。你不担心数字化会让你失业吗？"
+        },
+        {
+         "s": "Begoña",
+         "text": "Qué va, al contrario: para mí es una aliada. Si el investigador consulta la copia en la pantalla, el original se queda en su caja, y un libro que no se toca sufre mucho menos. Eso sí, una foto no te dice cómo está cosido el libro ni qué papel se usó.",
+         "zh": "哪儿的话，正相反：对我来说它是个帮手。研究者如果在屏幕上看副本，原件就待在盒子里，而一本没人翻动的书受的损伤要小得多。不过，照片可告诉不了你书是怎么装订的、用的是什么纸。"
+        },
+        {
+         "s": "Ramón",
+         "text": "¿Y el caso más difícil que te ha llegado?",
+         "zh": "那你接手过最难的是哪一次？"
+        },
+        {
+         "s": "Begoña",
+         "text": "Un libro de bautismos del siglo dieciocho que había pasado un invierno en un sótano con goteras. Las hojas se habían pegado unas a otras: era un ladrillo. El cura me lo trajo casi disculpándose, como diciendo «a ver si se puede hacer algo». Yo le dije que tenía arreglo, pero que no tuviera prisa. Tardé cuatro meses en separar las hojas, una a una.",
+         "zh": "是一本十八世纪的洗礼登记簿，在一个漏水的地下室里放了一冬。书页一张张粘在一起，成了一块砖头。神父拿来的时候几乎是在道歉，好像在说“看看还能不能想点办法”。我跟他说能修，但别着急。我花了四个月，一页一页地把书页分开。"
+        },
+        {
+         "s": "Ramón",
+         "text": "Para terminar, ¿hay alguna regla que no te saltes nunca?",
+         "zh": "最后一个问题：有没有哪条规矩你是从来不破的？"
+        },
+        {
+         "s": "Begoña",
+         "text": "Sí: que todo lo que hago se pueda deshacer. Cuando empecé, todavía se usaban colas que luego no había manera de quitar; hoy usamos materiales que se retiran con un poco de agua. Dentro de cincuenta años habrá técnicas mejores, y quien venga detrás tiene que poder quitar lo mío sin romper nada.",
+         "zh": "有：我做的一切都必须能撤销。我刚入行的时候，还在用那种粘上就再也去不掉的胶；现在我们用的材料，用一点水就能取下来。五十年后会有更好的技术，后来的人必须能把我做的东西拿掉，而不弄坏任何东西。"
+        }
+       ],
+       "variety": "es-ES"
+      },
+      {
+       "id": "a2",
+       "speakers": [
+        {
+         "name": "Franco",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Franco",
+         "text": "Mi nono llegó de Calabria con dieciocho años y una valija. Trabajó toda la vida en una panadería de Boedo, y los domingos amasaba en casa. De chico me subía a una silla para mirarlo. Hablaba poco, porque el castellano le costaba, así que me enseñaba con las manos: «tocá, pibe, que la masa te avisa cuando está lista».",
+         "zh": "我外公十八岁从卡拉布里亚来，只带着一个手提箱。他一辈子在博埃多的一家面包店干活，星期天就在家里揉面。我小时候常爬到椅子上看他做。他话不多，因为西班牙语对他来说很难，所以他用手教我：“摸摸看，小子，面团好了它自己会告诉你。”"
+        },
+        {
+         "s": "Franco",
+         "text": "Después estudié para contador y laburé seis años en un estudio. Me pagaban bien, pero me pasaba la semana esperando el domingo. A los treinta renuncié y, con lo que había ahorrado, alquilé un local en el barrio. Mi vieja estuvo un mes sin hablarme. Hoy es la primera que viene los sábados a buscar medialunas, y se las muestra a las vecinas como si fueran trofeos.",
+         "zh": "后来我学了会计，在一家事务所干了六年。工资不错，可我整个星期都在盼星期天。三十岁那年我辞了职，用攒下的钱在街区里租了个铺面。我妈整整一个月没跟我说话。现在她每个星期六第一个来买羊角面包，还像捧着奖杯一样拿给邻居们看。"
+        },
+        {
+         "s": "Franco",
+         "text": "Al principio yo creía que con un buen pan alcanzaba, que la gente iba a venir sola. Ni ahí. Los primeros meses sobraba tanto que lo regalaba a un comedor comunitario. Ahora sé que también hay que hacerse conocer: saludar, charlar, acordarse del nombre de cada uno.",
+         "zh": "一开始我以为面包好就够了，顾客自己会上门。根本不是。头几个月剩得太多，我只好送给一家慈善食堂。现在我知道，还得让大家认识你：打招呼，聊几句，记住每个人的名字。"
+        },
+        {
+         "s": "Franco",
+         "text": "Muchos clientes me dicen que mi pan les recuerda al de su abuela. Y no me extraña, ¿sabés? Acá, en muchísimas familias, hay algún abuelo o bisabuelo que vino de Italia en barco, como el mío.",
+         "zh": "很多顾客跟我说，我的面包让他们想起奶奶做的。我一点也不奇怪，你知道吗？在这里，很多很多家庭都有一位坐船从意大利来的祖父或曾祖父，就像我外公一样。"
+        },
+        {
+         "s": "Franco",
+         "text": "¿Que si me voy a hacer rico? No, gano bastante menos que en el estudio. Y ojo, no te digo que la plata no importe: si no pago la luz, el horno no prende. Pero esto lo aprendí de mi nono, mirándolo, y eso no lo cambio por ningún sueldo.",
+         "zh": "你问我会不会发财？不会，我挣得比在事务所时少多了。不过注意，我可没说钱不重要：不交电费，烤炉就点不着。可这门手艺是我看着外公学来的，给我多少工资我也不换。"
+        }
+       ],
+       "variety": "es-AR"
+      }
+     ],
+     "qs": [
+      {
+       "id": "q1",
+       "seg": 0,
+       "stem": "Según Begoña, ¿qué es lo que más daña un libro antiguo?",
+       "choices": [
+        "La humedad, sumada al paso de los siglos",
+        "La humedad, que trae hongos y luego bichos",
+        "La luz del sol y el polvo de las estanterías"
+       ],
+       "answer": 1,
+       "evidence": "Lo que no soporta es la humedad: salen manchas, hongos… y detrás de los hongos vienen los bichos",
+       "why": "Begoña 先否定了“时间”，接着说 «Lo que no soporta es la humedad»：潮湿带来霉斑和霉菌，霉菌之后虫子跟着来。«La humedad, sumada al paso de los siglos» 只对了一半，她明确说古纸能撑几个世纪，时间不是敌人；«La luz del sol y el polvo de las estanterías» 是常识陷阱，录音里没提。"
+      },
+      {
+       "id": "q2",
+       "seg": 0,
+       "stem": "¿Qué se deduce de lo que cuenta Begoña sobre la cinta adhesiva?",
+       "choices": [
+        "Que el daño que causa tarda años en notarse",
+        "Que la gente la usa porque es barata y rápida",
+        "Que se despega sola cuando el papel se pone amarillo"
+       ],
+       "answer": 0,
+       "evidence": "Durante unos años parece que funciona. Pero el pegamento se pone amarillo, se mete en el papel",
+       "why": "她说贴胶带 «Durante unos años parece que funciona»，过几年胶发黄、渗进纸里，问题才显现，可推出它造成的损害要很久以后才看得出来。«Que se despega sola cuando el papel se pone amarillo» 因果颠倒：发黄的是胶，是胶在伤纸，而不是纸发黄让胶带脱落；«Que la gente la usa porque es barata y rápida» 是常识，但录音只说人们出于好心。"
+      },
+      {
+       "id": "q3",
+       "seg": 0,
+       "stem": "¿Qué actitud muestra Begoña ante la digitalización?",
+       "choices": [
+        "Le interesa, porque los libros bien cuidados se escanean mejor",
+        "La ve con buenos ojos, porque protege los originales",
+        "La mira con recelo, porque cada vez se lee menos en papel"
+       ],
+       "answer": 1,
+       "evidence": "para mí es una aliada. Si el investigador consulta la copia en la pantalla, el original se queda en su caja, y un libro que no se toca sufre mucho menos",
+       "why": "她说 «para mí es una aliada»，理由是研究者看副本，原件就不用被翻动，受损更少：态度是肯定的。«La mira con recelo, porque cada vez se lee menos en papel» 是常识陷阱，录音没说纸书读者变少；«Le interesa, porque los libros bien cuidados se escanean mejor» 把因果倒过来了：是数字化保护了原件，不是保存好的书更好扫描。"
+      },
+      {
+       "id": "q4",
+       "seg": 0,
+       "stem": "¿Qué se puede deducir del caso del libro de bautismos?",
+       "choices": [
+        "Que el libro tenía mucho valor para los coleccionistas",
+        "Que a Begoña le pareció un caso sin solución",
+        "Que el cura no esperaba mucho de la restauración"
+       ],
+       "answer": 2,
+       "evidence": "El cura me lo trajo casi disculpándose, como diciendo «a ver si se puede hacer algo». Yo le dije que tenía arreglo",
+       "why": "神父拿书来时 «casi disculpándose»，像在说 «a ver si se puede hacer algo»，可见他对修复不抱多大期望，即«Que el cura no esperaba mucho de la restauración»。«Que a Begoña le pareció un caso sin solución» 把神父的悲观安到了 Begoña 身上，她其实说 «tenía arreglo»；«Que el libro tenía mucho valor para los coleccionistas» 是常识推测，录音没提。"
+      },
+      {
+       "id": "q5",
+       "seg": 0,
+       "stem": "¿Por qué quiere Begoña que sus arreglos se puedan deshacer?",
+       "choices": [
+        "Para que otros los sustituyan cuando haya mejores medios",
+        "Porque dentro de cincuenta años el papel se habrá deshecho",
+        "Porque todavía hoy se trabaja con pegamentos permanentes"
+       ],
+       "answer": 0,
+       "evidence": "Dentro de cincuenta años habrá técnicas mejores, y quien venga detrás tiene que poder quitar lo mío sin romper nada",
+       "why": "她说五十年后会有更好的技术，后来的人要能把她的修补拿掉而不弄坏书，即让后人将来用更好的手段换掉她的修补。«Porque todavía hoy se trabaja con pegamentos permanentes» 时间错位：去不掉的胶是她刚入行时的情况，现在用的是加点水就能去掉的材料；«Porque dentro de cincuenta años el papel se habrá deshecho» 照搬了 cincuenta años 和 deshacer，意思却完全不对。"
+      },
+      {
+       "id": "q6",
+       "seg": 1,
+       "stem": "¿Qué cuenta Franco sobre la manera de enseñar de su abuelo?",
+       "choices": [
+        "Que no dominaba el idioma porque casi nunca lo hablaba",
+        "Que le enseñaba más con gestos que con palabras",
+        "Que le avisaba cuando la masa estaba lista"
+       ],
+       "answer": 1,
+       "evidence": "Hablaba poco, porque el castellano le costaba, así que me enseñaba con las manos",
+       "why": "外公西语说不好，话很少，«me enseñaba con las manos»，即更多靠动作示范而不是讲解。«Que le avisaba cuando la masa estaba lista» 照搬了原话的词，但原话是“面团自己会告诉你”，不是外公提醒他；«Que no dominaba el idioma porque casi nunca lo hablaba» 因果颠倒：原话是西语对他来说难，所以话少，不是因为话少才说不好西语。"
+      },
+      {
+       "id": "q7",
+       "seg": 1,
+       "stem": "¿Qué se deduce de lo que cuenta Franco sobre su madre?",
+       "choices": [
+        "Que Franco renunció porque ella se había enojado",
+        "Que él estuvo un mes sin dirigirle la palabra",
+        "Que ahora está orgullosa de lo que hace su hijo"
+       ],
+       "answer": 2,
+       "evidence": "Hoy es la primera que viene los sábados a buscar medialunas, y se las muestra a las vecinas como si fueran trofeos",
+       "why": "他辞职时妈妈一个月没理他，现在却每周六最早来买羊角面包，还 «como si fueran trofeos» 一样拿给邻居看，可推出她如今为儿子骄傲。«Que él estuvo un mes sin dirigirle la palabra» 偷换主体：一个月不说话的是妈妈；«Que Franco renunció porque ella se había enojado» 因果颠倒：是他先辞职，妈妈后生气。"
+      },
+      {
+       "id": "q8",
+       "seg": 1,
+       "stem": "¿Qué creía Franco cuando abrió la panadería?",
+       "choices": [
+        "Que con un buen pan los clientes vendrían solos",
+        "Que también había que darse a conocer en el barrio",
+        "Que vendía poco porque regalaba el pan que sobraba"
+       ],
+       "answer": 0,
+       "evidence": "Al principio yo creía que con un buen pan alcanzaba, que la gente iba a venir sola",
+       "why": "«Al principio yo creía que con un buen pan alcanzaba, que la gente iba a venir sola»：creía 和 iba a 表示他当时的想法——光靠面包好，顾客就会自己上门，即«Que con un buen pan los clientes vendrían solos»。«Que también había que darse a conocer en el barrio» 是他现在（Ahora sé）才明白的，时间错位；«Que vendía poco porque regalaba el pan que sobraba» 因果颠倒：是卖得少，剩下的面包才拿去送人。"
+      },
+      {
+       "id": "q9",
+       "seg": 1,
+       "stem": "¿Por qué no le extraña a Franco lo que le dicen sus clientes?",
+       "choices": [
+        "Porque en muchas familias hay algún abuelo que vino de Italia",
+        "Porque casi todos sus clientes vinieron de Italia",
+        "Porque, al probar su pan, descubren que tienen raíces italianas"
+       ],
+       "answer": 0,
+       "evidence": "Acá, en muchísimas familias, hay algún abuelo o bisabuelo que vino de Italia en barco",
+       "why": "他说 «en muchísimas familias, hay algún abuelo o bisabuelo que vino de Italia en barco»，即«Porque en muchas familias hay algún abuelo que vino de Italia»，所以顾客觉得他的面包像奶奶做的并不奇怪。«Porque casi todos sus clientes vinieron de Italia» 照搬 vino de Italia，但从意大利来的是顾客的祖辈，不是顾客本人；«Porque, al probar su pan, descubren que tienen raíces italianas» 因果颠倒：是意大利血统让他们觉得面包熟悉，不是吃了面包才发现自己的血统。"
+      },
+      {
+       "id": "q10",
+       "seg": 1,
+       "stem": "¿Qué idea resume mejor lo que cuenta Franco?",
+       "choices": [
+        "Para él, la plata no tiene ninguna importancia en un oficio",
+        "Su abuelo dejó un buen sueldo para dedicarse al pan",
+        "Prefiere vivir del oficio que heredó, aunque gana menos"
+       ],
+       "answer": 2,
+       "evidence": "eso no lo cambio por ningún sueldo",
+       "why": "全篇讲他放弃收入更高的会计工作，靠从外公那里学来的手艺开面包店，挣得少也不换：«eso no lo cambio por ningún sueldo»。«Su abuelo dejó un buen sueldo para dedicarse al pan» 偷换主体：放弃高薪的是他自己，外公一直是面包师；«Para él, la plata no tiene ninguna importancia en un oficio» 过度推断，他明说 «no te digo que la plata no importe»。"
+      }
+     ]
+    },
+    "ty": [
+     {
+      "n": 63,
+      "zh": "打彩罐是墨西哥孩子过节时最喜欢的游戏之一，关于它的起源，直到今天还有好几种不同的说法。",
+      "ref": "Uno de los juegos favoritos de los niños mexicanos en las fiestas es la piñata, sobre cuyo origen todavía hoy existen varias versiones.",
+      "alts": [
+       "La piñata, sobre cuyo origen todavía hoy existen varias versiones, es uno de los juegos favoritos de los niños mexicanos en las fiestas.",
+       "Romper la piñata, un juego acerca de cuyo origen hay todavía distintas teorías, es una de las cosas que más les gustan a los niños mexicanos en las fiestas."
+      ],
+      "point": "关系词：介词 + cuyo（sobre / acerca de cuyo origen）",
+      "rule": "意思完整 1 分；用 cuyo 构成关系从句 1 分（sobre / acerca de / de cuyo origen…，或 cuyo origen todavía hoy se explica de varias maneras 均可）；拆成两句、用 su origen 且意思对，给 0.5。"
+     },
+     {
+      "n": 64,
+      "zh": "我的弗拉门戈老师总说，这种舞蹈最难的地方不在于脚下有多快，而在于能不能把内心的感情表达出来。",
+      "ref": "Mi profesora de flamenco siempre dice que la mayor dificultad de este baile no consiste en mover los pies muy deprisa, sino en ser capaz de expresar lo que uno lleva dentro.",
+      "alts": [
+       "Mi profesor de flamenco dice siempre que lo difícil de este baile no consiste en la velocidad de los pies, sino en saber expresar los sentimientos.",
+       "Mi profesora de flamenco siempre dice que lo más difícil de este baile no está en la rapidez de los pies, sino en poder expresar lo que se siente."
+      ],
+      "point": "动词支配介词：consistir en（no consiste en…, sino en…）",
+      "rule": "意思完整 1 分；consistir en / estar en / radicar en / residir en 引出“难点在于”，no… sino en… 结构正确、两处介词 en 都不能丢 1 分。"
+     },
+     {
+      "n": 65,
+      "zh": "这个月下的雨比天气预报说的多得多，我已经丢了三把伞，比我在国内整整一年丢的还多。",
+      "ref": "Este mes ha llovido mucho más de lo que decía el pronóstico del tiempo, y ya he perdido tres paraguas, más de los que perdía en mi país en todo un año.",
+      "alts": [
+       "Este mes ha llovido muchísimo más de lo que anunciaba la previsión, y ya he perdido tres paraguas: más de los que solía perder en China en un año entero."
+      ],
+      "point": "比较对象是从句：más de lo que + 从句；más de los que + 从句（los 与 paraguas 一致）",
+      "rule": "mucho más de lo que decía el pronóstico 1 分（写成 más que el pronóstico decía 不给分）；más de los que perdía…（los 与 paraguas 性数一致）1 分；写成 más que en todo un año en China（省略从句，正确）该点给 0.5。"
+     }
+    ],
+    "dc": {
+     "title": "El mapa equivocado",
+     "text": "Aquel sábado por la mañana, Joaquín recorrió el casco antiguo con un mapa que había encontrado en casa de sus padres. Buscaba un restaurante famoso por su sopa de pescado, pero las calles no coincidían con las del papel. Preguntó a una dependienta, a dos estudiantes y a un policía; todos le dijeron que no conocían aquel lugar.\n\nYa iba a rendirse cuando vio a un anciano sentado en un banco. Le enseñó el mapa y le preguntó: «¿Sabe usted dónde está este restaurante?». El hombre sonrió y le contestó: «Cerró hace muchísimo tiempo; su mapa es de hace por lo menos veinte años». Joaquín se echó a reír, guardó el mapa y entró en el primer bar que encontró.",
+     "zh": "那个星期六上午，华金拿着一张在父母家找到的地图逛老城区。他在找一家以鱼汤出名的餐馆，可是街道和地图上的对不上。他问了一位女店员、两个学生和一名警察，大家都说不知道那个地方。\n\n他正要放弃，忽然看见一位老人坐在长椅上。他把地图拿给老人看，问道：“您知道这家餐馆在哪儿吗？”老人笑了笑，回答说：“那家餐馆很多年前就关门了；您这张地图至少是二十年前的。”华金哈哈大笑，收起地图，走进了他碰到的第一家酒吧。",
+     "chunks": [
+      {
+       "words": "Aquel sábado por la mañana",
+       "punct": "coma"
+      },
+      {
+       "words": "Joaquín recorrió el casco antiguo",
+       "punct": ""
+      },
+      {
+       "words": "con un mapa que había encontrado",
+       "punct": ""
+      },
+      {
+       "words": "en casa de sus padres",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Buscaba un restaurante famoso",
+       "punct": ""
+      },
+      {
+       "words": "por su sopa de pescado",
+       "punct": "coma"
+      },
+      {
+       "words": "pero las calles no coincidían",
+       "punct": ""
+      },
+      {
+       "words": "con las del papel",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Preguntó a una dependienta",
+       "punct": "coma"
+      },
+      {
+       "words": "a dos estudiantes y a un policía",
+       "punct": "punto y coma"
+      },
+      {
+       "words": "todos le dijeron",
+       "punct": ""
+      },
+      {
+       "words": "que no conocían aquel lugar",
+       "punct": "punto y aparte"
+      },
+      {
+       "words": "Ya iba a rendirse",
+       "punct": ""
+      },
+      {
+       "words": "cuando vio a un anciano",
+       "punct": ""
+      },
+      {
+       "words": "sentado en un banco",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Le enseñó el mapa y le preguntó",
+       "punct": "dos puntos + abrir comillas + abrir interrogación"
+      },
+      {
+       "words": "Sabe usted dónde está este restaurante",
+       "punct": "cerrar interrogación + cerrar comillas + punto y seguido"
+      },
+      {
+       "words": "El hombre sonrió y le contestó",
+       "punct": "dos puntos + abrir comillas"
+      },
+      {
+       "words": "Cerró hace muchísimo tiempo",
+       "punct": "punto y coma"
+      },
+      {
+       "words": "su mapa es de hace",
+       "punct": ""
+      },
+      {
+       "words": "por lo menos veinte años",
+       "punct": "cerrar comillas + punto y seguido"
+      },
+      {
+       "words": "Joaquín se echó a reír",
+       "punct": "coma"
+      },
+      {
+       "words": "guardó el mapa y entró",
+       "punct": ""
+      },
+      {
+       "words": "en el primer bar que encontró",
+       "punct": "punto final"
+      }
+     ],
+     "rule": "满分 10 分，扣完为止，不低于 0 分：每个单词拼写错误扣 0.5；重音错误或遗漏扣 0.25，同一词不重复扣；标点、大小写、分段每处扣 0.25（含冒号、分号、书名号式引号 « »、¿ ? 的位置）；漏写一词扣 0.5；多写或写错词形按拼写扣 0.5；同一错误不重复扣。"
+    },
+    "titles": [
+     "Restaurar un libro antiguo",
+     "El pan del nono"
+    ]
+   },
+   "audio": {}
+  },
+  {
+   "id": "f:es3-9",
+   "kind": "final",
+   "t": 1796688009000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 9,
+   "course": "Español III",
+   "level": 2,
+   "content": {
+    "mc": {
+     "segments": [
+      {
+       "id": "a1",
+       "speakers": [
+        {
+         "name": "Marcela",
+         "gender": "f"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Marcela",
+         "text": "Buenas tardes, queridos oyentes. Les habla la doctora Marcela Quintero y hoy quiero hablarles de algo que nos gusta a casi todos, pero que mucha gente hace con algo de culpa: la siesta.",
+         "zh": "各位听众下午好。我是马塞拉·金特罗医生。今天想跟大家聊一件几乎人人都喜欢、可很多人做的时候又有些内疚的事：午睡。"
+        },
+        {
+         "s": "Marcela",
+         "text": "Cuando yo estudiaba medicina, la siesta se veía como una costumbre de perezosos. Hoy sabemos que no es así. Una siesta corta, de unos veinte minutos, le devuelve a uno la concentración y lo deja de mejor humor para el resto de la tarde. Y no hace falta meterse en la cama: basta con un sillón cómodo y cerrar los ojos un ratico.",
+         "zh": "我读医学院的时候，午睡被看成懒人的习惯。如今我们知道并非如此。短短的午睡，二十分钟左右，能让人重新集中注意力，下午剩下的时间心情也更好。而且不必上床：一把舒服的扶手椅，闭上眼睛一小会儿就够了。"
+        },
+        {
+         "s": "Marcela",
+         "text": "Ahora, ojo, que aquí mucha gente se equivoca. Si la siesta pasa de media hora, el cuerpo se va a un sueño profundo, y salir de ahí cuesta: uno se levanta atontado, de mal genio, o sea, más cansado que cuando se acostó. Yo lo aprendí a las malas: de residente dormía dos horas seguidas los domingos, bueno, a veces tres, y me levantaba insoportable. Eso ya no lo hago.",
+         "zh": "不过要注意，很多人恰恰在这里犯错。午睡一旦超过半小时，身体就会进入深度睡眠，从那里醒过来很费劲：起来时昏昏沉沉、脾气很坏，也就是说，比躺下之前还累。这是我吃过亏才明白的：当住院医生那几年，我每个星期天连睡两个小时，嗯，有时三个小时，起来以后谁都受不了我。现在我不这样了。"
+        },
+        {
+         "s": "Marcela",
+         "text": "¿Y a qué hora? Lo ideal es poco después del almuerzo, entre la una y las tres. A esa hora el cuerpo baja el ritmo por sí solo; por eso nos entra sueño aunque no hayamos comido mucho. Si uno la deja para las cinco o las seis, ya la tiene casi pegada a la noche, y luego son las once y uno ahí, mirando el techo.",
+         "zh": "那什么时候睡呢？最理想的是午饭后不久，一点到三点之间。那个时候身体会自己放慢节奏，所以就算我们没吃多少，也会犯困。要是拖到五六点才睡，就差不多挨着晚上了，结果到了十一点，人还躺在那儿盯着天花板。"
+        },
+        {
+         "s": "Marcela",
+         "text": "Y un consejo para quienes duermen mal de noche: en su caso, la siesta puede ser parte del problema. Prueben una semana sin ella, o con quince minutos como mucho, y nada de café después del almuerzo. A mi esposo le pasaba: se tomaba su tinto a las cuatro y luego decía que no pegaba el ojo.",
+         "zh": "再给晚上睡不好的人一个建议：对你们来说，午睡可能正是问题的一部分。试试一个星期不睡午觉，或者最多睡十五分钟，而且午饭后别喝咖啡。我丈夫以前就是这样：他四点钟喝一杯黑咖啡，然后就说一整晚合不上眼。"
+        },
+        {
+         "s": "Marcela",
+         "text": "Así que ya saben: veinte minuticos, temprano en la tarde y sin culpa. Nos escuchamos el próximo martes.",
+         "zh": "所以大家记住：二十分钟左右，下午早一点睡，不用内疚。我们下周二再会。"
+        }
+       ],
+       "variety": "es-CO"
+      },
+      {
+       "id": "a2",
+       "speakers": [
+        {
+         "name": "Nerea",
+         "gender": "f"
+        },
+        {
+         "name": "Bruno",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Nerea",
+         "text": "Bruno, mira esta foto. Es Lola, tiene dos años, es tranquilísima y la protectora busca a alguien que se la lleve cuanto antes. ¿A que es preciosa?",
+         "zh": "布鲁诺，你看这张照片。它叫洛拉，两岁，特别乖，动物收容所想尽快给它找个领养人。是不是很漂亮？"
+        },
+        {
+         "s": "Bruno",
+         "text": "Preciosa, sí. Pero antes de que te enamores, una pregunta: ¿has mirado el contrato del piso? Me suena que algo decía de animales.",
+         "zh": "漂亮，是挺漂亮。不过在你爱上它之前，问一句：你看过租房合同了吗？我记得里面提到过动物。"
+        },
+        {
+         "s": "Nerea",
+         "text": "Lo he leído esta mañana, punto por punto. No los prohíbe: hay que avisar a la casera y dejar un mes más de fianza.",
+         "zh": "我今天早上一条一条看过了。合同不禁止养：要告诉房东，再多交一个月的押金。"
+        },
+        {
+         "s": "Bruno",
+         "text": "Vale. ¿Y quién la saca? Yo entro a las siete en el hospital y no vuelvo hasta las cinco.",
+         "zh": "好吧。那谁遛它？我七点就要到医院上班，五点才回来。"
+        },
+        {
+         "s": "Nerea",
+         "text": "Yo teletrabajo casi todos los días, así que la saco por la mañana y a mediodía. Tú solo tendrías que bajarla por la noche.",
+         "zh": "我几乎天天在家办公，所以早上和中午我来遛。你只要晚上带它下楼就行。"
+        },
+        {
+         "s": "Bruno",
+         "text": "Ya, pero un mes más de fianza son ochocientos euros, cuatrocientos cada uno, y con el seguro del coche este mes voy justísimo.",
+         "zh": "话是这么说，可多一个月押金就是八百欧，一人四百，再加上车险，我这个月手头特别紧。"
+        },
+        {
+         "s": "Nerea",
+         "text": "Tranquilo, pongo yo tu parte y ya me la vas devolviendo cuando puedas.",
+         "zh": "别担心，你那份我先垫上，你什么时候方便再慢慢还我。"
+        },
+        {
+         "s": "Bruno",
+         "text": "Mira, no digo que no. Me encantan los perros, ya lo sabes; en casa de mis padres siempre hemos tenido. Pero un perro no es una planta, ¿eh? ¿Y si primero la tenemos en acogida? La protectora lo permite, ¿no? Si en un mes vemos que nos organizamos, la adoptamos.",
+         "zh": "听着，我没说不行。我很喜欢狗，你知道的；我爸妈家一直都养狗。可狗又不是盆花。要不我们先临时寄养它？收容所允许这样吧？要是一个月里我们安排得过来，就正式领养。"
+        },
+        {
+         "s": "Nerea",
+         "text": "¿En serio? ¡Les escribo ahora mismo, antes de que te arrepientas!",
+         "zh": "真的吗？我现在就给他们写信，免得你反悔！"
+        }
+       ],
+       "variety": "es-ES"
+      }
+     ],
+     "qs": [
+      {
+       "id": "q1",
+       "seg": 0,
+       "stem": "Según la doctora, una siesta de unos veinte minutos…",
+       "choices": [
+        "se sigue viendo como cosa de perezosos",
+        "ayuda a concentrarse, pero solo si es en la cama",
+        "devuelve la concentración y mejora el humor"
+       ],
+       "answer": 2,
+       "evidence": "Una siesta corta, de unos veinte minutos, le devuelve a uno la concentración y lo deja de mejor humor para el resto de la tarde.",
+       "why": "细节题。医生说二十分钟左右的短午睡能让人重新集中注意力、心情更好，对应«devuelve la concentración y mejora el humor»。«ayuda a concentrarse, pero solo si es en la cama»只对了一半，多加了“只能在床上”的条件，而原文说 no hace falta meterse en la cama，有扶手椅就够。«se sigue viendo como cosa de perezosos»是时间错位：把“我读医学院的时候”的旧看法说成现在，原文紧接着说 Hoy sabemos que no es así。"
+      },
+      {
+       "id": "q2",
+       "seg": 0,
+       "stem": "¿Qué dice la doctora sobre las siestas de más de media hora?",
+       "choices": [
+        "Que nos dejan con menos energía que antes",
+        "Que arruinan el día entero a cualquiera",
+        "Que ella misma suele hacerlas los domingos"
+       ],
+       "answer": 0,
+       "evidence": "uno se levanta atontado, de mal genio, o sea, más cansado que cuando se acostó",
+       "why": "同义转述题。más cansado que cuando se acostó（比躺下前还累）换个说法就是«Que nos dejan con menos energía que antes»。«Que arruinan el día entero a cualquiera»过度推断：原文只说醒来时昏沉、更累，没说毁掉一整天，也没说对任何人都如此。«Que ella misma suele hacerlas los domingos»时间错位：每周日睡两三个小时是她当住院医生时的事，她明确说 Eso ya no lo hago。"
+      },
+      {
+       "id": "q3",
+       "seg": 0,
+       "stem": "Cuando la doctora dice que nos entra sueño «aunque no hayamos comido mucho», quiere decir que…",
+       "choices": [
+        "ese sueño llega igual tras un almuerzo ligero",
+        "ese sueño de la tarde nos hace comer de más",
+        "basta con almorzar poco para no tener ese sueño"
+       ],
+       "answer": 0,
+       "evidence": "A esa hora el cuerpo baja el ritmo por sí solo; por eso nos entra sueño aunque no hayamos comido mucho.",
+       "why": "语气理解题。aunque + 虚拟式表示“即使、不管是否”：就算吃得不多也会犯困，因为是身体自己在这个时段放慢节奏，所以是«ese sueño llega igual tras un almuerzo ligero»。«basta con almorzar poco para no tener ese sueño»是常识陷阱：“少吃点就不困”是常见说法，但原文的意思正相反。«ese sueño de la tarde nos hace comer de más»因果颠倒：把“吃饭→犯困”倒成“犯困→多吃”，原文没有这层意思。"
+      },
+      {
+       "id": "q4",
+       "seg": 0,
+       "stem": "¿Qué da a entender la doctora sobre la siesta de las cinco o las seis?",
+       "choices": [
+        "Que la toman quienes durmieron mal la noche anterior",
+        "Que es mejor que pasar la tarde sin descansar",
+        "Que después nos puede costar dormirnos por la noche"
+       ],
+       "answer": 2,
+       "evidence": "ya la tiene casi pegada a la noche, y luego son las once y uno ahí, mirando el techo",
+       "why": "推理题。医生没有直接说“会失眠”，而是说傍晚的午睡几乎挨着晚上，到了十一点人还躺着盯天花板，言下之意是晚上睡不着，即«Que después nos puede costar dormirnos por la noche»。«Que la toman quienes durmieron mal la noche anterior»因果颠倒：原文是傍晚午睡导致夜里睡不着，不是夜里没睡好才在傍晚午睡。«Que es mejor que pasar la tarde sin descansar»是常识陷阱，原文没有拿它和不休息作比较。"
+      },
+      {
+       "id": "q5",
+       "seg": 0,
+       "stem": "¿Qué le pasaba al esposo de la doctora?",
+       "choices": [
+        "Dormía mal porque cenaba demasiado tarde",
+        "Dormía siestas de dos horas y se levantaba de mal humor",
+        "Tomaba café por la tarde y luego le costaba dormir"
+       ],
+       "answer": 2,
+       "evidence": "A mi esposo le pasaba: se tomaba su tinto a las cuatro y luego decía que no pegaba el ojo.",
+       "why": "细节题。tinto 在哥伦比亚指黑咖啡，前一句刚说午饭后别喝咖啡；no pegar el ojo 是“合不上眼”，所以选«Tomaba café por la tarde y luego le costaba dormir»。«Dormía siestas de dos horas y se levantaba de mal humor»偷换主体：那是医生自己当住院医生时的经历。«Dormía mal porque cenaba demasiado tarde»是常识陷阱：晚饭吃得晚确实会影响睡眠，但录音里没说。"
+      },
+      {
+       "id": "q6",
+       "seg": 1,
+       "stem": "¿Qué dice el contrato del piso sobre los animales?",
+       "choices": [
+        "La casera debe avisar antes de entrar en el piso",
+        "Se aceptan si la dueña lo sabe y se deja más dinero",
+        "Solo se aceptan animales pequeños que no hagan ruido"
+       ],
+       "answer": 1,
+       "evidence": "No los prohíbe: hay que avisar a la casera y dejar un mes más de fianza.",
+       "why": "同义转述题。“不禁止，但要告诉房东、多交一个月押金”换个说法就是«Se aceptan si la dueña lo sabe y se deja más dinero»。«La casera debe avisar antes de entrar en el piso»是原词陷阱：照搬了 casera、avisar，但变成了房东进门前要通知租客，意思完全不同。«Solo se aceptan animales pequeños que no hagan ruido»是常识陷阱：租房合同常有这类条款，但对话里没提。"
+      },
+      {
+       "id": "q7",
+       "seg": 1,
+       "stem": "Según lo que propone Nerea, ¿cómo se repartirían los paseos de Lola?",
+       "choices": [
+        "Bruno, por la mañana y a mediodía; Nerea, por la noche",
+        "Nerea, por la mañana y a mediodía; Bruno, por la noche",
+        "Nerea, solo por la mañana; Bruno, a mediodía y por la noche"
+       ],
+       "answer": 1,
+       "evidence": "así que la saco por la mañana y a mediodía. Tú solo tendrías que bajarla por la noche.",
+       "why": "细节题。Nerea 在家办公，早上和中午她遛；Bruno 白天在医院，只负责晚上，即«Nerea, por la mañana y a mediodía; Bruno, por la noche»。«Nerea, solo por la mañana; Bruno, a mediodía y por la noche»只对了一半，少了 Nerea 中午那一次，而 Bruno 五点前根本不在家。«Bruno, por la mañana y a mediodía; Nerea, por la noche»偷换主体，把两人的分工对调了。"
+      },
+      {
+       "id": "q8",
+       "seg": 1,
+       "stem": "¿Qué se deduce de lo que propone Nerea sobre la fianza?",
+       "choices": [
+        "Que Bruno no tendría que pagar nada por el momento",
+        "Que Nerea pondría todo el dinero que cueste Lola",
+        "Que Bruno le devolvería el dinero a Nerea esa misma semana"
+       ],
+       "answer": 0,
+       "evidence": "pongo yo tu parte y ya me la vas devolviendo cuando puedas.",
+       "why": "推理题。Nerea 先替 Bruno 垫付他那一半押金，他“方便时再慢慢还”，可推知 Bruno 眼下一分钱都不用出，即«Que Bruno no tendría que pagar nada por el momento»。«Que Bruno le devolvería el dinero a Nerea esa misma semana»是原词陷阱：借用了 devolver，但原文是 cuando puedas，没有期限。«Que Nerea pondría todo el dinero que cueste Lola»过度推断：她只是垫付押金，而且以后要还，不是包下养狗的全部费用。"
+      },
+      {
+       "id": "q9",
+       "seg": 1,
+       "stem": "¿Cuál es la actitud de Bruno ante la idea de adoptar a Lola?",
+       "choices": [
+        "No la quiere: un perro no es una planta",
+        "Le atrae, pero prefiere no precipitarse",
+        "Le gusta, pero teme que moleste a los vecinos"
+       ],
+       "answer": 1,
+       "evidence": "Mira, no digo que no. Me encantan los perros, ya lo sabes; en casa de mis padres siempre hemos tenido. Pero un perro no es una planta, ¿eh?",
+       "why": "态度题。Bruno 说自己很喜欢狗、没说不行，但提醒“狗不是盆花”，并提议先寄养一个月再决定：喜欢但谨慎，即«Le atrae, pero prefiere no precipitarse»。«No la quiere: un perro no es una planta»是原词陷阱：照搬了他的话，可他前面明说 no digo que no，并没有拒绝。«Le gusta, pero teme que moleste a los vecinos»前半句对，后半句是常识陷阱：养狗扰邻是常见顾虑，但他担心的是时间、钱和责任，没提邻居。"
+      },
+      {
+       "id": "q10",
+       "seg": 1,
+       "stem": "Por cómo termina la conversación, ¿qué es lo más probable?",
+       "choices": [
+        "Que Lola viva con ellos a prueba unas semanas",
+        "Que Nerea escriba ahora mismo a los padres de Bruno",
+        "Que busquen antes un piso más grande y con terraza"
+       ],
+       "answer": 0,
+       "evidence": "¿Y si primero la tenemos en acogida? La protectora lo permite, ¿no? Si en un mes vemos que nos organizamos, la adoptamos.",
+       "why": "推理题。Bruno 提议先临时寄养、一个月后再决定是否领养，Nerea 兴奋地说马上给收容所写信，可推知 Lola 会先在他们家试住一段时间，即«Que Lola viva con ellos a prueba unas semanas»。«Que Nerea escriba ahora mismo a los padres de Bruno»是原词陷阱：拼接了 escribo ahora mismo 和 padres，但她要联系的是收容所（Les 指收容所的人）。«Que busquen antes un piso más grande y con terraza»是常识陷阱：养狗换大房子听起来合理，但对话里完全没提。"
+      }
+     ]
+    },
+    "ty": [
+     {
+      "n": 63,
+      "zh": "医生告诉我，我现在最需要的不是吃药，而是每天下班后去家附近的网球场打一个小时球。",
+      "ref": "El médico me dijo que lo que más necesitaba no era tomar pastillas, sino jugar una hora al tenis todos los días, después del trabajo, en la pista que hay cerca de mi casa.",
+      "alts": [
+       "Según el médico, lo que más necesito ahora no es tomar medicinas, sino ir cada día, al salir del trabajo, a la pista de tenis que está cerca de casa y jugar una hora."
+      ],
+      "point": "无先行词关系词 lo que（lo que más necesitaba / necesito）；no es… sino…；时态配合",
+      "rule": "lo que más necesitaba / necesito 1 分（写成 que más necesito、el que más necesito 不给）；no… sino… 0.5；pista de tenis、una hora、después del trabajo 等意义完整 0.5。"
+     },
+     {
+      "n": 64,
+      "zh": "我弟弟下国际象棋的时候总是一句话也不说，好像整个世界只剩下他和那张棋盘一样。",
+      "ref": "Cuando mi hermano pequeño juega al ajedrez, no dice ni una palabra, como si en el mundo no quedaran más que él y el tablero.",
+      "alts": [
+       "Mi hermano menor nunca habla cuando juega al ajedrez, como si en todo el mundo solo existieran él y el tablero."
+      ],
+      "point": "como si + 虚拟过去未完成（与主句动作同时）",
+      "rule": "como si + 虚拟过去未完成（quedaran / existieran / estuvieran solos）1 分，用陈述式或虚拟现在不给；no dice ni una palabra 0.5；其余意义完整 0.5。"
+     },
+     {
+      "n": 65,
+      "zh": "今年夏天的雨比我们预料的多得多，所以村子后面的森林里长出的蘑菇也比往年多了不少。",
+      "ref": "Este verano ha llovido mucho más de lo que esperábamos, así que en el bosque que hay detrás del pueblo han salido bastantes más setas que otros años.",
+      "alts": [
+       "Este verano llovió muchísimo más de lo que habíamos previsto; por eso, en el bosque de detrás del pueblo crecieron muchos más hongos que en años anteriores."
+      ],
+      "point": "más de lo que + 从句（与从句比较）vs más + 名词 + que（与名词比较）",
+      "rule": "más de lo que esperábamos / habíamos previsto，或 más de lo esperado / previsto 1 分（写成 más que esperábamos、más de que 不给）；más setas (hongos) que otros años 0.5；其余意义完整 0.5。"
+     }
+    ],
+    "dc": {
+     "title": "La receta de la abuela",
+     "text": "El sábado pasado decidí hacer el bizcocho de limón que mi abuela preparaba cuando yo era pequeño. Encontré su receta, escrita a mano en una hoja amarillenta, y seguí todos los pasos con muchísimo cuidado. Pero cuando lo saqué del horno, el bizcocho estaba duro como una piedra y nadie quiso probarlo.\n\nPor la noche llamé a mi abuela y le conté lo que había pasado. Ella se rio tanto que casi no podía hablar. Después me explicó que, al copiar la receta, había escrito quinientos gramos de harina en lugar de doscientos cincuenta. ¿Cómo iba a adivinarlo yo?",
+     "zh": "上周六，我决定做一个柠檬蛋糕，就是我小时候奶奶常做的那种。我找到了她手写在一张发黄纸上的食谱，每一步都照着做得非常仔细。可是我把蛋糕从烤箱里拿出来的时候，它硬得像块石头，谁都不肯尝一口。\n\n晚上我给奶奶打电话，把经过告诉了她。她笑得几乎说不出话来。后来她解释说，抄食谱的时候，她把二百五十克面粉写成了五百克。这我怎么猜得到呢？",
+     "chunks": [
+      {
+       "words": "El sábado pasado",
+       "punct": ""
+      },
+      {
+       "words": "decidí hacer el bizcocho de limón",
+       "punct": ""
+      },
+      {
+       "words": "que mi abuela preparaba",
+       "punct": ""
+      },
+      {
+       "words": "cuando yo era pequeño",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Encontré su receta",
+       "punct": "coma"
+      },
+      {
+       "words": "escrita a mano en una hoja amarillenta",
+       "punct": "coma"
+      },
+      {
+       "words": "y seguí todos los pasos",
+       "punct": ""
+      },
+      {
+       "words": "con muchísimo cuidado",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Pero cuando lo saqué del horno",
+       "punct": "coma"
+      },
+      {
+       "words": "el bizcocho estaba duro como una piedra",
+       "punct": ""
+      },
+      {
+       "words": "y nadie quiso probarlo",
+       "punct": "punto y aparte"
+      },
+      {
+       "words": "Por la noche llamé a mi abuela",
+       "punct": ""
+      },
+      {
+       "words": "y le conté lo que había pasado",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Ella se rio tanto",
+       "punct": ""
+      },
+      {
+       "words": "que casi no podía hablar",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Después me explicó que",
+       "punct": "coma"
+      },
+      {
+       "words": "al copiar la receta",
+       "punct": "coma"
+      },
+      {
+       "words": "había escrito quinientos gramos de harina",
+       "punct": ""
+      },
+      {
+       "words": "en lugar de doscientos cincuenta",
+       "punct": "punto y seguido + abrir interrogación"
+      },
+      {
+       "words": "Cómo iba a adivinarlo yo",
+       "punct": "cerrar interrogación"
+      }
+     ],
+     "rule": "满分 10 分，扣完为止，不低于 0 分。每个单词拼写错误扣 0.5；重音符号错误扣 0.25（同一个词不重复扣，如 sábado、decidí、limón、muchísimo、saqué、había、podía、Después、explicó、Cómo）；标点、大小写、分段错误每处扣 0.25（含段末 punto y aparte、问句开头的 ¿ 与结尾的 ?）；漏写一词扣 0.5；多写或写错词形按拼写扣 0.5；同一错误不重复扣。数字必须用字母写（quinientos、doscientos cincuenta），写成阿拉伯数字每处按拼写扣 0.5。rio 按现行正字法不加重音，写成 rió 不扣分。"
+    },
+    "titles": [
+     "La siesta, sin culpa",
+     "¿Adoptamos a Lola?"
+    ]
+   },
+   "audio": {}
+  },
+  {
+   "id": "f:es3-10",
+   "kind": "final",
+   "t": 1796688010000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 10,
+   "course": "Español III",
+   "level": 3,
+   "content": {
+    "mc": {
+     "segments": [
+      {
+       "id": "a1",
+       "speakers": [
+        {
+         "name": "Inma",
+         "gender": "f"
+        },
+        {
+         "name": "Vicent",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Inma",
+         "text": "Buenos días. Quedan dos semanas para las Fallas y hoy nos acompaña Vicent, que lleva más de treinta años haciendo ninots. Vicent, ¿cuándo empiezan para ti las fiestas?",
+         "zh": "早上好。离法雅节只剩两个星期了，今天来到节目的是比森特，他做纸偶已经三十多年了。比森特，对你来说，节日是从什么时候开始的？"
+        },
+        {
+         "s": "Vicent",
+         "text": "Pues, aunque parezca mentira, en verano. En julio dibujo los bocetos y, a partir de septiembre, el taller no cierra ni los domingos: madera, cartón, pintura... Ocho meses para unos pocos días de fiesta. Mi mujer dice que en casa solo me ven en agosto.",
+         "zh": "说来你可能不信，是夏天。七月我画草图，从九月起，作坊连星期天都不关门：木头、纸板、颜料……忙活八个月，就为了短短几天的节日。我太太说，家里人只有八月才见得到我。"
+        },
+        {
+         "s": "Inma",
+         "text": "Y todo eso termina en el fuego. Bueno, casi todo, ¿no? Cuéntanos lo del ninot indultat.",
+         "zh": "而这一切最后都要付之一炬。嗯，几乎是一切，对吧？给我们讲讲“被赦免的纸偶”是怎么回事。"
+        },
+        {
+         "s": "Vicent",
+         "text": "Eso es. Antes de las fiestas, cada falla lleva una figura a una exposición y el público vota. La más votada se salva y pasa al Museo Fallero. Bueno, en realidad se salvan dos: una de las fallas grandes y otra de las infantiles. Las demás arden la noche del diecinueve de marzo. Yo me he presentado veintitantas veces y... todavía estoy esperando. Mi hija dice que mis ninots son demasiado serios, que la gente vota lo que la hace reír.",
+         "zh": "没错。节日之前，每个法雅都会拿一个纸偶去参加展览，由公众投票。得票最多的那个可以免于火烧，送进法雅博物馆。其实应该说是两个：一个来自大型法雅，一个来自儿童法雅。其余的全部在三月十九日夜里烧掉。我参加了二十几次……到现在还在等。我女儿说我的纸偶太严肃了，大家投的是能把他们逗笑的。"
+        },
+        {
+         "s": "Inma",
+         "text": "¿Y qué sientes esa noche, cuando ves arder tu trabajo?",
+         "zh": "那天夜里，看着自己的作品燃烧，你是什么感受？"
+        },
+        {
+         "s": "Vicent",
+         "text": "Los primeros años lo pasaba fatal, te lo confieso: me escondía detrás de la gente para que nadie me viera llorar. Ahora me pongo delante y miro hasta el final. Un poco de pena da, claro, pero sobre todo siento orgullo: el fuego es el último aplauso. Mi ayudante, que es nuevo, todavía no lo soporta; el año pasado se fue a casa antes de que prendieran la falla.",
+         "zh": "说实话，头几年我特别难受：我躲在人群后面，不让任何人看见我哭。现在我站到最前面，一直看到最后。当然会有点难过，但更多的是自豪：大火就是最后的掌声。我的助手是新来的，到现在还受不了；去年还没点火他就回家了。"
+        },
+        {
+         "s": "Inma",
+         "text": "¿Nunca has pensado en hacer algo que dure?",
+         "zh": "你就从没想过做点能留下来的东西吗？"
+        },
+        {
+         "s": "Vicent",
+         "text": "Me lo propusieron, eh. Una galería quería que le hiciera piezas para vender, y lo probé una temporada. Pagaban bien, pero lo dejé. Una figura que va a durar cien años la haces con miedo; una que va a arder, con libertad. Te atreves a todo.",
+         "zh": "有人提过的。一家画廊想让我给他们做作品来卖，我试了一阵子。报酬不错，但我还是不干了。一件要留存一百年的作品，你做的时候会畏手畏脚；一件注定要烧掉的，你做起来就很自由，什么都敢尝试。"
+        },
+        {
+         "s": "Inma",
+         "text": "Para terminar: ¿qué le dirías a quien piensa que quemar tanto trabajo es tirar el dinero?",
+         "zh": "最后一个问题：有人认为把这么多心血烧掉是浪费钱，你想对他们说什么？"
+        },
+        {
+         "s": "Vicent",
+         "text": "Que venga a verlo. La falla no se hace para guardarla, se hace para quemarla. Si no ardiera, sería un muñeco más en un almacén. Precisamente porque desaparece, toda la ciudad sale a la calle a despedirse de ella.",
+         "zh": "让他来亲眼看看。法雅不是做来收藏的，是做来烧的。要是不烧，它不过是仓库里又一个玩偶。正因为它会消失，全城的人才走上街头为它送行。"
+        }
+       ],
+       "variety": "es-ES"
+      },
+      {
+       "id": "a2",
+       "speakers": [
+        {
+         "name": "Andrés",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Andrés",
+         "text": "Hice el Camino de Santiago hace dos inviernos, en enero. Mis amigos me decían que era una locura y yo pensaba que exageraban. Bueno, algo de razón tenían: a las seis de la tarde ya era de noche y, en Galicia, el barro me tiró al suelo dos veces en una sola mañana. Aun así, hoy, a quien me pregunta, le digo que vaya en invierno; eso sí, bien preparado.",
+         "zh": "前年冬天，一月份，我走了圣地亚哥朝圣之路。朋友们都说我疯了，我还觉得他们言过其实。嗯，他们说得也有几分道理：下午六点天就黑了，到了加利西亚，一个上午我就在泥地里摔了两跤。尽管如此，现在谁问我，我都会说冬天去吧，不过要做好准备。"
+        },
+        {
+         "s": "Andrés",
+         "text": "Lo que no sabía es que en esa época muchos albergues cierran. Más de una vez llegué al pueblo donde pensaba dormir y me encontré la puerta cerrada y un cartel: «Abrimos en marzo». Y a seguir andando, con la linterna, hasta el siguiente.",
+         "zh": "我不知道的是，那个季节很多朝圣者旅舍都关门。不止一次，我走到原本打算过夜的村子，看到的是紧闭的门和一张告示：“三月开门”。只好打着手电接着走，走到下一个村子。"
+        },
+        {
+         "s": "Andrés",
+         "text": "Yo iba con prisa. Me había propuesto llegar en veinticinco días y cada noche apuntaba en una libreta los kilómetros hechos. Si no llegaba a treinta, me ponía de mal humor.",
+         "zh": "我那时赶得很急。我给自己定了二十五天走到，每天晚上都在小本子上记下当天走了多少公里。要是不到三十公里，我就心情很差。"
+        },
+        {
+         "s": "Andrés",
+         "text": "Hasta que en un albergue de León conocí a Tomás, un señor de setenta y tantos años que hacía el Camino por cuarta vez. Le pregunté cuántos kilómetros hacía al día y se rio: «Los que me dejan las piernas». Caminamos juntos una semana. Él se paraba a charlar con todo el mundo: con el panadero, con una señora que tendía la ropa... Al principio yo me impacientaba; al final, me paraba yo también.",
+         "zh": "直到在莱昂的一家旅舍里，我认识了托马斯，一位七十多岁的老先生，这已经是他第四次走这条路。我问他每天走多少公里，他笑着说：“腿让我走多少就走多少。”我们一起走了一个星期。他见谁都停下来聊几句：跟面包师，跟一位正在晾衣服的太太……起初我很不耐烦；到后来，我也跟着停下来了。"
+        },
+        {
+         "s": "Andrés",
+         "text": "Cuando por fin recogí la compostela, me hizo ilusión, no lo niego. Pero lo que guardo no es ese papel, sino las conversaciones de aquellos días lentos. Si volviera a hacerlo, dejaría la libreta en casa.",
+         "zh": "终于领到朝圣证书的时候，我很高兴，这我不否认。但我珍藏的不是那张纸，而是那些慢悠悠的日子里的一次次交谈。要是再走一次，我会把那个小本子留在家里。"
+        }
+       ],
+       "variety": "es-ES"
+      }
+     ],
+     "qs": [
+      {
+       "id": "q1",
+       "seg": 0,
+       "stem": "¿Cuándo empieza Vicent a trabajar en las figuras de cada año?",
+       "choices": [
+        "En agosto, que es cuando está en casa.",
+        "Nada más terminar las fiestas del año anterior.",
+        "En pleno verano, con el diseño de las figuras."
+       ],
+       "answer": 2,
+       "evidence": "En julio dibujo los bocetos",
+       "why": "比森特说节日对他来说“在夏天”就开始了：“En julio dibujo los bocetos”（七月画草图），即盛夏从设计纸偶开始。«Nada más terminar las fiestas del año anterior.» 符合常识（很多人以为艺人节后马上开工），但录音没有这样说。«En agosto, que es cuando está en casa.» 照搬了 agosto、casa，但原话是妻子说家里人只有八月才见得到他，八月恰恰不是他开工的时间。"
+      },
+      {
+       "id": "q2",
+       "seg": 0,
+       "stem": "¿Qué se puede deducir de lo que cuenta Vicent sobre el indulto?",
+       "choices": [
+        "Su hija vota siempre por los ninots más serios.",
+        "Ninguna de sus figuras ha llegado al museo.",
+        "Cada año el público salva del fuego una sola figura."
+       ],
+       "answer": 1,
+       "evidence": "Yo me he presentado veintitantas veces y... todavía estoy esperando.",
+       "why": "推理：他参加了二十几次评选，“todavía estoy esperando”（还在等），说明他的纸偶从未获赦免；而只有获赦免的才进法雅博物馆，所以可以推出他没有作品进博物馆。«Cada año el público salva del fuego una sola figura.» 只对了一半：他马上自我更正，其实每年救下两个（大型法雅一个、儿童法雅一个）。«Su hija vota siempre por los ninots más serios.» 照搬了 hija、vota、serios，但女儿说的是他的纸偶太严肃，观众投给能逗笑的作品。"
+      },
+      {
+       "id": "q3",
+       "seg": 0,
+       "stem": "¿Cómo vive hoy Vicent la noche en que arden sus figuras?",
+       "choices": [
+        "Con algo de tristeza, pero sobre todo satisfecho.",
+        "Le cuesta tanto que se va a casa antes de que empiece.",
+        "Con pena, y todavía lo mira todo desde atrás."
+       ],
+       "answer": 0,
+       "evidence": "Un poco de pena da, claro, pero sobre todo siento orgullo",
+       "why": "态度题：现在他站在最前面一直看到最后，“Un poco de pena da, claro, pero sobre todo siento orgullo”——有点难过，但主要是自豪、满足。«Le cuesta tanto que se va a casa antes de que empiece.» 是他新来的助手的反应，偷换了主体。«Con pena, y todavía lo mira todo desde atrás.» 前半句对，后半句是他头几年的做法（me escondía detrás de la gente），现在他站到了最前面（Ahora me pongo delante）。"
+      },
+      {
+       "id": "q4",
+       "seg": 0,
+       "stem": "¿Por qué dejó Vicent el encargo de la galería?",
+       "choices": [
+        "Porque echaba de menos el fuego y, además, pagaban poco.",
+        "Porque hacer obras duraderas le quitaba libertad.",
+        "Porque la galería no le dejaba atreverse a todo."
+       ],
+       "answer": 1,
+       "evidence": "Una figura que va a durar cien años la haces con miedo",
+       "why": "推理：他没有直说放弃的原因，但紧接着解释，要留存百年的作品“la haces con miedo”，注定烧掉的才“con libertad”——为长久保存而做让他失去了创作的自由。«Porque echaba de menos el fuego y, además, pagaban poco.» 前半勉强说得通，后半与“Pagaban bien”相反，多了一个错误条件。«Porque la galería no le dejaba atreverse a todo.» 照搬了 atreverse a todo，但束缚他的是自己的顾虑，不是画廊不允许。"
+      },
+      {
+       "id": "q5",
+       "seg": 0,
+       "stem": "Según Vicent, ¿qué es lo que da sentido a una falla?",
+       "choices": [
+        "Que se quema porque toda la ciudad sale a verla.",
+        "Que ninguna obra de arte merece guardarse en un museo.",
+        "Que dure tan poco es justo lo que atrae a la gente."
+       ],
+       "answer": 2,
+       "evidence": "Precisamente porque desaparece, toda la ciudad sale a la calle a despedirse de ella.",
+       "why": "同义转述：“Precisamente porque desaparece, toda la ciudad sale a la calle…”——正因为法雅会消失，人们才涌上街头，“短暂”本身就是吸引力。«Que ninguna obra de arte merece guardarse en un museo.» 说得过于绝对：他只谈法雅，而且前面还提到获赦免的纸偶进了博物馆。«Que se quema porque toda la ciudad sale a verla.» 因果颠倒：原文是因为会烧掉、会消失，人们才出来送行。"
+      },
+      {
+       "id": "q6",
+       "seg": 1,
+       "stem": "¿Qué piensa hoy el narrador de hacer el Camino en invierno?",
+       "choices": [
+        "Que merece la pena si se va bien equipado.",
+        "Que no es tan duro como le decían sus amigos.",
+        "Que conviene dejar de andar a las seis de la tarde."
+       ],
+       "answer": 0,
+       "evidence": "hoy, a quien me pregunta, le digo que vaya en invierno; eso sí, bien preparado",
+       "why": "同义转述：“hoy… le digo que vaya en invierno; eso sí, bien preparado”——现在他推荐冬天去，前提是准备充分。«Que no es tan duro como le decían sus amigos.» 是他出发前的想法（yo pensaba que exageraban），后来他承认朋友们“algo de razón tenían”，这是把过去的看法当成了现在的。«Que conviene dejar de andar a las seis de la tarde.» 照搬了 seis de la tarde，原文只是说六点天就黑了，并没有给出这样的建议。"
+      },
+      {
+       "id": "q7",
+       "seg": 1,
+       "stem": "¿Qué se deduce de lo que cuenta sobre los albergues?",
+       "choices": [
+        "En invierno cierran todos los albergues del Camino.",
+        "A veces tuvo que esperar a marzo para dormir en uno.",
+        "Algunos días tuvo que andar más de lo previsto."
+       ],
+       "answer": 2,
+       "evidence": "Y a seguir andando, con la linterna, hasta el siguiente.",
+       "why": "推理：他到了原本打算过夜的村子却发现旅舍关门，只好“a seguir andando… hasta el siguiente”，可推知有些天走的路比计划的多。«En invierno cierran todos los albergues del Camino.» 过度推断：原文是“muchos albergues cierran”，并非全部。«A veces tuvo que esperar a marzo para dormir en uno.» 照搬了 marzo，那只是告示上的开门时间；他一月出发，并没有等到三月。"
+      },
+      {
+       "id": "q8",
+       "seg": 1,
+       "stem": "Antes de conocer a Tomás, ¿qué era lo más importante para el narrador?",
+       "choices": [
+        "Conocer a la gente de los pueblos por los que pasaba.",
+        "Hacer cada día los kilómetros que se había marcado.",
+        "Llegar a Santiago antes que ningún otro peregrino."
+       ],
+       "answer": 1,
+       "evidence": "Me había propuesto llegar en veinticinco días y cada noche apuntaba en una libreta los kilómetros hechos.",
+       "why": "时态理解：“Yo iba con prisa. Me había propuesto…”，过去未完成时 apuntaba、me ponía 表示当时的习惯——每晚记公里数，不到三十公里就心情差，可见他最在意的是每天走够自己定下的公里数。«Conocer a la gente de los pueblos por los que pasaba.» 是认识托马斯之后（al final, me paraba yo también）才有的变化，时间错位。«Llegar a Santiago antes que ningún otro peregrino.» 过度推断：他只和自己定的目标较劲，从没说要和别人比。"
+      },
+      {
+       "id": "q9",
+       "seg": 1,
+       "stem": "¿Qué dice el narrador de Tomás?",
+       "choices": [
+        "Ya había recorrido el Camino otras tres veces.",
+        "Tenía unos setenta años y hacía treinta kilómetros diarios.",
+        "Llevaba la cuenta de lo que andaba cada día."
+       ],
+       "answer": 0,
+       "evidence": "un señor de setenta y tantos años que hacía el Camino por cuarta vez",
+       "why": "托马斯“hacía el Camino por cuarta vez”，这是第四次走，说明之前已经走过三次。«Llevaba la cuenta de lo que andaba cada día.» 是叙述者自己的习惯（cada noche apuntaba en una libreta los kilómetros hechos），偷换了主体。«Tenía unos setenta años y hacía treinta kilómetros diarios.» 年龄大致对，但托马斯每天走“Los que me dejan las piernas”（腿能走多少算多少），三十公里是叙述者给自己定的标准，只对了一半。"
+      },
+      {
+       "id": "q10",
+       "seg": 1,
+       "stem": "¿Cuál es la idea principal de lo que cuenta el narrador?",
+       "choices": [
+        "Alguien le enseñó a valorar el viaje más que la llegada.",
+        "Hacer el Camino es, ante todo, una experiencia religiosa.",
+        "Aprendió a caminar más despacio para no volver a caerse."
+       ],
+       "answer": 0,
+       "evidence": "lo que guardo no es ese papel, sino las conversaciones de aquellos días lentos",
+       "why": "主旨：他原本赶路、记公里数，遇到托马斯后学会停下来与人交谈；结尾说珍藏的不是证书，而是“las conversaciones de aquellos días lentos”，再走一次会把本子留在家里。«Aprendió a caminar más despacio para no volver a caerse.» 只对了一半：他确实放慢了，但原因是托马斯的影响，不是怕摔跤。«Hacer el Camino es, ante todo, una experiencia religiosa.» 是常识性的说法，录音里没有提到宗教。"
+      }
+     ]
+    },
+    "ty": [
+     {
+      "n": 63,
+      "zh": "我们已经把钥匙交给门卫了，好让水管工明天上午能进来修理，这样我们就不用请假在家等他了。",
+      "ref": "Le hemos dejado la llave al portero para que el fontanero pueda entrar mañana por la mañana a hacer la reparación; así no tendremos que pedir permiso en el trabajo para esperarlo en casa.",
+      "alts": [
+       "Le hemos dado la llave al portero para que el fontanero pueda entrar mañana por la mañana a hacer el arreglo, y así no tenemos que pedir el día libre para quedarnos esperándolo en casa.",
+       "Le dejamos la llave al portero para que el fontanero pudiera entrar mañana por la mañana; así no tendremos que faltar al trabajo para esperarlo."
+      ],
+      "point": "para que + 虚拟（前后主语不同：nosotros → el fontanero）；主语相同时用 para / sin + 不定式（para esperarlo, sin tener que…）",
+      "rule": "2 分：para que + pueda / pudiera 0.5（主语不同必须用从句 + 虚拟）；“就不用……了”用 así no tendremos que / para no tener que / sin tener que 0.5（主语相同却写 para que nosotros… 扣 0.25）；portero、fontanero、pedir permiso / el día libre 等词汇 0.5；时态（hemos dejado / dejamos）与整体通顺 0.5。"
+     },
+     {
+      "n": 64,
+      "zh": "律师刚刚宣读完外公的遗嘱：遗产里有一幅画，要留给一位我们谁都没听说过的老朋友。这个人会是谁呢？",
+      "ref": "El abogado acaba de leer el testamento del abuelo: en la herencia hay un cuadro que deja a un viejo amigo del que ninguno de nosotros ha oído hablar nunca. ¿Quién será?",
+      "alts": [
+       "El abogado acaba de leernos el testamento de mi abuelo: entre lo que deja hay un cuadro para un viejo amigo suyo al que nadie de la familia conoce. ¿Quién será esa persona?"
+      ],
+      "point": "将来未完成时表示对现在的推测（¿Quién será? = 会是谁呢）；acabar de + 不定式；介词前置的关系从句（del que… ha oído hablar）",
+      "rule": "2 分：¿Quién será (esa persona)? 用将来时表推测 1 分（写成 ¿Quién es? 只给 0.25）；acaba de leer 0.25；herencia、testamento 与关系从句 del que / al que 0.5；整体通顺 0.25。"
+     },
+     {
+      "n": 65,
+      "zh": "上个月的辅导课上，我向导师保证，到月底我一定已经把论文第一章写完了，可月底都过了，我连题目都还没定。",
+      "ref": "En la tutoría del mes pasado le aseguré a mi tutor que para finales de mes ya habría terminado el primer capítulo del trabajo, pero el plazo ya ha pasado y ni siquiera he decidido el título.",
+      "alts": [
+       "En la tutoría del mes pasado le prometí a mi tutora que para fin de mes tendría terminado el primer capítulo, y ya estamos en otro mes y todavía no he elegido ni el título."
+      ],
+      "point": "过去将来完成时（le aseguré que para finales de mes habría terminado）；para + 时间点 = 到……为止；ni siquiera / todavía no + 现在完成时",
+      "rule": "2 分：habría terminado（或 tendría terminado）1 分（写成 terminaría 给 0.5；写成 habré terminado 给 0.5：期限已过，必须后移）；para finales de mes 0.25；tutoría、primer capítulo 0.25；ni siquiera he decidido / todavía no he elegido 0.5。"
+     }
+    ],
+    "dc": {
+     "title": "Una carta que llegó tarde",
+     "text": "El martes pasado, Leonor recibió una carta con veinte años de retraso. El sobre estaba amarillento y la dirección, escrita a mano, apenas se leía. En la oficina de correos le explicaron lo ocurrido: la carta se había quedado atrapada en una rendija de un buzón antiguo, y nadie la encontró hasta que lo retiraron.\n\nLa había escrito Aurora, su mejor amiga del instituto, poco después de mudarse a otra ciudad. Leonor la leyó en el portal y, al llegar a la última línea, tuvo que sentarse: «No dejes de escribirme, aunque tardes en contestar». Durante años había creído que Aurora se había olvidado de ella. ¿Cómo iba a imaginar que aquella carta llevaba tanto tiempo esperando?",
+     "zh": "上周二，莱奥诺尔收到了一封迟到了二十年的信。信封已经发黄，手写的地址几乎看不清了。邮局的人向她解释了事情的经过：这封信卡在一个旧邮筒的缝隙里，直到邮筒被拆走，才有人发现它。\n\n信是她高中最好的朋友奥萝拉写的，那时奥萝拉刚搬到另一座城市不久。莱奥诺尔在楼门口读了信，读到最后一行时，她不得不坐了下来：“一定要给我写信，回得晚一点也没关系。”这么多年来，她一直以为奥萝拉已经把她忘了。她怎么能想到，这封信竟然已经等了这么久呢？",
+     "chunks": [
+      {
+       "words": "El martes pasado",
+       "punct": "coma"
+      },
+      {
+       "words": "Leonor recibió una carta",
+       "punct": ""
+      },
+      {
+       "words": "con veinte años de retraso",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "El sobre estaba amarillento",
+       "punct": ""
+      },
+      {
+       "words": "y la dirección",
+       "punct": "coma"
+      },
+      {
+       "words": "escrita a mano",
+       "punct": "coma"
+      },
+      {
+       "words": "apenas se leía",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "En la oficina de correos",
+       "punct": ""
+      },
+      {
+       "words": "le explicaron lo ocurrido",
+       "punct": "dos puntos"
+      },
+      {
+       "words": "la carta se había quedado atrapada",
+       "punct": ""
+      },
+      {
+       "words": "en una rendija de un buzón antiguo",
+       "punct": "coma"
+      },
+      {
+       "words": "y nadie la encontró",
+       "punct": ""
+      },
+      {
+       "words": "hasta que lo retiraron",
+       "punct": "punto y aparte"
+      },
+      {
+       "words": "La había escrito Aurora",
+       "punct": "coma"
+      },
+      {
+       "words": "su mejor amiga del instituto",
+       "punct": "coma"
+      },
+      {
+       "words": "poco después de mudarse a otra ciudad",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Leonor la leyó en el portal y",
+       "punct": "coma"
+      },
+      {
+       "words": "al llegar a la última línea",
+       "punct": "coma"
+      },
+      {
+       "words": "tuvo que sentarse",
+       "punct": "dos puntos + abrir comillas"
+      },
+      {
+       "words": "No dejes de escribirme",
+       "punct": "coma"
+      },
+      {
+       "words": "aunque tardes en contestar",
+       "punct": "cerrar comillas + punto y seguido"
+      },
+      {
+       "words": "Durante años había creído",
+       "punct": ""
+      },
+      {
+       "words": "que Aurora se había olvidado de ella",
+       "punct": "punto y seguido + abrir interrogación"
+      },
+      {
+       "words": "Cómo iba a imaginar",
+       "punct": ""
+      },
+      {
+       "words": "que aquella carta llevaba tanto tiempo esperando",
+       "punct": "cerrar interrogación"
+      }
+     ],
+     "rule": "满分 10 分，扣完为止，不低于 0 分。每个单词拼写错误扣 0.5；重音符号错误或遗漏扣 0.25（recibió、dirección、leía、había、buzón、después、leyó、última、línea、creído、Cómo 等，同一个词不重复扣；años 写成 anos 按拼写错误扣 0.5）；标点、大小写、分段错误每处扣 0.25（含冒号、引号 « »、¿ ?，以及第二段要另起一段）；漏写一个词扣 0.5；多写或写错词形（如 tardas 写成陈述式）按拼写错误扣 0.5；同一错误重复出现只扣一次。"
+    },
+    "titles": [
+     "Figuras hechas para arder",
+     "El Camino en invierno"
+    ]
+   },
+   "audio": {}
+  },
+  {
+   "id": "f:es3-11",
+   "kind": "final",
+   "t": 1796688011000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 11,
+   "course": "Español III",
+   "level": 2,
+   "content": {
+    "mc": {
+     "segments": [
+      {
+       "id": "a1",
+       "speakers": [
+        {
+         "name": "Silvina",
+         "gender": "f"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Silvina",
+         "text": "Bueno, chicos, hoy no hay gramática: les quiero hablar del mate. Si van a pasar un año acá, conviene que conozcan las reglas desde el principio.",
+         "zh": "好了，同学们，今天不讲语法，我想跟你们聊聊马黛茶。既然你们要在这儿待一年，最好一开始就把规矩弄清楚。"
+        },
+        {
+         "s": "Silvina",
+         "text": "Primero, lo básico. Llenás el mate de yerba hasta un poco más de la mitad, metés la bombilla y echás el agua despacito. Ojo: tiene que estar bien caliente, pero nunca hirviendo. Si hierve, se quema la yerba y el mate sale amargo, feísimo.",
+         "zh": "先说基本的。往茶杯里装茶叶，装到一半多一点，插上吸管，慢慢倒水。注意：水要很烫，但绝对不能是滚开的。水一开，茶叶就烫坏了，泡出来又苦又难喝。"
+        },
+        {
+         "s": "Silvina",
+         "text": "Lo que más sorprende a los extranjeros es que hay un solo mate para todo el grupo. Una persona, el cebador, es la única que pone el agua. Se toma el primero, que sale más amargo, y después lo llena y se lo pasa a cada uno, siempre en el mismo orden. Vos lo tomás entero y se lo devolvés a él. Y no te quedés con el mate en la mano mientras charlás, porque se frena toda la ronda y alguien te va a decir: «Che, que no es un micrófono».",
+         "zh": "最让外国人吃惊的是，一群人只用一个杯子。有一个专门倒水的人，叫 cebador，只有他能加水。第一杯他自己喝，因为第一杯更苦；然后他续上水，按同样的顺序递给每个人。你要把整杯喝完，再还给他。还有，别一边聊天一边把杯子攥在手里，不然整圈就停住了，肯定有人会说：“喂，这又不是麦克风。”"
+        },
+        {
+         "s": "Silvina",
+         "text": "Y la regla de oro: cuando ya no querés más, decís «gracias». Solamente ahí. El año pasado tuvimos un chico alemán que decía «gracias» cada vez que le pasaban el mate. Él estaba convencido de que así era más educado... y nosotros entendíamos que no quería más. Así que, después de la primera vuelta, nadie se lo volvió a ofrecer.",
+         "zh": "还有一条金科玉律：不想再喝了，就说“谢谢”，只有这时候才说。去年我们这儿来了个德国小伙子，每次别人把杯子递给他，他都说“谢谢”。他以为这样更有礼貌……可我们理解成他不想喝了。结果第一轮过后，再也没人递给他。"
+        },
+        {
+         "s": "Silvina",
+         "text": "Para nosotros, el mate es mucho más que una bebida. Cuando yo era chica, mi abuela a veces se peleaba con una vecina. Nunca le decía nada. Simplemente, esa semana no la invitaba a tomar mate. Y todo el barrio se daba cuenta.",
+         "zh": "对我们来说，马黛茶远不只是一种饮料。我小时候，外婆有时会跟一个邻居闹别扭。她从来什么都不说；只是那个星期不请邻居喝马黛茶。整个街坊就都看出来了。"
+        },
+        {
+         "s": "Silvina",
+         "text": "En el fondo, el mate es una excusa: acá nadie se junta para tomar mate; se toma mate para juntarse. Lo que importa es la charla. Así que, si alguien les ofrece uno, aunque les parezca amargo, acéptenlo: les están diciendo que son bienvenidos.",
+         "zh": "说到底，马黛茶是个由头：在这儿，没有人是为了喝马黛茶才聚到一起，而是为了聚在一起才喝马黛茶。重要的是聊天。所以，要是有人递给你们一杯，就算觉得苦，也接过来吧：人家是在告诉你们，欢迎你们。"
+        }
+       ],
+       "variety": "es-AR"
+      },
+      {
+       "id": "a2",
+       "speakers": [
+        {
+         "name": "Valentina",
+         "gender": "f"
+        },
+        {
+         "name": "Julián",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Valentina",
+         "text": "¿Qué más, Julián? ¿Por fin te inscribiste en lo de la escuela rural? Mira que la convocatoria cierra mañana.",
+         "zh": "Julián，最近怎么样？乡村学校那个项目你终于报名了吗？报名明天就截止了哦。"
+        },
+        {
+         "s": "Julián",
+         "text": "Todavía no, Vale. Es que una empresa de software me ofreció la práctica aquí en Bogotá, y esa sí es pagada. Si este semestre no gano nada, no sé cómo voy a pagar el arriendo.",
+         "zh": "还没呢，Vale。是这样，一家软件公司给了我一个在波哥大的实习，而且是带薪的。这学期我要是一分钱不挣，真不知道房租怎么付。"
+        },
+        {
+         "s": "Valentina",
+         "text": "Bueno, pero en la vereda te dan alojamiento y las tres comidas. No te pagan, listo, pero tampoco gastas.",
+         "zh": "可是在村里，他们管住，还管一日三餐。是没工资，好吧，但你也不花钱啊。"
+        },
+        {
+         "s": "Julián",
+         "text": "Ya, pero el apartamento de acá lo sigo pagando: firmé contrato hasta diciembre.",
+         "zh": "话是这么说，可这边的公寓我还得接着付：合同签到了十二月。"
+        },
+        {
+         "s": "Valentina",
+         "text": "Mira, mi prima hizo ese voluntariado hace dos años. Ahora trabaja en una fundación, y dice que en la entrevista casi ni le preguntaron por las notas: solo querían que les hablara de los niños de la vereda.",
+         "zh": "你听我说，我表姐两年前参加过这个志愿项目。她现在在一家基金会工作，她说面试的时候人家几乎没问成绩，只想听她讲村里那些孩子的事。"
+        },
+        {
+         "s": "Julián",
+         "text": "¿En serio? ¿Y tú por qué vas? ¿Por tu prima?",
+         "zh": "真的假的？那你为什么去？因为你表姐？"
+        },
+        {
+         "s": "Valentina",
+         "text": "No, nada que ver. Desde que hice el curso de pedagogía me muero por dar clase. Me da un poquito de miedo el frío de allá arriba, eso sí, pero estoy feliz.",
+         "zh": "不是，跟她没关系。自从上了教学法的课，我就特别想去教书。说实话，山上那么冷，我有点怕，不过我很开心。"
+        },
+        {
+         "s": "Julián",
+         "text": "Oye, ¿y allá hay internet? Porque los sábados doy clases de matemáticas a dos muchachos del barrio, y si las puedo dar por videollamada, con eso más o menos pago el arriendo.",
+         "zh": "哎，那边有网吗？我每周六给街坊两个小伙子上数学课，要是能视频上课，靠这个差不多就能付房租。"
+        },
+        {
+         "s": "Valentina",
+         "text": "En la escuela hay wifi. Lento, pero hay.",
+         "zh": "学校里有 wifi。慢是慢，但有。"
+        },
+        {
+         "s": "Julián",
+         "text": "Bueno... mándame ya el enlace de la convocatoria, antes de que me arrepienta.",
+         "zh": "好吧……趁我还没反悔，赶紧把报名链接发给我。"
+        }
+       ],
+       "variety": "es-CO"
+      }
+     ],
+     "qs": [
+      {
+       "id": "q1",
+       "seg": 0,
+       "stem": "Según Silvina, ¿cómo tiene que estar el agua del mate?",
+       "choices": [
+        "Muy caliente, después de hervir un buen rato.",
+        "Bien caliente, pero nunca hirviendo.",
+        "Tibia, para que no se queme la yerba."
+       ],
+       "answer": 1,
+       "evidence": "tiene que estar bien caliente, pero nunca hirviendo",
+       "why": "录音原话：«tiene que estar bien caliente, pero nunca hirviendo»，水要很烫但不能滚开。«Muy caliente, después de hervir un buen rato» 只对了一半：“很烫”对，“先煮开一阵”正好违反 nunca hirviendo / Si hierve, se quema la yerba。«Tibia, para que no se queme la yerba» 搬用了原文 se quema la yerba，但原文说的是水开了才会烫坏茶叶，从没说要用温水。"
+      },
+      {
+       "id": "q2",
+       "seg": 0,
+       "stem": "¿Qué pasa, según Silvina, si alguien se queda con el mate mientras charla?",
+       "choices": [
+        "Hace que los demás tengan que esperar.",
+        "Como la ronda se frena, aprovecha para charlar.",
+        "Le piden que hable con un micrófono."
+       ],
+       "answer": 0,
+       "evidence": "no te quedés con el mate en la mano mientras charlás, porque se frena toda la ronda",
+       "why": "录音：«no te quedés con el mate en la mano mientras charlás, porque se frena toda la ronda»——攥着杯子聊天，整圈传递就停住，别人只能干等，正确项是同义转述。«Le piden que hable con un micrófono» 把玩笑话 «Che, que no es un micrófono»（这又不是麦克风）当真了。«Como la ronda se frena, aprovecha para charlar» 因果颠倒：原文是他攥着杯子聊天，整圈才停住；不是整圈停了他才趁机聊天。"
+      },
+      {
+       "id": "q3",
+       "seg": 0,
+       "stem": "Cuando decía «gracias», ¿qué creía el chico alemán?",
+       "choices": [
+        "Que solo hacía falta decirlo en la primera vuelta.",
+        "Que ya no quería tomar más mate.",
+        "Que así demostraba sus buenos modales."
+       ],
+       "answer": 2,
+       "evidence": "Él estaba convencido de que así era más educado",
+       "why": "«Él estaba convencido de que así era más educado»：他以为每次道谢更有礼貌，正确项是同义转述。«Que ya no quería tomar más mate» 是阿根廷人对 gracias 的理解（«nosotros entendíamos que no quería más»），不是他本人的想法——注意 estaba convencido 和 entendíamos 的主语不同。«Que solo hacía falta decirlo en la primera vuelta» 搬用了 primera vuelta，可他是 cada vez 都说，而且他想的是“这样更有礼貌”，不是“只需说一次”。"
+      },
+      {
+       "id": "q4",
+       "seg": 0,
+       "stem": "¿Qué se puede deducir de la historia de la abuela?",
+       "choices": [
+        "La abuela y la vecina siguen peleadas.",
+        "Cuando se enfadaba, la abuela dejaba de tomar mate.",
+        "Ofrecer mate era señal de buena relación."
+       ],
+       "answer": 2,
+       "evidence": "Simplemente, esa semana no la invitaba a tomar mate. Y todo el barrio se daba cuenta.",
+       "why": "外婆和邻居闹别扭时什么都不说，只是那一周不请她喝马黛茶，整个街坊就都看出来了——反过来推出：请人喝马黛茶表示关系好。录音没有直接说这句话。«La abuela y la vecina siguen peleadas» 把过去偶尔的争吵（a veces se peleaba）说成至今仍在冷战，时间错位。«Cuando se enfadaba, la abuela dejaba de tomar mate» 搬用 tomar mate，但她停掉的是“请邻居喝”（no la invitaba a tomar mate），不是自己不喝。"
+      },
+      {
+       "id": "q5",
+       "seg": 0,
+       "stem": "Según Silvina, ¿qué papel tiene el mate en las reuniones?",
+       "choices": [
+        "Es una excusa para juntarse a charlar.",
+        "La gente se reúne con el fin de tomarlo.",
+        "Hay que tomarlo entero antes de ponerse a charlar."
+       ],
+       "answer": 0,
+       "evidence": "el mate es una excusa: acá nadie se junta para tomar mate; se toma mate para juntarse. Lo que importa es la charla.",
+       "why": "«el mate es una excusa ... se toma mate para juntarse. Lo que importa es la charla»：马黛茶只是聚在一起聊天的由头。«La gente se reúne con el fin de tomarlo» 把 nadie se junta para tomar mate; se toma mate para juntarse 的目的和手段颠倒了。«Hay que tomarlo entero antes de ponerse a charlar» 搬用了前文 lo tomás entero 和 charlás，但那是说接过杯子要喝完、别攥着聊天，没有“先喝完再聊”的意思，也不是马黛茶在聚会里的作用。"
+      },
+      {
+       "id": "q6",
+       "seg": 1,
+       "stem": "Al principio, ¿qué le preocupa a Julián?",
+       "choices": [
+        "Tener que dejar el apartamento antes de diciembre.",
+        "No tener ingresos para cubrir el alquiler.",
+        "Tener que pagar alquiler en Bogotá si acepta la práctica."
+       ],
+       "answer": 1,
+       "evidence": "Si este semestre no gano nada, no sé cómo voy a pagar el arriendo.",
+       "why": "«Si este semestre no gano nada, no sé cómo voy a pagar el arriendo»：他担心没有收入、付不起房租（arriendo = alquiler），正确项是同义转述。«Tener que dejar el apartamento antes de diciembre» 搬用 apartamento、diciembre，他说的是合同签到十二月、还得接着付，不是要搬走。«Tener que pagar alquiler en Bogotá si acepta la práctica» 因果颠倒：房租不管去不去实习都得付，是房租压力让他看重带薪实习。"
+      },
+      {
+       "id": "q7",
+       "seg": 1,
+       "stem": "Según Valentina, ¿qué reciben los voluntarios en la vereda?",
+       "choices": [
+        "Alojamiento y las tres comidas.",
+        "Un curso de pedagogía antes de empezar.",
+        "El viaje de ida y vuelta desde Bogotá."
+       ],
+       "answer": 0,
+       "evidence": "en la vereda te dan alojamiento y las tres comidas",
+       "why": "«en la vereda te dan alojamiento y las tres comidas»：管住、管一日三餐。«El viaje de ida y vuelta desde Bogotá» 合乎常理，但录音没说。«Un curso de pedagogía antes de empezar» 搬用了 Valentina 后面说的 curso de pedagogía，那是她自己以前上过的课，不是志愿者在村里得到的。"
+      },
+      {
+       "id": "q8",
+       "seg": 1,
+       "stem": "¿Qué se deduce de lo que cuenta Valentina sobre su prima?",
+       "choices": [
+        "Lo vivido en el campo la ayudó a encontrar empleo.",
+        "Ahora trabaja con los mismos niños de la vereda.",
+        "Le costó mucho acostumbrarse a la vida en el campo."
+       ],
+       "answer": 0,
+       "evidence": "en la entrevista casi ni le preguntaron por las notas: solo querían que les hablara de los niños de la vereda",
+       "why": "表姐现在在基金会工作，面试时几乎没问成绩，只想听她讲村里孩子的事 → 推出乡村志愿经历帮她找到了工作，录音没有直接这么说。«Ahora trabaja con los mismos niños de la vereda» 搬用 niños de la vereda，可原文只说她现在在一家基金会工作，那些孩子是面试时聊的话题。«Le costó mucho acostumbrarse a la vida en el campo» 符合常识，但录音没说。"
+      },
+      {
+       "id": "q9",
+       "seg": 1,
+       "stem": "¿Qué actitud tiene Valentina hacia el voluntariado?",
+       "choices": [
+        "Está ilusionada, porque su prima se lo recomendó.",
+        "Teme un poco el frío, pero tiene ganas de enseñar.",
+        "Está ilusionada, porque allí va a estudiar pedagogía."
+       ],
+       "answer": 1,
+       "evidence": "Desde que hice el curso de pedagogía me muero por dar clase. Me da un poquito de miedo el frío de allá arriba, eso sí, pero estoy feliz.",
+       "why": "«me muero por dar clase. Me da un poquito de miedo el frío de allá arriba, eso sí, pero estoy feliz»：她有点怕山上冷，但特别想去教书、很开心，正确项是同义转述。«Está ilusionada, porque allí va a estudiar pedagogía» 因果颠倒：是先上了教学法的课才想去教书，不是去了那里再学教学法。«Está ilusionada, porque su prima se lo recomendó» 搬用了 prima，可 Julián 问是不是因为表姐时，她明说 «No, nada que ver»。"
+      },
+      {
+       "id": "q10",
+       "seg": 1,
+       "stem": "¿Qué decide probablemente Julián al final?",
+       "choices": [
+        "Quedarse en Bogotá para no perder las clases de los sábados.",
+        "Cambiar la informática por la enseñanza.",
+        "Apuntarse al voluntariado de la escuela rural."
+       ],
+       "answer": 2,
+       "evidence": "mándame ya el enlace de la convocatoria, antes de que me arrepienta",
+       "why": "Julián 先担心房租，后来想到周六的数学课可以视频上、靠它付房租，学校又有网，最后说 «mándame ya el enlace de la convocatoria, antes de que me arrepienta»——可以推出他决定报名乡村学校的志愿项目。«Cambiar la informática por la enseñanza» 推得过头，他只是这一次放弃了软件公司的实习，没说以后改行教书。«Quedarse en Bogotá para no perder las clases de los sábados» 因果颠倒：周六的课能用视频上，恰恰是他能去乡下的条件，不是留在波哥大的理由。"
+      }
+     ]
+    },
+    "ty": [
+     {
+      "n": 63,
+      "zh": "租房子的时候，最好先仔细检查一下房间，拍几张照片，否则搬走时房东可能不退押金。",
+      "ref": "Al alquilar un piso, es mejor revisar bien las habitaciones y hacer algunas fotos; si no, cuando uno se vaya, puede que el dueño no le devuelva la fianza.",
+      "alts": [
+       "Cuando alquilas un piso, lo mejor es revisar bien las habitaciones y sacar unas fotos; de lo contrario, al irte, el propietario podría no devolverte la fianza.",
+       "Cuando se alquila un piso, conviene revisar con cuidado las habitaciones y hacer unas fotos, porque si no, al marcharte, es posible que el casero no te devuelva la fianza."
+      ],
+      "point": "es + 形容词 + 不定式（es mejor revisar…，泛指，无具体主语）；puede que / es posible que + 虚拟",
+      "rule": "2 分。① es mejor / lo mejor es / conviene + 不定式 0.75 分；写成 es mejor que revises（虚拟）语法对给 0.5，*es mejor que revisas 此项 0 分。② 押金 la fianza 与“不退”（no devuelva / podría no devolver）0.5 分；用 el depósito 也给分。③ 否则 si no / de lo contrario 0.25 分。④ 其余（拍照、搬走时）0.5 分。"
+     },
+     {
+      "n": 64,
+      "zh": "下个月我表姐的孩子受洗，她很想请你帮忙拍些照片，你那天能不能早点儿到教堂？",
+      "ref": "El mes que viene es el bautizo del bebé de mi prima y a ella le gustaría mucho que hicieras unas fotos. ¿Podrías llegar un poco antes a la iglesia ese día?",
+      "alts": [
+       "El bautizo del hijo de mi prima es el mes que viene; le encantaría que tú le hicieras las fotos. ¿Podrías ir a la iglesia un poco más temprano ese día?",
+       "Mi prima bautiza a su bebé el mes que viene y quería pedirte que le hicieras algunas fotos. ¿Podrías llegar a la iglesia un poco antes aquel día?"
+      ],
+      "point": "委婉请求：le gustaría que + 虚拟过去未完成（hicieras / hicieses）；¿Podrías + 不定式?",
+      "rule": "2 分。① le gustaría / le encantaría que hicieras（hicieses）unas fotos 0.75 分：用虚拟现在 hagas 扣 0.25，用陈述式 0 分；改成 quiere pedirte que hagas… 或 te pide que hagas… 意思对给 0.5。② ¿Podrías llegar un poco antes…? 0.75 分：¿Puedes…? 意思对给 0.5；¿Te importaría llegar…? 给满分。③ el bautizo 与其余信息（下个月、表姐的孩子、教堂）0.5 分。"
+     },
+     {
+      "n": 65,
+      "zh": "我们学校最老的那栋学生宿舍是一百年前由一位著名建筑师设计的，明年将重新装修。",
+      "ref": "La residencia de estudiantes más antigua de nuestra universidad fue diseñada hace cien años por un arquitecto famoso y será reformada el año que viene.",
+      "alts": [
+       "La residencia más antigua de nuestra universidad fue diseñada por un famoso arquitecto hace un siglo y se reformará el próximo año."
+      ],
+      "point": "有施事时用 ser + 过去分词 + por：fue diseñada por…（分词与 la residencia 阴性单数一致）；有 por 施事时不用自复被动 se",
+      "rule": "2 分。① fue diseñada por un arquitecto famoso 1 分：写成 *se diseñó por un arquitecto 扣 0.5；分词不一致（*fue diseñado）扣 0.5；改成主动句 un arquitecto famoso la diseñó 意思对给 0.5。② hace cien años / hace un siglo 0.25 分。③ 明年将重新装修 será reformada / se reformará / van a reformarla 均可，0.5 分。④ 其余（最老的、学生宿舍）0.25 分。"
+     }
+    ],
+    "dc": {
+     "title": "El concierto bajo la lluvia",
+     "text": "Aquel sábado de julio, unas dos mil personas esperaban en el parque a que empezara el concierto. Mi hermana y yo estábamos en primera fila. La banda salió a las nueve en punto, pero apenas había tocado tres canciones cuando empezó a llover con fuerza.\n\n¿Y el público? Nadie se marchó, ni siquiera las familias con niños pequeños. Los músicos siguieron tocando, mojados de pies a cabeza, y todos cantábamos con ellos. Todavía recuerdo el olor de la hierba y la sonrisa de la cantante. Aquella noche comprendí que la música no necesita un cielo despejado: solo hace falta que alguien quiera escucharla.",
+     "zh": "那是七月的一个星期六，大约两千人在公园里等着音乐会开始。我和姐姐就在第一排。乐队九点整上台，可是才演奏了三首歌，就下起了大雨。\n\n观众呢？没有一个人离开，连带着小孩的家庭也没走。乐手们浑身湿透，仍然继续演奏，我们大家跟着他们一起唱。我至今还记得青草的气味和女歌手的笑容。那天晚上我明白了：音乐并不需要晴朗的天空，只要有人愿意听就够了。",
+     "chunks": [
+      {
+       "words": "Aquel sábado de julio",
+       "punct": "coma"
+      },
+      {
+       "words": "unas dos mil personas esperaban en el parque",
+       "punct": ""
+      },
+      {
+       "words": "a que empezara el concierto",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Mi hermana y yo estábamos en primera fila",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "La banda salió a las nueve en punto",
+       "punct": "coma"
+      },
+      {
+       "words": "pero apenas había tocado tres canciones",
+       "punct": ""
+      },
+      {
+       "words": "cuando empezó a llover con fuerza",
+       "punct": "punto y aparte + abrir interrogación"
+      },
+      {
+       "words": "Y el público",
+       "punct": "cerrar interrogación"
+      },
+      {
+       "words": "Nadie se marchó",
+       "punct": "coma"
+      },
+      {
+       "words": "ni siquiera las familias con niños pequeños",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Los músicos siguieron tocando",
+       "punct": "coma"
+      },
+      {
+       "words": "mojados de pies a cabeza",
+       "punct": "coma"
+      },
+      {
+       "words": "y todos cantábamos con ellos",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Todavía recuerdo el olor de la hierba",
+       "punct": ""
+      },
+      {
+       "words": "y la sonrisa de la cantante",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Aquella noche comprendí que la música",
+       "punct": ""
+      },
+      {
+       "words": "no necesita un cielo despejado",
+       "punct": "dos puntos"
+      },
+      {
+       "words": "solo hace falta que alguien quiera escucharla",
+       "punct": "punto final"
+      }
+     ],
+     "rule": "满分 10 分，按错扣分，扣完为止，不低于 0 分。每个单词拼写错误扣 0.5；重音错误或遗漏扣 0.25（同一个词不重复扣）；标点、大小写、分段每处错误扣 0.25（¿ 与 ? 各算一处）；漏写一个词扣 0.5；多写词或写错词形（如 empezara 写成 empezaba、cantábamos 写成 cantaban）按拼写错误扣 0.5；同一错误重复出现只扣一次。数字必须用字母写（dos mil, nueve, tres），写成阿拉伯数字每处扣 0.5。"
+    },
+    "titles": [
+     "El mate, instrucciones de uso",
+     "¿Práctica en Bogotá o escuela rural?"
+    ]
+   },
+   "audio": {}
+  },
+  {
+   "id": "f:es3-12",
+   "kind": "final",
+   "t": 1796688012000,
+   "model": "Claude",
+   "source": "ai",
+   "review": "none",
+   "attempts": [],
+   "set": 12,
+   "course": "Español III",
+   "level": 3,
+   "content": {
+    "mc": {
+     "segments": [
+      {
+       "id": "a1",
+       "speakers": [
+        {
+         "name": "Rocío",
+         "gender": "f"
+        },
+        {
+         "name": "Ismael",
+         "gender": "m"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Rocío",
+         "text": "Buenas tardes. Hoy hablamos de incendios con Ismael, bombero forestal desde hace doce años. Bienvenido.",
+         "zh": "下午好。今天我们和伊斯梅尔聊聊山火，他当森林消防员已经十二年了。欢迎你。"
+        },
+        {
+         "s": "Ismael",
+         "text": "Gracias. Pues te voy a llevar la contraria desde el principio: para nosotros la temporada fuerte no es el verano.",
+         "zh": "谢谢。不过，我一开始就要跟你唱个反调：对我们来说，最要紧的季节不是夏天。"
+        },
+        {
+         "s": "Rocío",
+         "text": "¿Ah, no? Yo pensaba que en invierno estabais más tranquilos.",
+         "zh": "是吗？我还以为你们冬天比较清闲呢。"
+        },
+        {
+         "s": "Ismael",
+         "text": "Qué va. De noviembre a marzo trabajamos en el monte, pero sin llamas: cortamos los arbustos que crecen debajo de los árboles, recogemos las ramas secas y abrimos caminos para los camiones. Todo eso que quitamos, en agosto, sería combustible. Eso sí, las parcelas de las casas que están junto al bosque las tienen que limpiar sus dueños; eso no nos toca.",
+         "zh": "哪里。从十一月到三月我们都在山上干活，只不过不是救火：砍掉树下长的灌木，收拾干枯的树枝，给消防车开路。我们清走的这些东西，到了八月就是燃料。不过，紧挨着林子的那些房子，房前屋后的地得由房主自己清理，那就不归我们管了。"
+        },
+        {
+         "s": "Rocío",
+         "text": "En vuestro oficio hay una frase muy conocida: «los incendios se apagan en invierno». ¿De dónde sale?",
+         "zh": "你们这行有句很有名的话：“山火是在冬天扑灭的。”这话是怎么来的？"
+        },
+        {
+         "s": "Ismael",
+         "text": "Me la dijo mi primer jefe el primer día. Yo era un chaval y me hizo gracia; pensé que era su manera de tomarles el pelo a los nuevos. Con los años lo he entendido: lo que no hiciste en enero, en julio ya no lo arreglas.",
+         "zh": "是我第一个上司在我上班第一天跟我说的。那时我还是个毛头小伙子，觉得挺好笑，以为那是他捉弄新人的法子。干了这么多年我才明白：一月没做的事，到了七月就补不回来了。"
+        },
+        {
+         "s": "Rocío",
+         "text": "¿Y los visitantes? En verano el monte se llena de gente.",
+         "zh": "那游客呢？夏天山里到处都是人。"
+        },
+        {
+         "s": "Ismael",
+         "text": "Y me parece estupendo, ¿eh? El problema son unos pocos. Todavía encontramos a familias haciendo barbacoas donde está prohibido, y cuando les avisas te contestan que llevan veinte años haciéndolo y que nunca ha pasado nada. No hay mala intención, es que se creen que a ellos no les va a tocar. Y eso me preocupa.",
+         "zh": "这我觉得挺好的。问题出在少数人身上。我们现在还会碰到一家人在禁止的地方烧烤，你去提醒，他们就说已经这么干了二十年，从来没出过事。他们不是存心的，而是以为倒霉事轮不到自己。这让我很担心。"
+        },
+        {
+         "s": "Rocío",
+         "text": "¿Y por qué ahora hay tanto que limpiar?",
+         "zh": "那为什么现在要清理的东西这么多？"
+        },
+        {
+         "s": "Ismael",
+         "text": "Porque antes en los pueblos vivía mucha más gente. Los vecinos bajaban leña para la chimenea y las cabras se comían la hierba, así que el monte se limpiaba casi solo. Hoy muchos pueblos están medio vacíos y esa limpieza la tenemos que hacer nosotros.",
+         "zh": "因为以前村子里住的人多得多。村民从山上背柴回家烧壁炉，山羊把草吃掉，所以山林差不多自己就干净了。现在很多村子都快空了，这些清理工作只能由我们来做。"
+        },
+        {
+         "s": "Rocío",
+         "text": "¿Y qué tiene que hacer alguien que ve humo?",
+         "zh": "那看到烟的人应该怎么做？"
+        },
+        {
+         "s": "Ismael",
+         "text": "Llamar al uno uno dos, aunque crea que ya ha llamado otro: a veces lo ve medio pueblo y no avisa nadie. Después, alejarse, y nunca hacia donde va el humo. Y que nadie pare el coche en la carretera para grabarlo con el móvil, porque luego nuestros camiones no pueden pasar. Apagarlo es cosa nuestra.",
+         "zh": "打一一二，哪怕觉得已经有别人打过了：有时候半个村子的人都看见了，却没有一个人报警。然后要撤离，千万别往烟飘的方向走。还有，谁也别在公路上停车用手机拍，因为那样我们的消防车就过不去了。灭火是我们的事。"
+        }
+       ],
+       "variety": "es-ES"
+      },
+      {
+       "id": "a2",
+       "speakers": [
+        {
+         "name": "Itzel",
+         "gender": "f"
+        }
+       ],
+       "turns": [
+        {
+         "s": "Itzel",
+         "text": "Soy Itzel y vivo en Oaxaca. Cada vez que le cuento a alguien de fuera cómo pasamos el Día de Muertos, me mira con cara de pena, como si le estuviera hablando de un funeral. Y no, para nada.",
+         "zh": "我叫伊采尔，住在瓦哈卡。每次我跟外地人讲我们怎么过亡灵节，对方都一脸同情地看着我，好像我在讲一场葬礼似的。其实完全不是这样。"
+        },
+        {
+         "s": "Itzel",
+         "text": "A finales de octubre, mi mamá y yo ponemos el altar en la sala. Ahí van las fotos de los que ya se fueron: mis abuelos y una tía. Y al lado de cada foto, lo que más le gustaba a cada uno: para mi abuelo, su café de olla; para mi abuela, mole negro y chocolate.",
+         "zh": "十月底，我和妈妈在客厅里摆好祭坛。上面放着已经离开的亲人的照片：我的祖父母和一位姑姑。每张照片旁边放着那个人生前最爱吃的东西：给爷爷的是他的陶罐咖啡，给奶奶的是黑莫莱酱和巧克力。"
+        },
+        {
+         "s": "Itzel",
+         "text": "Lo que no puede faltar es el cempasúchil, esa flor naranja. Con los pétalos hacemos un caminito desde la puerta hasta el altar, porque dicen que su color y su olor guían a las almas. De niña, yo revisaba el caminito dos o tres veces, por si el aire había movido algún pétalo.",
+         "zh": "必不可少的是万寿菊，就是那种橙色的花。我们用花瓣从门口铺一条小路一直铺到祭坛，因为据说它的颜色和气味能给亡魂引路。我小时候总要把这条小路检查两三遍，生怕风把哪片花瓣吹跑了。"
+        },
+        {
+         "s": "Itzel",
+         "text": "El pan de muerto antes lo hacía mi abuela en su horno de leña; ahora lo compramos en la panadería. Si mi abuela viviera, diría que ese pan no sabe a nada; pero mi mamá ya no tiene tiempo de hacerlo.",
+         "zh": "亡灵面包以前是奶奶用她的柴火炉烤的，现在我们去面包店买。要是奶奶还在，她准会说那面包一点味道都没有；可我妈妈已经没时间自己做了。"
+        },
+        {
+         "s": "Itzel",
+         "text": "El dos de noviembre vamos al panteón: limpiamos la tumba, la llenamos de flores y nos quedamos platicando hasta tarde. Hay familias que hasta llevan músicos. Mi papá le cuenta a mi abuelo cómo le fue a su equipo de futbol, como si lo estuviera oyendo.",
+         "zh": "十一月二日我们去墓地：把坟墓打扫干净，摆满鲜花，然后一直聊到很晚。有的人家甚至还请乐手来。我爸爸会给爷爷讲他支持的足球队最近踢得怎么样，就好像爷爷在听一样。"
+        },
+        {
+         "s": "Itzel",
+         "text": "Por eso para mí no es un día triste. Es cuando más cerca los sentimos. Lo triste sería olvidarlos.",
+         "zh": "所以对我来说，这不是一个悲伤的日子。这是我们觉得他们离我们最近的时候。真正悲伤的是把他们忘了。"
+        }
+       ],
+       "variety": "es-MX"
+      }
+     ],
+     "qs": [
+      {
+       "id": "q1",
+       "seg": 0,
+       "stem": "Según Ismael, ¿qué hacen los bomberos forestales en invierno?",
+       "choices": [
+        "Cortan arbustos y recogen ramas secas",
+        "Retiran las ramas quemadas en los incendios",
+        "Limpian las parcelas de los propietarios"
+       ],
+       "answer": 0,
+       "evidence": "cortamos los arbustos que crecen debajo de los árboles, recogemos las ramas secas",
+       "why": "细节题。Ismael 说冬天“cortamos los arbustos… recogemos las ramas secas”，即«Cortan arbustos y recogen ramas secas»。«Retiran las ramas quemadas en los incendios»因果颠倒：原文是干树枝到夏天会变成燃料（先有枯枝、后有火），不是清理火烧过的树枝。«Limpian las parcelas de los propietarios»偷换主体：房子周围的地由房主自己清理，“eso no nos toca”。"
+      },
+      {
+       "id": "q2",
+       "seg": 0,
+       "stem": "¿Qué se deduce de lo que cuenta Ismael sobre la frase «los incendios se apagan en invierno»?",
+       "choices": [
+        "Que en invierno hay muchos menos incendios que en verano",
+        "Que su jefe la usaba para burlarse de los novatos",
+        "Que la lucha contra el fuego se decide meses antes"
+       ],
+       "answer": 2,
+       "evidence": "lo que no hiciste en enero, en julio ya no lo arreglas.",
+       "why": "推理题。七月起火时已来不及准备，“一月没做的事七月补不回来”，可推出这句行话的意思是：灭火成败取决于几个月前的准备，即«Que la lucha contra el fuego se decide meses antes»。«Que su jefe la usaba para burlarse de los novatos»偷换主体：以为是捉弄新人的是当年的 Ismael 自己，而且他后来明白了这话是认真的。«Que en invierno hay muchos menos incendios que en verano»是常识，但不是这句话的意思，录音也没这么说。"
+      },
+      {
+       "id": "q3",
+       "seg": 0,
+       "stem": "¿Qué piensa Ismael de las familias que hacen barbacoas en zonas prohibidas?",
+       "choices": [
+        "Que no actúan por maldad sino por exceso de confianza",
+        "Que lo hacen de buena fe y tomando muchas precauciones",
+        "Que nunca ha pasado nada gracias a su prudencia"
+       ],
+       "answer": 0,
+       "evidence": "No hay mala intención, es que se creen que a ellos no les va a tocar.",
+       "why": "态度题。Ismael 说“No hay mala intención”，这些人不是存心的，而是以为“a ellos no les va a tocar”（轮不到自己），他担心的正是这种过度自信，即«Que no actúan por maldad sino por exceso de confianza»。«Que lo hacen de buena fe y tomando muchas precauciones»只对一半：“没有恶意”对，“很小心”不对，Ismael 担心的恰恰是他们不当心。«Que nunca ha pasado nada gracias a su prudencia»因果颠倒：“二十年没出事”是这些家庭用来给自己找理由的话，Ismael 并不认为没出事是因为他们谨慎，相反他担心的就是他们不谨慎。"
+      },
+      {
+       "id": "q4",
+       "seg": 0,
+       "stem": "¿Qué se puede deducir de lo que dice Ismael sobre los pueblos?",
+       "choices": [
+        "Que la leña de las chimeneas provoca los incendios",
+        "Que al vaciarse los pueblos hay más combustible",
+        "Que las cabras siguen limpiando el monte"
+       ],
+       "answer": 1,
+       "evidence": "Hoy muchos pueblos están medio vacíos y esa limpieza la tenemos que hacer nosotros.",
+       "why": "推理题。以前村民背柴、山羊吃草，山林“自己就干净了”；现在村子空了，没人再做这件事。结合前面“清走的东西到八月就是燃料”，可推出«Que al vaciarse los pueblos hay más combustible»。«Que las cabras siguen limpiando el monte»时间错位：山羊吃草是以前的情况。«Que la leña de las chimeneas provoca los incendios»是原词陷阱：照搬 leña、chimenea，但原文说的是村民把柴背走反而让山林干净。"
+      },
+      {
+       "id": "q5",
+       "seg": 0,
+       "stem": "¿Por qué pide Ismael que nadie pare el coche para grabar el fuego?",
+       "choices": [
+        "Porque los camiones de bomberos ocupan toda la carretera",
+        "Porque solo los bomberos están autorizados a grabar los incendios",
+        "Porque los vehículos detenidos impiden el paso de los bomberos"
+       ],
+       "answer": 2,
+       "evidence": "porque luego nuestros camiones no pueden pasar",
+       "why": "同义转述题。“nuestros camiones no pueden pasar”换个说法就是«Porque los vehículos detenidos impiden el paso de los bomberos»。«Porque los camiones de bomberos ocupan toda la carretera»因果颠倒：是停下的私家车挡住消防车，不是消防车占满公路。«Porque solo los bomberos están autorizados a grabar los incendios»偷换主体：Ismael 说“灭火是我们的事”，没有说拍摄归消防员管。"
+      },
+      {
+       "id": "q6",
+       "seg": 1,
+       "stem": "¿Qué ponen junto a cada foto del altar?",
+       "choices": [
+        "El café y el chocolate que preparaba su abuela",
+        "La comida y bebida favoritas de cada difunto",
+        "Lo que más les gusta a Itzel y a su mamá"
+       ],
+       "answer": 1,
+       "evidence": "Y al lado de cada foto, lo que más le gustaba a cada uno",
+       "why": "同义转述题。“lo que más le gustaba a cada uno”指每位逝者生前最爱吃喝的东西，即«La comida y bebida favoritas de cada difunto»。«El café y el chocolate que preparaba su abuela»是原词陷阱：照搬 café、chocolate、abuela，但咖啡是给爷爷的，原文也没说奶奶做这些。«Lo que más les gusta a Itzel y a su mamá»偷换主体：摆祭坛的是 Itzel 和妈妈，供品却是按逝者的口味准备的。"
+      },
+      {
+       "id": "q7",
+       "seg": 1,
+       "stem": "¿Por qué revisaba Itzel el caminito de pétalos cuando era niña?",
+       "choices": [
+        "Quería enseñarles el caminito entero a sus padres",
+        "Temía que las almas no llegaran hasta el altar",
+        "Creía que las almas movían los pétalos al pasar"
+       ],
+       "answer": 1,
+       "evidence": "por si el aire había movido algún pétalo",
+       "why": "推理题。花瓣小路的颜色和气味“给亡魂引路”，她怕风吹乱花瓣，可推出她担心亡魂找不到路、到不了祭坛，即«Temía que las almas no llegaran hasta el altar»。«Quería enseñarles el caminito entero a sus padres»是多出来的理由：她检查小路是怕风吹乱花瓣、亡魂找不到路，录音里没说要把小路给父母看。«Creía que las almas movían los pétalos al pasar»因果颠倒：原文是花瓣引导亡魂，不是亡魂弄乱花瓣；弄乱花瓣的是风。"
+      },
+      {
+       "id": "q8",
+       "seg": 1,
+       "stem": "Según Itzel, si su abuela viviera…",
+       "choices": [
+        "se quejaría del sabor del pan que compran",
+        "no dejaría que nadie comprara pan en la panadería",
+        "su mamá volvería a hacer el pan en casa"
+       ],
+       "answer": 0,
+       "evidence": "Si mi abuela viviera, diría que ese pan no sabe a nada",
+       "why": "时态语气理解题。“Si mi abuela viviera, diría que ese pan no sabe a nada”是与现在事实相反的假设（奶奶已经去世），奶奶会抱怨买来的面包没味道，即«se quejaría del sabor del pan que compran»。«su mamá volvería a hacer el pan en casa»偷换主体：原文只说妈妈没时间，没说她会重新自己做。«no dejaría que nadie comprara pan en la panadería»过度推断：奶奶只会批评面包没味道，说她会禁止别人买就说过头了。"
+      },
+      {
+       "id": "q9",
+       "seg": 1,
+       "stem": "¿Qué hace la familia de Itzel el dos de noviembre?",
+       "choices": [
+        "Pone calaveritas de azúcar en la tumba",
+        "Lleva músicos para alegrar al abuelo",
+        "Limpia la tumba y se queda platicando"
+       ],
+       "answer": 2,
+       "evidence": "limpiamos la tumba, la llenamos de flores y nos quedamos platicando hasta tarde",
+       "why": "细节题。十一月二日他们去墓地“limpiamos la tumba… nos quedamos platicando”，即«Limpia la tumba y se queda platicando»。«Lleva músicos para alegrar al abuelo»是原词陷阱：带乐手的是“hay familias que…”，即别的人家，不是 Itzel 家。«Pone calaveritas de azúcar en la tumba»是常识陷阱：糖骷髅确实是亡灵节常见的东西，但录音里没有提到。"
+      },
+      {
+       "id": "q10",
+       "seg": 1,
+       "stem": "¿Cuál es la idea principal de lo que cuenta Itzel?",
+       "choices": [
+        "Que la fiesta les permite seguir cerca de sus muertos",
+        "Que lo triste es que los de fuera no la entiendan",
+        "Que como no es un día triste se sienten cerca de ellos"
+       ],
+       "answer": 0,
+       "evidence": "Es cuando más cerca los sentimos. Lo triste sería olvidarlos.",
+       "why": "主旨题。从摆祭坛、铺花瓣小路到去墓地跟逝者“说话”，Itzel 想说明亡灵节是和逝去亲人保持亲近的方式，所以并不悲伤，即«Que la fiesta les permite seguir cerca de sus muertos»。«Que lo triste es que los de fuera no la entiendan»是原词陷阱：借用了 triste 和 de fuera，但她说“真正悲伤的是忘记他们”，不是外人不理解。«Que como no es un día triste se sienten cerca de ellos»因果颠倒：原文是因为这一天觉得亲人最近，所以不悲伤，不是因为不悲伤才觉得亲近。"
+      }
+     ]
+    },
+    "ty": [
+     {
+      "n": 63,
+      "zh": "我的护照不见了，不知道是不是落在酒店了；我猜它大概还在床头柜的抽屉里，昨晚我就放在那儿。",
+      "ref": "No encuentro el pasaporte; no sé si me lo habré dejado en el hotel. Supongo que estará todavía en el cajón de la mesilla, porque anoche lo guardé allí.",
+      "alts": [
+       "He perdido el pasaporte y no sé si me lo habré olvidado en el hotel; supongo que seguirá en el cajón de la mesilla de noche, que es donde lo dejé anoche."
+      ],
+      "point": "将来时与条件式：对现在情况的推测——no sé si + 复合将来时（me lo habré dejado），supongo que + 将来时（estará）",
+      "rule": "「不知道是不是落在酒店了」0.5：no sé si me lo habré dejado（复合将来时表推测）、no sé si me lo he dejado / me lo dejé（疑问已由 no sé si 表达）均得 0.5；「我猜它大概还在」0.5：supongo que estará / seguirá、supongo que debe de estar 均得 0.5，supongo que está（语法对，但没用将来时表推测）得 0.25；anoche lo guardé / dejé allí（简单过去）0.5；词汇 pasaporte、cajón、mesilla (de noche) 0.5。"
+     },
+     {
+      "n": 64,
+      "zh": "她在橱窗前站了整整半个小时，盯着那件红大衣，好像它已经是她的了；可最后她连价钱都没敢问就走了。",
+      "ref": "Estuvo media hora entera delante del escaparate, mirando aquel abrigo rojo como si ya fuera suyo, pero al final se fue sin atreverse siquiera a preguntar el precio.",
+      "alts": [
+       "Se quedó media hora delante del escaparate mirando el abrigo rojo, como si ya le perteneciera; pero al final se marchó sin atreverse ni a preguntar cuánto costaba."
+      ],
+      "point": "como si + 虚拟过去未完成（como si ya fuera suyo，与主句同时）",
+      "rule": "como si 1 分：como si ya fuera / fuese suyo、como si ya le perteneciera 得 1，como si + 陈述式或虚拟现在得 0；estuvo / se quedó / pasó media hora（简单过去表一段完整的时间）0.5，写成 estaba 得 0.25；「连价钱都没敢问就走了」0.5：sin atreverse (ni / siquiera) a preguntar el precio / cuánto costaba，拆成 no se atrevió ni a preguntar el precio y se fue 也得 0.5。"
+     },
+     {
+      "n": 65,
+      "zh": "暴风雨来时，我们躲进了山上一间小木屋，屋里只有一扇窗，透过它我们看见闪电一道接一道地照亮山谷。",
+      "ref": "Cuando llegó la tormenta, nos refugiamos en una pequeña cabaña de madera que había en el monte. Solo tenía una ventana, a través de la cual veíamos cómo los relámpagos iluminaban el valle uno tras otro.",
+      "alts": [
+       "Al llegar la tormenta, nos metimos en una casita de madera de la montaña. Tenía una sola ventana, a través de la cual vimos los relámpagos iluminar el valle, uno detrás de otro."
+      ],
+      "point": "复合介词 + el cual：a través de la cual（与先行词 ventana 性数一致）",
+      "rule": "关系从句 1 分：a través de la cual / a través de la que（与 ventana 性数一致）均得 1；por la que（地道，但没用到复合介词结构）得 0.5；拆成两句 … y a través de ella veíamos… 得 0.5；a través de que、a través del cual（缺冠词或性错）得 0；cuando llegó / al llegar la tormenta, nos refugiamos / nos metimos（简单过去）0.5；veíamos / vimos cómo los relámpagos iluminaban el valle (uno tras otro) 0.5。"
+     }
+    ],
+    "dc": {
+     "title": "El reloj de la plaza",
+     "text": "El reloj de la plaza llevaba seis años parado: siempre marcaba las cuatro y diez. Pero los vecinos seguían quedando debajo de él, y los malentendidos eran constantes; unos llegaban demasiado pronto y otros se cansaban de esperar. ¿Cuántas citas se habrán perdido en aquella plaza? Nadie lo sabe, pero todo el mundo tiene alguna historia que contar.\n\nUn otoño llegó al pueblo un relojero muy joven. Subió a la torre sin pedir permiso a nadie y trabajó allí arriba durante tres semanas. A las doce en punto de un domingo, el reloj volvió a sonar. Al oír las campanadas, todo el pueblo salió a la plaza, algunos todavía en pijama. Entonces una niña gritó: «¡Ya no tendremos excusa para llegar tarde!».",
+     "zh": "广场上的钟已经停了六年：指针永远停在四点十分。可镇上的人还是约在钟下见面，误会层出不穷；有人来得太早，有人等得不耐烦。那个广场上到底错过了多少次约会呢？没人知道，但每个人都能讲出一段自己的故事。\n\n一年秋天，镇上来了一位很年轻的钟表匠。他没向任何人打招呼就爬上钟楼，在上面干了整整三个星期。一个星期天的中午十二点整，钟声又响了起来。听到钟声，全镇的人都跑到了广场上，有的人还穿着睡衣。这时，一个小女孩喊道：「这下我们再也没有借口迟到了！」",
+     "chunks": [
+      {
+       "words": "El reloj de la plaza",
+       "punct": ""
+      },
+      {
+       "words": "llevaba seis años parado",
+       "punct": "dos puntos"
+      },
+      {
+       "words": "siempre marcaba las cuatro y diez",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Pero los vecinos seguían quedando",
+       "punct": ""
+      },
+      {
+       "words": "debajo de él",
+       "punct": "coma"
+      },
+      {
+       "words": "y los malentendidos eran constantes",
+       "punct": "punto y coma"
+      },
+      {
+       "words": "unos llegaban demasiado pronto",
+       "punct": ""
+      },
+      {
+       "words": "y otros se cansaban de esperar",
+       "punct": "punto y seguido + abrir interrogación"
+      },
+      {
+       "words": "Cuántas citas se habrán perdido",
+       "punct": ""
+      },
+      {
+       "words": "en aquella plaza",
+       "punct": "cerrar interrogación"
+      },
+      {
+       "words": "Nadie lo sabe",
+       "punct": "coma"
+      },
+      {
+       "words": "pero todo el mundo tiene",
+       "punct": ""
+      },
+      {
+       "words": "alguna historia que contar",
+       "punct": "punto y aparte"
+      },
+      {
+       "words": "Un otoño llegó al pueblo",
+       "punct": ""
+      },
+      {
+       "words": "un relojero muy joven",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Subió a la torre",
+       "punct": ""
+      },
+      {
+       "words": "sin pedir permiso a nadie",
+       "punct": ""
+      },
+      {
+       "words": "y trabajó allí arriba",
+       "punct": ""
+      },
+      {
+       "words": "durante tres semanas",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "A las doce en punto de un domingo",
+       "punct": "coma"
+      },
+      {
+       "words": "el reloj volvió a sonar",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Al oír las campanadas",
+       "punct": "coma"
+      },
+      {
+       "words": "todo el pueblo salió a la plaza",
+       "punct": "coma"
+      },
+      {
+       "words": "algunos todavía en pijama",
+       "punct": "punto y seguido"
+      },
+      {
+       "words": "Entonces una niña gritó",
+       "punct": "dos puntos + abrir comillas + abrir exclamación"
+      },
+      {
+       "words": "Ya no tendremos excusa",
+       "punct": ""
+      },
+      {
+       "words": "para llegar tarde",
+       "punct": "cerrar exclamación + cerrar comillas + punto final"
+      }
+     ],
+     "rule": "满分 10 分，扣完为止：每个单词拼写错误扣 0.5（同一个词反复写错只扣一次）；重音符号错误或遗漏扣 0.25（如 él、Cuántas、habrán、llegó、Subió、trabajó、allí、volvió、oír、salió、gritó，同一词不重复扣）；ñ 写成 n（años、niña）按拼写错误扣 0.5；标点错误或遗漏每处扣 0.25（重点：parado 后的冒号、constantes 后的分号、问句的 ¿ ?、引号与感叹号 «¡ … !»）；大小写错误每处扣 0.25；没有分段扣 0.25；漏写一个词扣 0.5；多写或写错词形（如 habrá perdido、llegaba）按拼写错误扣 0.5；数字必须用字母写（seis、cuatro y diez、tres、doce），写成阿拉伯数字每处扣 0.25。"
+    },
+    "titles": [
+     "Los incendios se apagan en invierno",
+     "El altar de mi casa"
+    ]
+   },
+   "audio": {}
+  }
+ ]
+}

@@ -44,6 +44,6 @@ tsc 噪音过滤：`npx tsc --noEmit 2>&1 | grep "^src\|^tests" | grep -v "TS702
 
 ## 题库数据与工具
 - `data/语法题库-3511题.json`、`data/听力题库-270份.json`：已审过的题库导入文件（设置 → 题库 → 导入题库）。
-- `data/期末听力-6套.json`：期末模拟听力 6 套（第 1–3 套含虚拟过去完成时，标备用），由 `tools/final-listen/convert.mjs` 从出卷用的 final.json 转成，见该目录 README。
+- `data/期末听力-6套.json`：期末模拟听力 6 套（第 1–3 套含虚拟过去完成时，标备用）；`data/期末听力-第7-12套.json`：第 7–12 套。都由 `tools/final-listen/convert.mjs` 从出卷用的 final.json 转成，见该目录 README。
 - `tools/listen-bank/`：听力题库任务包流水线（Antigravity 里的模型按派单表出题 → 检查脚本 → 盲答复核 → 转成导入文件），见该目录 README。
 - 语法题外部格式 `{format:'xiyu-grammar', version:1, model, skill, items:[…]}`，经 `normalizeItem` 和过滤器（相似度、选项长度泄题、ra/se 冲突）转换；当时的转换脚本没有保留，需要时按这些函数重写。

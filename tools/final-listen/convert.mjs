@@ -13,6 +13,8 @@ if (!out || !inputs.length) {
 
 /** 第 1–3 套有虚拟过去完成时（当时还没学），标成备用 */
 const SPARE = new Set([1, 2, 3]);
+/** 第 1–6 套每 3 套由易到难；第 7–12 套单数对标第 5 套、双数对标第 6 套 */
+const levelOf = (set) => (set <= 6 ? ((set - 1) % 3) + 1 : set % 2 ? 2 : 3);
 const T0 = Date.UTC(2026, 11, 8);
 
 const entries = inputs.map((file) => {
@@ -43,7 +45,7 @@ const entries = inputs.map((file) => {
     attempts: [],
     set,
     course: 'Español III',
-    level: ((set - 1) % 3) + 1,
+    level: levelOf(set),
     content,
     audio: {},
   };

@@ -35,6 +35,29 @@ test('期末听力导入文件：6 套，内容都能通过校验', () => {
   assert.equal(file.entries[0].content.dc.deduct?.para, 0.5, '第 1 套未分段扣 0.5');
 });
 
+test('期末听力导入文件：第 7–12 套，内容都能通过校验', () => {
+  const f2 = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../data/期末听力-第7-12套.json'), 'utf8'));
+  assert.equal(f2.format, 'xiyu-bank');
+  assert.equal(f2.kind, 'final');
+  assert.deepEqual(
+    f2.entries.map((e: { id: string }) => e.id),
+    [7, 8, 9, 10, 11, 12].map((n) => `f:es3-${n}`),
+  );
+  for (const e of f2.entries) {
+    const c = normalizeFinalContent(e.content);
+    assert.equal(c.mc.segments.length, 2);
+    assert.equal(c.mc.qs.length, 10);
+    assert.deepEqual(
+      c.ty.map((t) => t.n),
+      [63, 64, 65],
+    );
+    assert.ok(c.dc.chunks.length >= 10);
+    for (const part of ['mc', 'ty', 'dc'] as const) for (const id of clipsOf(c, part)) assert.ok(finalTtsRequest(c, id).turns.length > 0, id);
+    assert.notEqual(e.spare, true);
+    assert.equal(e.level, e.set % 2 ? 2 : 3);
+  }
+});
+
 test('校验：坏内容报出哪里不对', () => {
   const bad = structuredClone(set4.content);
   bad.mc.qs[0].answer = 5;

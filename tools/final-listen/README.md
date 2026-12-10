@@ -8,11 +8,12 @@
 | VI 听译 | 3 句中文录音 → 西语，每句两遍，每句 2 分 | 6 |
 | VII 听写 | 1 段短文：通读 → 逐段（读出标点）→ 再通读 | 10 |
 
-第 1–3 套有虚拟过去完成时（当时还没学），导入后标「备用」；第 4–6 套按学过的范围出。
+第 1–3 套有虚拟过去完成时（当时还没学），导入后标「备用」；第 4–12 套按学过的范围出。第 7–12 套单数套对标第 5 套难度（level 2），双数套对标第 6 套（level 3）。
 
 ## 转换
 ```
 node --import tsx tools/final-listen/convert.mjs data/期末听力-6套.json sim1/final.json … sim6/final.json
+node --import tsx tools/final-listen/convert.mjs data/期末听力-第7-12套.json sim7/final.json … sim12/final.json
 ```
 输入是出卷时用的 `final.json`，用到的字段：
 - `exam`：套号
