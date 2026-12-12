@@ -74,7 +74,7 @@ export const readExamplesFile = (json: unknown): { library: string; items: Examp
  * 同样多时，名字和文件里写的词库名一致的优先，再按导入时间新的优先。
  */
 export const matchLibrary = <L extends { id: string; name: string; createdAt: number }>(
-  items: ExampleMap,
+  items: Record<string, unknown>,
   libs: { lib: L; ids: Set<string> }[],
   name = '',
 ): { lib: L; hit: number } | null => {

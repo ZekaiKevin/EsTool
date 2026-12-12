@@ -44,6 +44,6 @@ tsc 噪音过滤：`npx tsc --noEmit 2>&1 | grep "^src\|^tests" | grep -v "TS702
 ## 题库数据与工具
 - `data/语法题库-3511题.json`、`data/听力题库-270份.json`：已审过的题库导入文件（设置 → 题库 → 导入题库）。
 - `tools/listen-bank/`：听力题库任务包流水线（Antigravity 里的模型按派单表出题 → 检查脚本 → 盲答复核 → 转成导入文件），见该目录 README。
-- `tools/confuse-bank/`：易混词任务包（选择模式的干扰项数据），见该目录 README。
-- 单词默写有两种模式（VocabPrefs.mode = type 默写 / choice 选择），方向是子选项。选择题的干扰项在 `src/lib/spanish/choice.ts`：硬规则（意思重叠、同一西语词、词性）+ 来源优先级（自己混过的 Card.confused → 易混词数据 → 拼写像的 → 同课相邻课 → 同词性）。
+- `tools/confuse-bank/`：易混词任务包（选择模式的干扰项数据），见该目录 README。结果是易混词文件 `{format:'xiyu-confuse',version:1,library,items:{词id:{confuse,avoid}}}`，词库管理里单独导入，和例句文件一样按词 id 挂到词库（store.confusables，进备份，删词库一起删）；`data/易混词-第二册-1100词.json` 是自带词库的。
+- 单词默写有两种模式（VocabPrefs.mode = type 默写 / choice 选择），方向是子选项。选择题的干扰项在 `src/lib/spanish/choice.ts`：硬规则（意思重叠、同一西语词、词性）+ 来源优先级（自己混过的 Card.confused → 易混词文件，avoid 里的词不出 → 拼写像的 → 同课相邻课 → 同词性）。
 - 语法题外部格式 `{format:'xiyu-grammar', version:1, model, skill, items:[…]}`，经 `normalizeItem` 和过滤器（相似度、选项长度泄题、ra/se 冲突）转换；当时的转换脚本没有保留，需要时按这些函数重写。

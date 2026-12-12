@@ -677,6 +677,15 @@ const run = async () => {
   // 导出的词库带着例句（ex），导回来的这本已经有 1,100 个词的例句；例句文件只替换了那两个词
   const exCopy = await S(() => { const st = window.__xiyu.store; const l = st.libraries.find((x) => x.name === '导回来的第二册'); return { n: st.exampleWords(l.id), a: st.examplesFor(l.id, '1-atareado')?.[0]?.es, b: st.examplesFor('default', '1-atareado')?.[0]?.es }; });
   assert(exCopy.n === 1100 && exCopy.a === 'Hoy estoy muy atareado.' && exCopy.b !== exCopy.a, `例句导入不对：${JSON.stringify(exCopy)}`);
+  // 易混词文件：和例句一样单独导入，挂到默认词库（词 id 两本都对得上，按文件里写的词库名）
+  const cfPath = path.join(shots, 'confuse.json');
+  fs.copyFileSync(path.join(root, 'data', '易混词-第二册-1100词.json'), cfPath);
+  await page.locator('input[type=file]').setInputFiles(cfPath);
+  await page.waitForSelector('text=/已为「默认词库（第二册）」导入 1,100 个词的易混词/');
+  await page.waitForSelector('text=/1,100 词有易混词/');
+  const cf = await S(() => { const st = window.__xiyu.store; const l = st.libraries.find((x) => x.name === '导回来的第二册'); return { d: st.confusableWords('default'), copy: st.confusableWords(l.id), e: st.confusablesFor('default', '1-atareado') }; });
+  assert(cf.d === 1100 && cf.copy === 0 && cf.e?.confuse?.length >= 3, `易混词导入不对：${JSON.stringify(cf)}`);
+  await shot('14c-library-confuse');
   // 旧格式：转换时拿不准的地方导入前先给人看
   const oldPath = path.join(shots, 'old-lib.js');
   fs.writeFileSync(oldPath, 'window.VocabRawData = `\nLECCIÓN 1\nquedarle a uno bien (mal),穿戴合适,loc.,\nbueno/a,好,adj.,\nhola,你好,interj.,\n`;\nwindow.VerbRawData = ``;\n');

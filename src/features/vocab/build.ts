@@ -5,7 +5,6 @@ import { store, vocabCardId, type ParsedLibrary } from '../../lib/db/store';
 import { pickMistakes } from '../../lib/db/mistakes';
 import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { buildChoice } from '../../lib/spanish/choice';
-import { confusablesFor } from '../../lib/spanish/confusables';
 import type { TodayQueue } from '../../lib/db/stats';
 import { newId, type ActiveSession, type VocabQ } from '../../app/session';
 
@@ -16,7 +15,8 @@ const toQ = (w: Word, p: ParsedLibrary, dir: VocabQ['dir'], mode: VocabMode = 't
   const q: VocabQ = { kind: 'vocab', word: w, libId: p.lib.id, libName: p.lib.name, dir, isNew: !card || card.srs.reps === 0 };
   if (mode === 'choice') {
     // 凑不齐选项（词库太小）时这题照常默写
-    const choice = buildChoice(w, p.words, dir, { confused: card?.confused || (card?.lastInput ? [card.lastInput] : []), confusables: confusablesFor(w.es) });
+    const known = store.confusablesFor(p.lib.id, w.entryId);
+    const choice = buildChoice(w, p.words, dir, { confused: card?.confused || (card?.lastInput ? [card.lastInput] : []), confusables: known?.confuse, avoid: known?.avoid });
     if (choice) q.choice = choice;
   }
   return q;

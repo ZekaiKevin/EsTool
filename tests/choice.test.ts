@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildChoice, meaningOverlap, spellingSimilarity } from '../src/lib/spanish/choice';
 import { toVocab } from '../src/lib/spanish/library';
-import { BUILTIN_LIBRARY } from '../src/lib/db/store';
+import { AppStore, BUILTIN_LIBRARY } from '../src/lib/db/store';
+import { readConfuseFile } from '../src/lib/spanish/confusables';
 import { getVocabCategory } from '../src/lib/spanish/vocab';
 
 const words = Object.values(toVocab(BUILTIN_LIBRARY.data)).flat();
@@ -48,9 +49,35 @@ test('选择题：自己混过的词优先当干扰项；易混词数据也会�
   assert.ok(c.options.includes('洗漱'));
   const d = buildChoice(w, words, 'cn_to_es', { confused: ['vestirse'], rand: seeded(5) })!;
   assert.ok(d.options.includes('vestirse'));
-  const e = buildChoice(w, words, 'es_to_cn', { confusables: ['alejarse', 'aproximarse'], rand: seeded(9) })!;
+  const e = buildChoice(w, words, 'es_to_cn', { confusables: [byEs('alejarse').entryId, byEs('aproximarse').entryId], rand: seeded(9) })!;
   assert.ok(e.options.includes('远离') && e.options.includes('靠近，接近'));
   // 和答案同义的输入不会被当成干扰项
   const r = buildChoice(byEs('rapidez'), words, 'es_to_cn', { confused: ['快'], rand: seeded(2) })!;
   assert.ok(!r.options.some((o) => o === '快' || o === '飞快地，迅速地'));
+});
+
+test('易混词文件：avoid 里的词不当干扰项；读文件时去掉自己和重复', () => {
+  const w = byEs('despertarse');
+  const near = words.filter((x) => x !== w && getVocabCategory(x.type) === getVocabCategory(w.type) && Math.abs(x.lesson - w.lesson) <= 1);
+  const avoid = near.map((x) => x.entryId);
+  for (let k = 1; k < 20; k++) {
+    const c = buildChoice(w, words, 'cn_to_es', { avoid, rand: seeded(k) })!;
+    for (const o of c.options.filter((o) => o !== w.es)) assert.ok(!near.some((x) => x.es === o), o);
+  }
+  const f = readConfuseFile({ format: 'xiyu-confuse', version: 1, library: '二', items: { a: { confuse: ['b', 'a', 'b', 3], avoid: ['b', 'c'] }, d: { confuse: [] } } });
+  assert.deepEqual(f.items, { a: { confuse: ['b'], avoid: ['c'] } });
+  assert.throws(() => readConfuseFile({ format: 'xiyu-confuse', version: 2, items: {} }), /版本/);
+});
+
+test('导入易混词文件：挂到对应的词库，对不上的词丢掉；备份带着；删词库一起删', () => {
+  const s = new AppStore();
+  const id = (es: string) => byEs(es).entryId;
+  const msg = s.importConfusables({ format: 'xiyu-confuse', version: 1, library: '默认词库（第二册）', items: { [id('despertarse')]: { confuse: [id('alejarse'), 'zz-nada'] }, 'zz-otro': { confuse: [id('alejarse')] } } });
+  assert.match(msg, /导入 1 个词的易混词，1 个词没对上/);
+  assert.deepEqual(s.confusablesFor('default', id('despertarse')), { confuse: [id('alejarse')] });
+  assert.equal(s.confusableWords('default'), 1);
+  const t = new AppStore();
+  t.importData(JSON.parse(JSON.stringify(s.exportBackup())));
+  assert.deepEqual(t.confusablesFor('default', id('despertarse')), { confuse: [id('alejarse')] });
+  assert.throws(() => s.importConfusables({ format: 'xiyu-confuse', version: 1, items: { 'zz-a': { confuse: ['zz-b'] } } }), /没有找到对应的词库/);
 });

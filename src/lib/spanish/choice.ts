@@ -86,8 +86,10 @@ const matchInput = (input: string, pool: Word[]): Word[] => {
 export interface ChoiceOptions {
   /** 这个词以前写错 / 选错的内容（新的在后） */
   confused?: string[];
-  /** 易混词数据：这个词的易混词（西语原形） */
+  /** 易混词文件里这个词的易混词（词 id） */
   confusables?: string[];
+  /** 意思太近、不能当错误选项的词（词 id） */
+  avoid?: string[];
   rand?: () => number;
 }
 
@@ -95,12 +97,13 @@ export const buildChoice = (target: Word, pool: Word[], dir: ChoiceDir, opts: Ch
   const rand = opts.rand || Math.random;
   const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
   const cat = getVocabCategory(target.type);
-  const ok = pool.filter((c) => c !== target && compatible(c, [target], dir));
+  const avoid = new Set(opts.avoid || []);
+  const ok = pool.filter((c) => c !== target && !avoid.has(c.entryId) && compatible(c, [target], dir));
   const same = ok.filter((c) => getVocabCategory(c.type) === cat);
 
   const confused = [...(opts.confused || [])].reverse().flatMap((x) => matchInput(x, ok));
-  const known = new Set((opts.confusables || []).map(foldEs));
-  const listed = same.filter((c) => known.has(foldEs(c.es)));
+  const known = new Set(opts.confusables || []);
+  const listed = same.filter((c) => known.has(c.entryId));
   const len = foldEs(target.es).length;
   const look =
     len >= 4
