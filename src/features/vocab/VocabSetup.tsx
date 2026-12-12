@@ -5,7 +5,7 @@ import { setActiveSession } from '../../app/session';
 import { store, vocabCardId } from '../../lib/db/store';
 import { lessonMastery, mistakeCounts, todayQueue } from '../../lib/db/stats';
 import { getVocabCategory, POS_LABELS, type PosCategory, type Word } from '../../lib/spanish/vocab';
-import type { VocabPrefs } from '../../lib/db/types';
+import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { PageHeader, RecentSessions } from '../common';
 import { CheckChip, LessonStrip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
@@ -15,10 +15,15 @@ import type { ParsedLibrary } from '../../lib/db/store';
 
 const POS_KEYS = Object.keys(POS_LABELS) as PosCategory[];
 
-const DIRS: { value: VocabPrefs['direction']; name: string; a: string; b: string; es: 'a' | 'b'; arrow: string }[] = [
-  { value: 'cn_to_es', name: '中 → 西', a: '醒来', b: 'despertarse', es: 'b', arrow: '→' },
-  { value: 'es_to_cn', name: '西 → 中', a: 'despertarse', b: '醒来', es: 'a', arrow: '→' },
-  { value: 'mixed', name: '混合', a: '醒来', b: 'despertarse', es: 'b', arrow: '⇄' },
+const DIRS: { value: VocabPrefs['direction']; name: string }[] = [
+  { value: 'cn_to_es', name: '中 → 西' },
+  { value: 'es_to_cn', name: '西 → 中' },
+  { value: 'mixed', name: '混合' },
+];
+
+const MODES: { value: VocabMode; name: string; demo: string }[] = [
+  { value: 'type', name: '默写', demo: '写出答案' },
+  { value: 'choice', name: '选择', demo: '四选一' },
 ];
 
 const SectionHead = ({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) => (
@@ -127,6 +132,7 @@ export const VocabSetup = () => {
   /** 正在选终点课的是哪本词库的哪一课 */
   const [anchor, setAnchor] = useState<{ id: string; n: number } | null>(null);
   const set = (patch: Partial<VocabPrefs>) => store.updateSettings({ vocab: patch });
+  const mode: VocabMode = p.mode === 'choice' ? 'choice' : 'type';
 
   // 旧版的“加练词库”：转成多选这两本
   useEffect(() => {
@@ -202,7 +208,7 @@ export const VocabSetup = () => {
 
   const start = () => {
     if (disabledReason) return toast(disabledReason);
-    const sess = p.scope === 'review' ? buildMultiReviewSession(queues, p.direction) : buildVocabSession(p, libs.map((x) => ({ p: x, from: rangeOf(x)[0], to: rangeOf(x)[1] })));
+    const sess = p.scope === 'review' ? buildMultiReviewSession(queues, p.direction, 60, mode) : buildVocabSession({ ...p, mode }, libs.map((x) => ({ p: x, from: rangeOf(x)[0], to: rangeOf(x)[1] })));
     if (typeof sess === 'string') return toast(sess);
     setActiveSession(sess);
     navigate('/vocab/quiz');
@@ -294,33 +300,36 @@ export const VocabSetup = () => {
             )}
 
             <div className="flex flex-col gap-3">
-              <h2 className="text-[15px] font-bold">方向</h2>
-              <div role="radiogroup" aria-label="方向" className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
-                {DIRS.map((d) => {
-                  const on = p.direction === d.value;
+              <h2 className="text-[15px] font-bold">模式</h2>
+              <div role="radiogroup" aria-label="模式" className="grid grid-cols-2 gap-2">
+                {MODES.map((m) => {
+                  const on = mode === m.value;
                   return (
                     <button
-                      key={d.value}
+                      key={m.value}
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => set({ direction: d.value })}
+                      onClick={() => set({ mode: m.value })}
                       className={cx('press flex cursor-pointer flex-col gap-1.5 rounded-xl border-[1.5px] px-3.5 py-3 text-left', on ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface hover:border-line-strong')}
                     >
-                      <span className={cx('text-sm font-bold', on ? 'text-accent-strong' : 'text-ink')}>{d.name}</span>
-                      <span className="hidden flex-wrap items-center gap-1.5 text-[13px] text-ink-3 sm:flex">
-                        <span lang={d.es === 'a' ? 'es' : undefined} className={cx(d.es === 'a' && 'font-display font-semibold text-ink')}>
-                          {d.a}
+                      <span className={cx('text-sm font-bold', on ? 'text-accent-strong' : 'text-ink')}>{m.name}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3">
+                        <span lang="es" className="font-display font-semibold text-ink">
+                          despertarse
                         </span>
-                        <span aria-hidden>{d.arrow}</span>
-                        <span lang={d.es === 'b' ? 'es' : undefined} className={cx(d.es === 'b' && 'font-display font-semibold text-ink')}>
-                          {d.b}
-                        </span>
+                        <span aria-hidden>→</span>
+                        <span>{m.demo}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <h2 className="text-[15px] font-bold">方向</h2>
+              <Segmented label="方向" value={p.direction} onChange={(direction) => set({ direction })} options={DIRS.map((d) => ({ value: d.value, label: d.name }))} />
             </div>
 
             {p.scope !== 'review' && (
@@ -373,9 +382,10 @@ export const VocabSetup = () => {
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 lg:sticky lg:top-8">
           <SummaryPanel
             total={total}
-            minutes={Math.max(1, Math.round((total * 14) / 60))}
+            minutes={Math.max(1, Math.round((total * (mode === 'choice' ? 6 : 14)) / 60))}
             rows={[
               ['范围', p.scope === 'lessons' ? (multi ? libs.map((x) => `${x.lib.name} ${lessonRangeLabel(...rangeOf(x))}`).join(' + ') : lessonRangeLabel(...rangeOf(lib))) : p.scope === 'mistakes' ? '错题本' : '今日复习'],
+              ['模式', MODES.find((m) => m.value === mode)!.name],
               ['方向', DIRS.find((d) => d.value === p.direction)!.name],
               ['词性', p.scope === 'review' || allPos ? '全部' : onPos.length ? onPos.map((k) => POS_LABELS[k]).join('、') : '未选'],
               ['可选词', <span className="tabular font-mono">{available}</span>],

@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
     lessonFrom: 1,
     lessonTo: 1,
     direction: 'cn_to_es',
+    mode: 'type',
     count: 20,
     pos: { verb: true, noun: true, adj: true, adv: true, phrase: true, other: true },
     weighted: true,
@@ -531,7 +532,11 @@ export class AppStore {
   }
 
   private bumpWrong(card: Card, v: Verdict, input: string, now: number): Card {
-    if (v === 'wrong' || v === 'accent') return { ...card, wrong: card.wrong + 1, lastWrong: now, lastInput: input };
+    if (v === 'wrong' || v === 'accent') {
+      const t = input.trim();
+      const confused = t ? [...(card.confused || []).filter((x) => x !== t), t].slice(-5) : card.confused;
+      return { ...card, wrong: card.wrong + 1, lastWrong: now, lastInput: input, ...(confused ? { confused } : {}) };
+    }
     if (v === 'override') return { ...card, wrong: Math.max(0, card.wrong - 1) };
     return { ...card, wrong: Math.max(0, card.wrong - 1) };
   }

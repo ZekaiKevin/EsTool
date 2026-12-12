@@ -514,7 +514,7 @@ export const VerdictBadge = ({ v, children }: { v: Verdict; children: ReactNode 
 };
 
 /** 练习页的全局快捷键：焦点不在输入框 / 按钮上时，Enter / Tab / Delete 仍然有效。 */
-export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; del?: () => void }) => {
+export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; del?: () => void; digit?: (n: number) => void }) => {
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
@@ -534,6 +534,8 @@ export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; de
       } else if (e.key === 'Delete' && ref.current.del) {
         e.preventDefault();
         ref.current.del();
+      } else if (/^[1-9]$/.test(e.key) && ref.current.digit && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        ref.current.digit(Number(e.key));
       }
     };
     window.addEventListener('keydown', onKey);
