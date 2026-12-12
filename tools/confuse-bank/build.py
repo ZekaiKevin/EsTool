@@ -1,41 +1,54 @@
 #!/usr/bin/env python3
-"""生成易混词任务包：自带词库每个词标 5–8 个容易混的词 → ../packs/confuse/*.zip
+"""生成易混词任务包：词库里每个词标 5–8 个容易混的词 → ../packs/confuse/*.zip
 
-单词默写“选择”模式出干扰项用。结果经 convert.py 转成 src/data/confusables.json。
+单词默写“选择”模式出干扰项用。词表用软件自己的解析函数导出（export_words.cjs），和导入软件后的词一一对应。
+用法：python3 build.py [名称=旧版 data.js 路径 …]   不给参数时只生成自带词库的包。
 """
 import json
 import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent.parent
 OUT = HERE.parent / 'packs' / 'confuse'
-LIB = json.loads((PROJECT / 'src/data/textbook3.json').read_text(encoding='utf-8'))
 PER_SLOT = 50
-# (包号, 课次范围)
-PACKS = [(1, 1, 8), (2, 9, 16)]
+# 名称 → 课次分包
+SPLITS = {
+    '自带词库': [(1, 8), (9, 16)],
+    '现代西班牙语第三册': [(1, 8), (9, 16)],
+    '西班牙语阅读第二册': [(1, 5), (6, 10)],
+}
+FILES = {'Es_Moderno_3': '现代西班牙语第三册', 'Es_Lectura_2': '西班牙语阅读第二册'}
 
-WORDS = [dict(w, lesson=l['n']) for l in LIB['lessons'] for w in l['words']]
+
+def export(source):
+    tmp = HERE / '_words.json'
+    subprocess.run(['node', str(HERE / 'export_words.cjs'), str(PROJECT), source, str(tmp)], check=True, capture_output=True)
+    words = json.loads(tmp.read_text(encoding='utf-8'))
+    tmp.unlink()
+    return words
 
 
-def table():
+def table(words):
     lines = ['id\tes\t词性\t中文\t课']
-    for w in WORDS:
-        lines.append(f"{w['id']}\t{w['es']}\t{' '.join(w.get('pos') or [])}\t{'；'.join(w['cn'])}\t{w['lesson']}")
+    for w in words:
+        lines.append(f"{w['id']}\t{w['es']}\t{w['type']}\t{w['cn']}\t{w['lesson']}")
     return '\n'.join(lines) + '\n'
 
 
-PROMPT = '''# 易混词任务 {no}：第 {lo}–{hi} 课
+PROMPT = '''# 易混词任务 {no}：{lib} 第 {lo}–{hi} 课
 
 西语学习软件“西语助手”的单词练习有一个“选择”模式：给出西语词选中文意思（或给出中文选西语词），四个选项里一个正确、三个是干扰项。干扰项要“像”，学生不真的会就容易选错；但绝不能也是正确答案。
 
-你的任务：给词表里第 {lo}–{hi} 课的每个词，从**整个词表**（`词表.tsv`，第 1–16 课共 {total} 个词）里挑出容易和它混的词。软件练习时从你挑的词里随机取干扰项。
+你的任务：给《{lib}》词表里第 {lo}–{hi} 课的每个词，从**整个词表**（`词表.tsv`，这本词库共 {total} 个词）里挑出容易和它混的词。软件练习时从你挑的词里随机取干扰项。
 
 本包共 {n_slots} 份、{n_words} 个词，每份 {per} 个词。
 
 ## 文件
-- `词表.tsv`：整个词库。列：id、西语、词性、中文（多个义项用“；”隔开）、课次。
+- `词表.tsv`：整本词库。列：id、西语、词性、中文（多个义项用“；”或“，”隔开）、课次。
 - `派单表.json`：每一份要标哪些词（id）。
 - `check_confuse.py`：检查脚本，不要改。
 - `输出/`：每份一个文件，文件名 = 编号.json。
@@ -84,31 +97,39 @@ PROMPT = '''# 易混词任务 {no}：第 {lo}–{hi} 课
 '''
 
 
-def build():
+def build(libs):
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    tsv = table()
-    for no, lo, hi in PACKS:
-        ids = [w['id'] for w in WORDS if lo <= w['lesson'] <= hi]
-        slots = [{'slot': f'C{no}-{k // PER_SLOT + 1:02d}', 'ids': ids[k:k + PER_SLOT]} for k in range(0, len(ids), PER_SLOT)]
-        name = f'易混词任务-{no}-第{lo}到{hi}课'
-        root = OUT / name
-        (root / '输出').mkdir(parents=True)
-        (root / '词表.tsv').write_text(tsv, encoding='utf-8')
-        plan = {'format': 'xiyu-confuse-plan', 'version': 1, 'pack': no, 'lessons': [lo, hi], 'slots': slots}
-        (root / '派单表.json').write_text('{' + json.dumps({k: v for k, v in plan.items() if k != 'slots'}, ensure_ascii=False)[1:-1] + ',\n "slots": [\n'
-                                          + ',\n'.join('  ' + json.dumps(s, ensure_ascii=False) for s in slots) + '\n ]\n}\n', encoding='utf-8')
-        shutil.copy(HERE / 'check_confuse.py', root)
-        (root / '提示词.md').write_text(PROMPT.format(no=no, lo=lo, hi=hi, total=len(WORDS), n_slots=len(slots), n_words=len(ids), per=PER_SLOT,
-                                                     first=slots[0]['slot']), encoding='utf-8')
-        z = OUT / f'{name}.zip'
-        with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
-            for p in sorted(root.rglob('*')):
-                arc = str(p.relative_to(OUT)).replace('\\', '/')
-                zf.writestr(arc + '/', '') if p.is_dir() else zf.write(p, arc)
-        print(z.name, len(slots), '份', len(ids), '词')
+    no = 0
+    for lib, source in libs:
+        words = export(source)
+        tsv = table(words)
+        for lo, hi in SPLITS[lib]:
+            no += 1
+            ids = [w['id'] for w in words if lo <= w['lesson'] <= hi]
+            slots = [{'slot': f'C{no}-{k // PER_SLOT + 1:02d}', 'ids': ids[k:k + PER_SLOT]} for k in range(0, len(ids), PER_SLOT)]
+            name = f'易混词任务-{no}-{lib}-第{lo}到{hi}课'
+            root = OUT / name
+            (root / '输出').mkdir(parents=True)
+            (root / '词表.tsv').write_text(tsv, encoding='utf-8')
+            plan = {'format': 'xiyu-confuse-plan', 'version': 1, 'pack': no, 'library': lib, 'lessons': [lo, hi], 'slots': slots}
+            (root / '派单表.json').write_text('{' + json.dumps({k: v for k, v in plan.items() if k != 'slots'}, ensure_ascii=False)[1:-1] + ',\n "slots": [\n'
+                                              + ',\n'.join('  ' + json.dumps(x, ensure_ascii=False) for x in slots) + '\n ]\n}\n', encoding='utf-8')
+            shutil.copy(HERE / 'check_confuse.py', root)
+            (root / '提示词.md').write_text(PROMPT.format(no=no, lib=lib, lo=lo, hi=hi, total=len(words), n_slots=len(slots), n_words=len(ids), per=PER_SLOT,
+                                                         first=slots[0]['slot']), encoding='utf-8')
+            z = OUT / f'{name}.zip'
+            with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
+                for p in sorted(root.rglob('*')):
+                    arc = str(p.relative_to(OUT)).replace('\\', '/')
+                    zf.writestr(arc + '/', '') if p.is_dir() else zf.write(p, arc)
+            print(z.name, len(slots), '份', len(ids), '词')
 
 
 if __name__ == '__main__':
-    build()
+    libs = [('自带词库', 'builtin')]
+    for arg in sys.argv[1:]:
+        key, path = arg.split('=', 1)
+        libs.append((FILES.get(key, key), path))
+    build(libs)

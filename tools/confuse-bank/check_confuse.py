@@ -23,7 +23,7 @@ ORDER = [s['slot'] for s in PLAN['slots']]
 WORDS = {}
 for line in (ROOT / '词表.tsv').read_text(encoding='utf-8').splitlines()[1:]:
     i, es, pos, cn, lesson = line.split('\t')
-    WORDS[i] = {'id': i, 'es': es, 'pos': pos.split(), 'cn': cn, 'lesson': int(lesson)}
+    WORDS[i] = {'id': i, 'es': es, 'type': pos, 'cn': cn, 'lesson': int(lesson)}
 KINDS = {'meaning', 'form', 'both'}
 
 # ------------------------------------------------------------------ 和软件里出干扰项的硬规则一致（src/lib/spanish/choice.ts）
@@ -54,17 +54,22 @@ def overlap(a, b):
     return any(contains(x, y) or contains(y, x) for x in A for y in B)
 
 
-def group(pos):
-    p = pos[0] if pos else ''
-    if p in ('m', 'f', 's', 'm.pl', 'f.pl', 'np', 'm.f'):
-        return '名词'
-    if p in ('tr', 'intr', 'prnl'):
-        return '动词'
-    if p in ('adj', 'pp'):
-        return '形容词'
-    if p in ('adv', 'loc.adv'):
+def group(t):
+    """词性大类，和软件的 getVocabCategory 一致"""
+    t = (t or '').lower()
+    if not t:
+        return '其他'
+    if 'loc.' in t or 'phr' in t or 'perif' in t:
+        return '短语'
+    if 'adv.' in t:
         return '副词'
-    return p or '其他'
+    if any(x in t for x in ('v.', 'tr.', 'intr.', 'prnl.')) and 'adv' not in t:
+        return '动词'
+    if 'adj.' in t or 'p.p.' in t:
+        return '形容词'
+    if 'm.' in t or 'f.' in t or 'amb.' in t:
+        return '名词'
+    return '其他'
 
 
 # ------------------------------------------------------------------
@@ -127,10 +132,10 @@ def check_one(sid, data):
                 errors.append(f'{w}：{label(ci)} 同时在 avoid 里')
             if overlap(me['cn'], WORDS[ci]['cn']):
                 errors.append(f'{w}（{me["cn"]}）：{label(ci)} 意思重叠，可能也是正确答案，换掉（确实同义就放进 avoid）')
-            if group(WORDS[ci]['pos']) != group(me['pos']):
+            if group(WORDS[ci]['type']) != group(me['type']):
                 off_group.append(label(ci))
         if off_group:
-            warns.append(f'{w}（{group(me["pos"])}）：{"、".join(off_group)} 词性不同，学生只看词性就能排除')
+            warns.append(f'{w}（{group(me["type"])}）：{"、".join(off_group)} 词性不同，学生只看词性就能排除')
         if n_meaning < len(cs) / 2:
             warns.append(f'{w}：意思相关的（meaning / both）不到一半')
     return errors, warns
