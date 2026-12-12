@@ -41,6 +41,8 @@ def table(words):
 
 PROMPT = '''# 易混词任务 {no}：{lib} 第 {lo}–{hi} 课
 
+**只在 `{name}` 这个文件夹里工作。** 所有命令都先进入这个文件夹再运行，输出文件只存进这个文件夹的 `输出/`。本包的编号是 {first} 到 {last}。工作区里如果还有别的“易混词任务”文件夹，不要读、不要改。检查脚本第一行会显示包号和课次，如果显示的不是“包 {no}  {lib} 第 {lo}–{hi} 课”，说明进错了文件夹，停下来换到正确的文件夹。
+
 西语学习软件“西语助手”的单词练习有一个“选择”模式：给出西语词选中文意思（或给出中文选西语词），四个选项里一个正确、三个是干扰项。干扰项要“像”，学生不真的会就容易选错；但绝不能也是正确答案。
 
 你的任务：给《{lib}》词表里第 {lo}–{hi} 课的每个词，从**整个词表**（`词表.tsv`，这本词库共 {total} 个词）里挑出容易和它混的词。软件练习时从你挑的词里随机取干扰项。
@@ -54,12 +56,12 @@ PROMPT = '''# 易混词任务 {no}：{lib} 第 {lo}–{hi} 课
 - `输出/`：每份一个文件，文件名 = 编号.json。
 
 ## 工作流程
-1. 运行 `python check_confuse.py`（不行就用 `python3` 或 `py`），它会列出下一批编号。
+1. 进入 `{name}` 文件夹，运行 `python check_confuse.py`（不行就用 `python3` 或 `py`）。先看第一行的包号和课次对不对，再看它列出的下一批编号。
 2. 打开派单表找到这一份的词，在词表里一个一个挑，写好一份马上存成文件。
 3. 每写完 2–3 份运行一次检查。**“错误”必须改到没有**；“提醒”看一眼，确实有问题就改。
 4. 直到脚本显示全部完成、0 错误，告诉用户“本包完成”。
 - 每个词都要认真想、在词表里找：**不要写程序按拼写或字面批量配**，那样挑出来的就是机器能挑的，没意义。
-- 上下文太长或中途断了：开新对话，说“读 提示词.md，继续”。
+- 上下文太长或中途断了：开新对话，说“读 {name}/提示词.md，继续”。
 
 ## 输出格式
 ```json
@@ -67,19 +69,12 @@ PROMPT = '''# 易混词任务 {no}：{lib} 第 {lo}–{hi} 课
   "slot": "{first}",
   "model": "你的模型名",
   "items": [
-    {{"id": "9-aproximarse", "confuse": [
-       {{"id": "9-alejarse", "kind": "meaning"}},
-       {{"id": "6-dirigirse", "kind": "meaning"}},
-       {{"id": "7-apartar", "kind": "meaning"}},
-       {{"id": "8-toparse", "kind": "meaning"}},
-       {{"id": "8-apresurarse", "kind": "meaning"}}
-     ],
-     "avoid": []}},
+{example}
     …这一份的每个词一项，顺序和派单表一致
   ]
 }}
 ```
-（这是 aproximarse“靠近，接近”的示范：远离、走向、躲开、遇到、急忙都是和“移动、接近”相关但不能互换的动作。）
+{example_note}
 
 - `confuse`：5–8 个易混词，最容易混的排前面。`kind`：
   - `meaning`：意思相关但不同。同一类事物或同一场景（醒来 / 穿衣服 / 洗漱，靠近 / 远离，借出 / 借入），或意思接近但有明确区别（担心 / 害怕）。
@@ -95,6 +90,24 @@ PROMPT = '''# 易混词任务 {no}：{lib} 第 {lo}–{hi} 课
 - 可以跨课挑，但同一课、相邻课学的词更容易混，同等条件下优先。
 - 每个词至少 5 个。词表里实在找不到 5 个像样的，写够 5 个里最接近的，宁可意思远一点，也不要放同义词。
 '''
+
+
+EXAMPLE_IDS = ['9-aproximarse', '9-alejarse', '6-dirigirse', '7-apartar', '8-toparse', '8-apresurarse']
+EXAMPLE = '''    {"id": "9-aproximarse", "confuse": [
+       {"id": "9-alejarse", "kind": "meaning"},
+       {"id": "6-dirigirse", "kind": "meaning"},
+       {"id": "7-apartar", "kind": "meaning"},
+       {"id": "8-toparse", "kind": "meaning"},
+       {"id": "8-apresurarse", "kind": "meaning"}
+     ],
+     "avoid": []},'''
+EXAMPLE_NOTE = '（这是 aproximarse“靠近，接近”的示范：远离、走向、躲开、遇到、急忙都是和“移动、接近”相关但不能互换的动作。）'
+PLACEHOLDER = '''    {"id": "<派单表里这一份的词 id>", "confuse": [
+       {"id": "<词表里的 id>", "kind": "meaning"},
+       {"id": "<词表里的 id>", "kind": "form"},
+       …5–8 个
+     ],
+     "avoid": []},'''
 
 
 def build(libs):
@@ -117,8 +130,11 @@ def build(libs):
             (root / '派单表.json').write_text('{' + json.dumps({k: v for k, v in plan.items() if k != 'slots'}, ensure_ascii=False)[1:-1] + ',\n "slots": [\n'
                                               + ',\n'.join('  ' + json.dumps(x, ensure_ascii=False) for x in slots) + '\n ]\n}\n', encoding='utf-8')
             shutil.copy(HERE / 'check_confuse.py', root)
+            known = {w['id'] for w in words}
+            example = EXAMPLE if all(i in known for i in EXAMPLE_IDS) else PLACEHOLDER
+            note = EXAMPLE_NOTE if example is EXAMPLE else '（格式示意。id 一律从本包的 `词表.tsv` 第一列原样抄，不要自己拼。）'
             (root / '提示词.md').write_text(PROMPT.format(no=no, lib=lib, lo=lo, hi=hi, total=len(words), n_slots=len(slots), n_words=len(ids), per=PER_SLOT,
-                                                         first=slots[0]['slot']), encoding='utf-8')
+                                                         first=slots[0]['slot'], last=slots[-1]['slot'], name=name, example=example, example_note=note), encoding='utf-8')
             z = OUT / f'{name}.zip'
             with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
                 for p in sorted(root.rglob('*')):

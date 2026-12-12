@@ -152,8 +152,14 @@ def load(sid):
 
 
 def main(only):
+    print(f"包 {PLAN['pack']}  {PLAN['library']} 第 {PLAN['lessons'][0]}–{PLAN['lessons'][1]} 课  编号 {ORDER[0]} 到 {ORDER[-1]}")
+    print(f'文件夹：{ROOT}')
     done, bad, missing = 0, [], []
     tot_err = tot_warn = 0
+    stray = sorted(p.name for p in OUT.glob('*.json') if p.stem not in SLOTS) if OUT.exists() else []
+    if stray:
+        tot_err += len(stray)
+        print('\n错误：输出/ 里有不属于本包的文件（本包编号是 ' + ORDER[0] + ' 到 ' + ORDER[-1] + '），删掉或移回原来的包：' + ' '.join(stray))
     for sid in (only or ORDER):
         if sid not in SLOTS:
             print(f'派单表里没有 {sid}')
@@ -184,7 +190,7 @@ def main(only):
         if missing:
             print('下一批：' + ' '.join(missing[:3]) + (f'（还剩 {len(missing)} 份）' if len(missing) > 3 else ''))
         elif not bad:
-            print('全部完成，0 错误。')
+            print(f"包 {PLAN['pack']}（{PLAN['library']} 第 {PLAN['lessons'][0]}–{PLAN['lessons'][1]} 课）全部完成，0 错误。")
     return 1 if tot_err else 0
 
 
