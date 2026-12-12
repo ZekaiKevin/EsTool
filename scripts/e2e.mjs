@@ -411,6 +411,30 @@ const run = async () => {
   await page.getByRole('button', { name: '退出', exact: true }).click();
   await page.waitForSelector('text=开始默写');
 
+  // ---------------------------------------------------------- 单词默写：选择模式
+  log('单词默写：选择 · 中 → 西，选错一题再选对一题');
+  await page.getByRole('radio', { name: /^选择/ }).click();
+  await page.getByRole('radio', { name: '中 → 西' }).click();
+  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await page.waitForSelector('[aria-label="选项"]');
+  c = await current();
+  assert(c.q.choice && c.q.choice.options.length === 4 && c.q.choice.options[c.q.choice.answer] === c.q.word.es, `选择题选项不对：${JSON.stringify(c.q.choice)}`);
+  const wrongKey = [0, 1, 2, 3].find((k) => k !== c.q.choice.answer) + 1;
+  await page.keyboard.press(String(wrongKey));
+  await page.waitForSelector('text=错误');
+  const card1 = await S((q) => window.__xiyu.store.getCard(`v::${q.libId}::${q.word.entryId}`), c.q);
+  assert(card1 && card1.wrong > 0 && card1.confused?.includes(c.q.choice.options[wrongKey - 1]), `选错应进错题本并记下选错的词：${JSON.stringify(card1)}`);
+  await shot('06b-vocab-choice-wrong');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  c = await current();
+  await page.keyboard.press(String(c.q.choice.answer + 1));
+  await page.waitForSelector('text=正确');
+  await page.getByRole('button', { name: '退出练习' }).click();
+  await page.getByRole('button', { name: '退出', exact: true }).click();
+  await page.waitForSelector('text=开始默写');
+  await page.getByRole('radio', { name: /^默写/ }).click();
+
   // ---------------------------------------------------------- 变位特训
   log('变位特训：错题本里的 advertir 虚拟式 nosotros，写成 advertamos');
   await page.goto(`${url}#/verb`);

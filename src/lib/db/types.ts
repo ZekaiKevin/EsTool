@@ -92,12 +92,15 @@ export interface LegacyGrammarPrefs {
 }
 
 export type VocabDirection = 'cn_to_es' | 'es_to_cn' | 'mixed';
+/** 默写：写出答案；选择：四选一 */
+export type VocabMode = 'type' | 'choice';
 
 export interface VocabPrefs {
   scope: 'lessons' | 'mistakes' | 'review';
   lessonFrom: number;
   lessonTo: number;
   direction: VocabDirection;
+  mode: VocabMode;
   count: number | 'all';
   pos: Record<PosCategory, boolean>;
   weighted: boolean;
@@ -175,6 +178,8 @@ export interface Card {
   wrong: number;
   lastWrong: number;
   lastInput?: string;
+  /** 最近几次写错 / 选错的内容（新的在后），选择题拿来当干扰项 */
+  confused?: string[];
   meta: VocabCardMeta | VerbCardMeta;
 }
 
