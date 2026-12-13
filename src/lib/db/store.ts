@@ -8,6 +8,7 @@ import { getVocabCategory, type Word, type VocabData } from '../spanish/vocab';
 import { type VerbObj, type TenseId } from '../spanish/verbs';
 import { toVerbs, toVocab } from '../spanish/library';
 import { matchLibrary, readExamplesFile, type Example, type ExampleMap } from '../spanish/examples';
+import { readConfuseFile, type ConfuseEntry, type ConfuseMap } from '../spanish/confusables';
 import type { LibraryV2 } from '../spanish/libraryV2';
 import { idMapsOf, upgradeCard, upgradeLibrary, upgradeLog } from './libraryUpgrade';
 import TEXTBOOK3 from '../../data/textbook3.json';
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
     lessonFrom: 1,
     lessonTo: 1,
     direction: 'cn_to_es',
+    mode: 'type',
     count: 20,
     pos: { verb: true, noun: true, adj: true, adv: true, phrase: true, other: true },
     weighted: true,
@@ -206,6 +208,7 @@ export class AppStore {
   saved = new Map<string, SavedItem>();
   /** 单词例句：词库 id → 词 id → 例句 */
   examples = new Map<string, ExampleMap>();
+  confusables = new Map<string, ConfuseMap>();
   /** 最近做过的 AI 题题干（新的在后），防抄袭比较用 */
   aiSeen: string[] = [];
   logs: LogEntry[] = [];
@@ -257,6 +260,7 @@ export class AppStore {
         flags.forEach((f) => f?.id && this.aiFlags.set(f.id, f));
         bank.forEach((b) => b?.item && !this.aiFlags.has(b.id) && this.bank.set(b.id, b));
         if (kv.examples && typeof kv.examples === 'object') for (const [lib, m] of Object.entries(kv.examples as Record<string, ExampleMap>)) this.examples.set(lib, m);
+        if (kv.confusables && typeof kv.confusables === 'object') for (const [lib, m] of Object.entries(kv.confusables as Record<string, ConfuseMap>)) this.confusables.set(lib, m);
         this.aiSeen = Array.isArray(kv.aiSeen) ? (kv.aiSeen as unknown[]).filter((x): x is string => typeof x === 'string').slice(-SEEN_MAX) : [];
         this.logs = logs.sort((a, b) => a.t - b.t);
         this.sessions = sessions.sort((a, b) => b.t - a.t);
@@ -472,6 +476,7 @@ export class AppStore {
     this.libraries = this.libraries.filter((l) => l.id !== id);
     this.queue.delete('libraries', id);
     if (this.examples.delete(id)) this.saveExamples();
+    if (this.confusables.delete(id)) this.saveConfusables();
     if (this.settings.currentLibraryId === id) this.updateSettings({ currentLibraryId: 'default' });
     else this.emit();
   }
@@ -515,6 +520,46 @@ export class AppStore {
     return `已为「${hit.lib.name}」导入 ${Object.keys(items).length} 个词的 ${n} 句例句${miss ? `，${miss} 个词没对上` : ''}`;
   }
 
+  // ------------------------------------------------------------------ 易混词
+
+  confusablesFor(libId: string, wordId: string): ConfuseEntry | undefined {
+    return this.confusables.get(libId)?.[wordId];
+  }
+
+  /** 有易混词的词数 */
+  confusableWords(libId: string) {
+    return Object.keys(this.confusables.get(libId) || {}).length;
+  }
+
+  private saveConfusables() {
+    this.queue.put('kv', Object.fromEntries(this.confusables), 'confusables');
+  }
+
+  /** 导入易混词文件：和例句一样按词 id 找词库；同一个词整条替换，指向词库里没有的词的丢掉 */
+  importConfusables(json: unknown): string {
+    const f = readConfuseFile(json);
+    const hit = matchLibrary(
+      f.items,
+      this.libraries.map((lib) => ({ lib, ids: new Set(this.parsedLibrary(lib).words.map((w) => w.entryId)) })),
+      f.library,
+    );
+    if (!hit) throw new Error('没有找到对应的词库：先导入这本词库，再导入它的易混词');
+    const ids = new Set(this.parsedLibrary(hit.lib).words.map((w) => w.entryId));
+    const items: ConfuseMap = {};
+    for (const [id, e] of Object.entries(f.items)) {
+      if (!ids.has(id)) continue;
+      const confuse = e.confuse.filter((x) => ids.has(x));
+      const avoid = (e.avoid || []).filter((x) => ids.has(x));
+      if (confuse.length || avoid.length) items[id] = avoid.length ? { confuse, avoid } : { confuse };
+    }
+    this.confusables.set(hit.lib.id, { ...(this.confusables.get(hit.lib.id) || {}), ...items });
+    this.saveConfusables();
+    this.emit();
+    const n = Object.keys(items).length;
+    const miss = Object.keys(f.items).length - n;
+    return `已为「${hit.lib.name}」导入 ${n.toLocaleString()} 个词的易混词${miss ? `，${miss} 个词没对上` : ''}`;
+  }
+
   // ------------------------------------------------------------------ 作答记录
 
   private putCard(card: Card) {
@@ -532,7 +577,11 @@ export class AppStore {
   }
 
   private bumpWrong(card: Card, v: Verdict, input: string, now: number): Card {
-    if (v === 'wrong' || v === 'accent') return { ...card, wrong: card.wrong + 1, lastWrong: now, lastInput: input };
+    if (v === 'wrong' || v === 'accent') {
+      const t = input.trim();
+      const confused = t ? [...(card.confused || []).filter((x) => x !== t), t].slice(-5) : card.confused;
+      return { ...card, wrong: card.wrong + 1, lastWrong: now, lastInput: input, ...(confused ? { confused } : {}) };
+    }
     if (v === 'override') return { ...card, wrong: Math.max(0, card.wrong - 1) };
     return { ...card, wrong: Math.max(0, card.wrong - 1) };
   }
@@ -863,6 +912,7 @@ export class AppStore {
       aiFlags: [...this.aiFlags.values()],
       saved: [...this.saved.values()],
       examples: Object.fromEntries(this.examples),
+      confusables: Object.fromEntries(this.confusables),
       logs: this.logs,
       sessions: this.sessions,
     };
@@ -907,6 +957,13 @@ export class AppStore {
       exChanged = true;
     }
     if (exChanged) this.saveExamples();
+    let cfChanged = false;
+    for (const [lib, m] of Object.entries((d.confusables || {}) as Record<string, ConfuseMap>)) {
+      if (!this.libraries.some((l) => l.id === lib) || !m || typeof m !== 'object') continue;
+      this.confusables.set(lib, { ...(this.confusables.get(lib) || {}), ...m });
+      cfChanged = true;
+    }
+    if (cfChanged) this.saveConfusables();
     for (const x of (d.saved || []) as SavedItem[]) {
       if (!x?.id || !x.kind) continue;
       const prev = this.saved.get(x.id);

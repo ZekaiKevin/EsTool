@@ -9,8 +9,8 @@ import { checkMeaningMatch, checkSpanishCandidates, type CheckResult } from '../
 import { describePos, displayPos, getVocabCategory, POS_LABELS } from '../../lib/spanish/vocab';
 import { findOrBuildVerbObject } from '../../lib/spanish/verbs';
 import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
-import { Button, Tag } from '../../components/ui';
-import { IconSpeaker, IconChevronDown } from '../../components/icons';
+import { Button, Tag, cx } from '../../components/ui';
+import { IconSpeaker, IconChevronDown, IconCheck, IconX } from '../../components/icons';
 import { Counter, isMilestone, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useQuizKeys, type AnswerInputHandle, type LineMode, type Seg } from '../quiz/parts';
 import { ConjugationTable } from '../verb/ConjugationTable';
 import { PRONOUNS_DISPLAY } from '../../lib/spanish/verbs';
@@ -33,6 +33,8 @@ interface Answered {
   check: CheckResult;
   user: string;
   before: CardT | undefined;
+  /** 选择模式选了第几项 */
+  picked?: number;
 }
 
 export const VocabQuiz = () => {
@@ -61,6 +63,7 @@ export const VocabQuiz = () => {
   }, [q]);
 
   const cnToEs = q?.dir === 'cn_to_es';
+  const choice = q?.choice;
   const cardId = q ? vocabCardId(q.libId, q.word.entryId) : '';
   const inBook = (store.getCard(cardId)?.wrong || 0) > 0;
   // 例句按这次作答前的复习次数轮换：同一个词每次复习看到不同的句子
@@ -98,8 +101,34 @@ export const VocabQuiz = () => {
     if (verdict !== 'right') setTimeout(() => speak([q.word.es, example?.ex.es || '']), 120);
   };
 
+  const pick = (k: number) => {
+    if (!session || !q || !choice || answered || k < 0 || k >= choice.options.length) return;
+    const user = choice.options[k];
+    const verdict: Verdict = k === choice.answer ? 'right' : 'wrong';
+    const before = store.getCard(cardId);
+    store.recordVocab(q.libId, q.word, verdict, user);
+    const item = {
+      prompt: cnToEs ? q.word.cn : q.word.es,
+      answer: cnToEs ? q.word.es : q.word.cn,
+      user,
+      verdict,
+      tag: POS_LABELS[getVocabCategory(q.word.type)],
+      note: displayPos(q.word.type),
+    };
+    setAnswered({ verdict, first: verdict, check: { isCorrect: verdict === 'right' }, user, before, picked: k });
+    setVerdicts((v) => [...v, verdict]);
+    setItems((list) => [...list, item]);
+    setShowTable(false);
+    const s = verdict === 'right' ? streak + 1 : 0;
+    setStreak(s);
+    setBest((b) => Math.max(b, s));
+    if (verdict === 'right') sfx.right();
+    else sfx.wrong();
+    if (verdict !== 'right') setTimeout(() => speak([q.word.es, example?.ex.es || '']), 120);
+  };
+
   const override = () => {
-    if (!q || !answered || answered.verdict === 'right' || answered.verdict === 'override') return;
+    if (!q || !answered || choice || answered.verdict === 'right' || answered.verdict === 'override') return;
     store.overrideVocab(q.libId, q.word, answered.before);
     setAnswered({ ...answered, verdict: 'override' });
     setVerdicts((v) => [...v.slice(0, -1), 'override']);
@@ -151,9 +180,10 @@ export const VocabQuiz = () => {
   };
 
   useQuizKeys({
-    enter: () => (answered ? next() : submit()),
+    enter: () => (answered ? next() : choice ? undefined : submit()),
     tab: () => answered && override(),
     del: removeFromBook,
+    digit: (n) => choice && pick(n - 1),
   });
 
   if (!session || !q) return <SessionGone />;
@@ -212,6 +242,39 @@ export const VocabQuiz = () => {
         </div>
       </StageTop>
 
+      {choice ? (
+        <div role="radiogroup" aria-label="选项" className="grid w-full max-w-[680px] grid-cols-1 gap-3 sm:grid-cols-2">
+          {choice.options.map((o, k) => {
+            const isAns = k === choice.answer;
+            const mine = answered?.picked === k;
+            const tone = !answered ? 'idle' : isAns ? 'right' : mine ? 'wrong' : 'dim';
+            return (
+              <button
+                key={`${idx}-${k}`}
+                type="button"
+                role="radio"
+                aria-checked={mine}
+                disabled={!!answered}
+                onClick={() => pick(k)}
+                className={cx(
+                  'press flex min-h-[72px] items-center gap-4 rounded-2xl border-[1.5px] px-5 py-3 text-left transition-[background-color,border-color,opacity] duration-200',
+                  tone === 'idle' && 'cursor-pointer border-line bg-surface hover:border-line-strong',
+                  tone === 'right' && 'border-ok bg-ok-soft text-ok',
+                  tone === 'wrong' && 'border-bad bg-bad-soft text-bad',
+                  tone === 'dim' && 'border-line bg-surface opacity-45',
+                )}
+              >
+                <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-semibold', tone === 'right' ? 'bg-ok text-white' : tone === 'wrong' ? 'bg-bad text-white' : 'bg-surface-2 text-ink-2')}>{k + 1}</span>
+                <span lang={cnToEs ? 'es' : undefined} className={cx('min-w-0 flex-1 text-[20px] leading-snug font-bold', cnToEs && 'font-display', tone === 'idle' || tone === 'dim' ? 'text-ink' : '')}>
+                  {o}
+                </span>
+                {tone === 'right' && <IconCheck size={20} aria-label="正确答案" />}
+                {tone === 'wrong' && <IconX size={18} aria-label="你选的" />}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
       <AnswerLine
         ref={inputRef}
         id="answer"
@@ -241,9 +304,11 @@ export const VocabQuiz = () => {
           }
         }}
       />
+      )}
 
       {answered && v && (
         <div className="fade-up flex w-full max-w-[680px] flex-col items-center gap-7 pt-5">
+          {choice && <Tag tone={v === 'right' ? 'ok' : 'bad'}>{v === 'right' ? (q.isNew ? '正确 · 新词' : '正确') : '错误'}</Tag>}
           {example && <ExampleCard ex={example.ex} />}
           <div className="flex flex-wrap justify-center gap-2.5">
             <Button variant="ghost" onClick={() => speak(q.word.es, true)}>
@@ -254,7 +319,7 @@ export const VocabQuiz = () => {
                 {removed ? '已移出错题本' : '移出错题本'}
               </Button>
             )}
-            {(v === 'wrong' || v === 'accent') && (
+            {!choice && (v === 'wrong' || v === 'accent') && (
               <Button variant="secondary" kbd="Tab" onClick={override}>
                 算我对
               </Button>

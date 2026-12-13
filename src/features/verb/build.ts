@@ -5,6 +5,7 @@
 import { shuffle } from '../../lib/spanish/text';
 import { TENSES, EXPERIENCER_PRONOUNS, classifyVerbRegularity, type Tense, type VerbObj } from '../../lib/spanish/verbs';
 import { store, verbCardId, type ParsedLibrary } from '../../lib/db/store';
+import { pickMistakes } from '../../lib/db/mistakes';
 import type { VerbCardMeta, VerbPrefs } from '../../lib/db/types';
 import { newId, type ActiveSession, type VerbQ } from '../../app/session';
 
@@ -49,11 +50,6 @@ export const buildVerbSession = (prefs: VerbPrefs, libs: ParsedLibrary[]): Activ
       const t = TENSES.find((x) => x.id === m.typeId);
       if (hit && t) pool.push(makeVerbQ(hit.v, hit.lib, t, m.pIndex));
     }
-    pool.sort((a, b) => {
-      const ca = store.cards.get(qKey(a))!;
-      const cb = store.cards.get(qKey(b))!;
-      return cb.wrong - ca.wrong || cb.lastWrong - ca.lastWrong;
-    });
   } else {
     const verbs = libs.flatMap((p) => trainableVerbs(p, prefs.scope).map((v) => ({ v, lib: p.lib.id })));
     if (!verbs.length) return prefs.scope === 'irregular' ? '所选词库中没有不规则动词' : '所选词库中没有动词';
@@ -81,7 +77,7 @@ export const buildVerbSession = (prefs: VerbPrefs, libs: ParsedLibrary[]): Activ
   const limit = prefs.count === 'all' ? pool.length : Math.min(prefs.count, pool.length);
   let questions: VerbQ[] = [];
   if (prefs.scope === 'mistakes') {
-    questions = shuffle(pool.slice(0, limit));
+    questions = pickMistakes(pool, (q) => store.cards.get(qKey(q)), limit);
   } else {
     let weighted = pool;
     if (prefs.weighted) {
