@@ -4,7 +4,7 @@
 
 ## 流程
 1. `node export_spec.cjs ../../src/lib/listen/model.ts spec_all.json`：从软件导出各部分规格。
-2. `python3 build.py`：按 `pools.py` 的话题、名字池生成 4 个任务包（`../packs/*.zip`）。每个包里有 `派单表.json`（每份的话题、口音、说话人、正确答案位置，随机种子固定）、`提示词.md`、`复核提示词.md`、`check_listen.py`。
+2. `python3 build.py`：按 `pools.py` 的话题、名字池生成 4 个任务包（`../packs/listen/*.zip`）。每个包里有 `派单表.json`（每份的话题、口音、说话人、正确答案位置，随机种子固定）、`提示词.md`、`复核提示词.md`、`check_listen.py`。
 3. 用户把每个包交给一个 Antigravity 对话：读 `提示词.md` → 写 `输出/<编号>.json` → 跑 `check_listen.py` 直到 0 错误。
 4. 可选的盲答复核：新对话读 `复核提示词.md`，`--blind` 生成去掉答案的卷子，作答后 `--compare` 输出分歧。
 5. `node convert.cjs <项目目录> <输出.json> <任务包目录…>`：用软件自己的 `normalizeTask` 转成 `xiyu-bank` 导入文件；复核一致的标 pass，有分歧的把复核答案记为 alt（两个都算对）。条目 id 为 `l:ag<批次>-<编号>`。

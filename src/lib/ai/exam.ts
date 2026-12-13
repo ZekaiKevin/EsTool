@@ -5,8 +5,8 @@
 import type { Item, Level, Passage, PassageGap } from './model';
 import { checkGap, gapToItem, textParts } from './item';
 
-export type PaperId = 4 | 8;
-export type SectionId = 'single' | 'prep' | 'verb' | 'cloze';
+export type PaperId = 4 | 8 | 'final';
+export type SectionId = 'single' | 'prep' | 'verb' | 'cloze' | 'mix';
 
 export interface SectionSpec {
   id: SectionId;
@@ -87,6 +87,16 @@ export const PAPERS: Record<PaperId, PaperSpec> = {
         points: null,
         pool: { connector: 5, synonym: 5, polysemy: 3, regimen: 3, prep: 2, relative: 2, 'subj-noun': 2, 'subj-adv': 2, past: 2, reported: 1, pronominal: 1, se: 1 },
       },
+    ],
+  },
+  // 课程期末：题目从题库来（导入的期末语法，每部分题数以导入的为准），不调 AI。不设分值。
+  final: {
+    id: 'final',
+    level: 4,
+    name: '期末卷',
+    sections: [
+      { id: 'prep', name: '介词', form: '单选', kind: 'items', format: 'choice', count: 10, passages: 0, points: null },
+      { id: 'mix', name: '综合', form: '单选', kind: 'items', format: 'choice', count: 30, passages: 0, points: null },
     ],
   },
 };
@@ -184,6 +194,9 @@ export interface GradedQuestion {
 
 export interface ExamResult {
   paper: PaperId;
+  /** 期末卷：题库条目 id 和第几套 */
+  entryId?: string;
+  set?: number;
   /** 从题库页挑短文练的（不算一套完整的模拟，不进往次成绩） */
   bank?: boolean;
   /** 得分（不设分值的卷子 = 答对题数） */

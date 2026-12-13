@@ -9,6 +9,8 @@ export interface VocabQ {
   libName: string;
   dir: 'cn_to_es' | 'es_to_cn';
   isNew: boolean;
+  /** 选择模式：四个选项和正确项的位置 */
+  choice?: { options: string[]; answer: number };
 }
 
 export interface VerbQ {

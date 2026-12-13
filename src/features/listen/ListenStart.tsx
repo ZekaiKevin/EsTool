@@ -1,4 +1,4 @@
-// 听力 · 选卷：A2 / B1 两张卷卡、卷面结构、方式（考试 / 练习）、口音（B1）；右侧往次成绩和开始按钮。
+// 听力 · DELE 选卷：A2 / B1 两张卷卡、卷面结构、方式（考试 / 练习）、口音（B1）；右侧往次成绩和开始按钮。
 import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
@@ -7,7 +7,6 @@ import { LEVELS, TASKS, totalQuestions, type ListenLevel } from '../../lib/liste
 import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { useEnterToStart } from '../setupParts';
-import { PageHeader } from '../common';
 import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
 import { answeredCount, discardListen, listenConfigError, listenSessions, loadListen, planListen, startListen, useListen } from './run';
 import { sourceOf } from '../../lib/bank/model';
@@ -112,10 +111,6 @@ export const ListenStart = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="听力"
-        aside={<span className="font-display rounded-[7px] bg-surface-2 px-2.5 py-1 text-[13px] font-semibold text-ink-2">DELE</span>}
-      />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
           <div role="radiogroup" aria-label="级别" className="intro grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">

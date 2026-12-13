@@ -291,7 +291,7 @@ const writeBank = async (root: DirHandle) => {
   }
   if (!bankAudioDone) bankAudioDone = new Set((await kv<string[] | undefined>('readonly', (st) => st.get('bankAudioDone')).catch(() => undefined)) || []);
   let wrote = false;
-  for (const e of bank.list('listen')) {
+  for (const e of [...bank.list('listen'), ...bank.list('final')]) {
     for (const seg of Object.keys(e.audio)) {
       const key = `${e.id}/${seg}`;
       if (bankAudioDone.has(key)) continue;

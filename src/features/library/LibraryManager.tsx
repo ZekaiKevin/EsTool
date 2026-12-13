@@ -3,6 +3,7 @@ import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { parseLibraryFile, exportLibraryFile, downloadText, splitExamples } from '../../lib/spanish/libraryFile';
 import { isExamplesFile } from '../../lib/spanish/examples';
+import { isConfuseFile } from '../../lib/spanish/confusables';
 import { Button, Card, confirmDialog, cx, promptDialog, toast } from '../../components/ui';
 import { IconCheck, IconDownload, IconEdit, IconPlus, IconTrash } from '../../components/icons';
 import { PageHeader } from '../common';
@@ -29,6 +30,10 @@ export const LibraryManager = () => {
           }
           if (isExamplesFile(json)) {
             toast(store.importExamples(json), 'ok', 4000);
+            continue;
+          }
+          if (isConfuseFile(json)) {
+            toast(store.importConfusables(json), 'ok', 4000);
             continue;
           }
         }
@@ -108,6 +113,7 @@ export const LibraryManager = () => {
                 <span className="tabular text-[13px] text-ink-3">
                   {x.lessons.length} 课、{x.words.length.toLocaleString()} 词、{x.verbs.length} 个动词
                   {store.exampleWords(x.lib.id) > 0 && `、${store.exampleWords(x.lib.id).toLocaleString()} 词有例句`}
+                  {store.confusableWords(x.lib.id) > 0 && `、${store.confusableWords(x.lib.id).toLocaleString()} 词有易混词`}
                 </span>
               </div>
               <div className="flex gap-1">
@@ -190,7 +196,7 @@ export const LibraryManager = () => {
           </ul>
           <p>旧格式的 .js / .txt 也能导入，会自动转换。</p>
           <p>
-            例句可以写在每个词的 <code>ex</code> 里（<code>{`[{ "es": "…", "cn": "…", "w": "目标词在句中的写法", "sense": 0 }]`}</code>），也可以单独做成例句文件（<code>{`"format": "xiyu-examples"`}</code>）导入，会自动挂到对应的词库。
+            例句可以写在每个词的 <code>ex</code> 里（<code>{`[{ "es": "…", "cn": "…", "w": "目标词在句中的写法", "sense": 0 }]`}</code>），也可以单独做成例句文件（<code>{`"format": "xiyu-examples"`}</code>）导入。易混词文件（<code>{`"format": "xiyu-confuse"`}</code>）同样单独导入。两种文件都会自动挂到对应的词库。
           </p>
         </div>
       </details>

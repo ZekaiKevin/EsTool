@@ -220,6 +220,7 @@ const run = async () => {
     else if (user.includes('【阅读出题】')) text = mockReadTask(user);
     else if (user.includes('【翻译出题】')) text = mockTransGen(user);
     else if (user.includes('【翻译批改】')) text = mockTransGrade(user);
+    else if (user.includes('【听译批改】')) text = '{"score": 2, "comment": "两个要点都译对了。"}';
     else if (user.includes('【阅读审题】')) text = mockReadVerify(user);
     else if (user.includes('【阅读盲做】')) text = mockReadBlind(user);
     else if (user.includes('【听力审题】')) text = mockListenVerify(user);
@@ -411,6 +412,30 @@ const run = async () => {
   await page.getByRole('button', { name: '退出', exact: true }).click();
   await page.waitForSelector('text=开始默写');
 
+  // ---------------------------------------------------------- 单词默写：选择模式
+  log('单词默写：选择 · 中 → 西，选错一题再选对一题');
+  await page.getByRole('radio', { name: /^选择/ }).click();
+  await page.getByRole('radio', { name: '中 → 西' }).click();
+  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await page.waitForSelector('[aria-label="选项"]');
+  c = await current();
+  assert(c.q.choice && c.q.choice.options.length === 4 && c.q.choice.options[c.q.choice.answer] === c.q.word.es, `选择题选项不对：${JSON.stringify(c.q.choice)}`);
+  const wrongKey = [0, 1, 2, 3].find((k) => k !== c.q.choice.answer) + 1;
+  await page.keyboard.press(String(wrongKey));
+  await page.waitForSelector('text=错误');
+  const card1 = await S((q) => window.__xiyu.store.getCard(`v::${q.libId}::${q.word.entryId}`), c.q);
+  assert(card1 && card1.wrong > 0 && card1.confused?.includes(c.q.choice.options[wrongKey - 1]), `选错应进错题本并记下选错的词：${JSON.stringify(card1)}`);
+  await shot('06b-vocab-choice-wrong');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  c = await current();
+  await page.keyboard.press(String(c.q.choice.answer + 1));
+  await page.waitForSelector('text=正确');
+  await page.getByRole('button', { name: '退出练习' }).click();
+  await page.getByRole('button', { name: '退出', exact: true }).click();
+  await page.waitForSelector('text=开始默写');
+  await page.getByRole('radio', { name: /^默写/ }).click();
+
   // ---------------------------------------------------------- 变位特训
   log('变位特训：错题本里的 advertir 虚拟式 nosotros，写成 advertamos');
   await page.goto(`${url}#/verb`);
@@ -584,6 +609,46 @@ const run = async () => {
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.waitForSelector('text=开始出题');
 
+  log('语法 · 期末模拟：题库空时提示导入；导入 15 套后第 2 套全选正确答案得 40 / 40（不调 AI）');
+  await page.getByRole('radio', { name: '期末模拟' }).click();
+  await page.waitForSelector('text=题库里没有期末语法');
+  await page.waitForTimeout(600);
+  await shot('15-final-empty');
+  await page.goto(`${url}#/settings`);
+  const fgFile = fs.readFileSync(path.join(root, 'data/期末语法-15套.json'));
+  await page.locator('[data-testid=bank-file]').setInputFiles({ name: '期末语法-15套.json', mimeType: 'application/json', buffer: fgFile });
+  await page.waitForSelector('text=/已导入 15 题/');
+  await page.goto(`${url}#/grammar`);
+  await page.getByRole('radio', { name: '第 2 套' }).click();
+  await page.waitForTimeout(400);
+  await shot('15-final-start');
+  await page.getByRole('button', { name: /开始第 2 套/ }).click();
+  await page.waitForSelector('[aria-label="答题卡"]');
+  await page.waitForSelector('#q-40');
+  const finalAnswers = await S(() => {
+    const e = window.__xiyu.getExam?.() ?? null;
+    return e ? e.sections.flatMap((s) => s.items.map((it) => it.gaps[0].answer)) : null;
+  });
+  assert(finalAnswers?.length === 40, '期末卷题目没出来');
+  {
+    const groups = page.locator('[role=radiogroup][aria-label^="第 "]');
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (let i = 0; i < 40; i++) await groups.nth(i).locator('button[role=radio]', { has: page.locator('span[lang=es]', { hasText: new RegExp(`^${esc(finalAnswers[i])}$`) }) }).click();
+  }
+  await shot('15-final-paper');
+  await page.getByRole('button', { name: '交卷' }).first().click();
+  const sure = page.getByRole('button', { name: '交卷' }).last();
+  if (await sure.isVisible().catch(() => false)) await sure.click();
+  await page.waitForURL(/#\/result\//);
+  await page.waitForTimeout(2000);
+  await shot('15-final-report');
+  assert((await page.locator('main').innerText()).includes('40 / 40 题正确'), '期末卷全对没有 40 / 40');
+  const fgRec = await S(() => window.__xiyu.bank.get('fg:es3-2')?.attempts.at(-1));
+  assert(fgRec?.right === 40 && fgRec.total === 40, `题库里第 2 套的作答记录不对：${JSON.stringify(fgRec)}`);
+  assert(await page.getByRole('button', { name: '开始第 3 套' }).isVisible(), '成绩单应能开始下一套');
+  await page.goto(`${url}#/grammar`);
+  await page.waitForSelector('text=卷面');
+
   log('模拟考试：专四卷（三部分并行出题，篇章审题有分歧时整篇重出）');
   await page.getByRole('radio', { name: '模拟考试' }).click();
   await page.waitForSelector('text=卷面');
@@ -653,6 +718,15 @@ const run = async () => {
   // 导出的词库带着例句（ex），导回来的这本已经有 1,100 个词的例句；例句文件只替换了那两个词
   const exCopy = await S(() => { const st = window.__xiyu.store; const l = st.libraries.find((x) => x.name === '导回来的第二册'); return { n: st.exampleWords(l.id), a: st.examplesFor(l.id, '1-atareado')?.[0]?.es, b: st.examplesFor('default', '1-atareado')?.[0]?.es }; });
   assert(exCopy.n === 1100 && exCopy.a === 'Hoy estoy muy atareado.' && exCopy.b !== exCopy.a, `例句导入不对：${JSON.stringify(exCopy)}`);
+  // 易混词文件：和例句一样单独导入，挂到默认词库（词 id 两本都对得上，按文件里写的词库名）
+  const cfPath = path.join(shots, 'confuse.json');
+  fs.copyFileSync(path.join(root, 'data', '易混词-第二册-1100词.json'), cfPath);
+  await page.locator('input[type=file]').setInputFiles(cfPath);
+  await page.waitForSelector('text=/已为「默认词库（第二册）」导入 1,100 个词的易混词/');
+  await page.waitForSelector('text=/1,100 词有易混词/');
+  const cf = await S(() => { const st = window.__xiyu.store; const l = st.libraries.find((x) => x.name === '导回来的第二册'); return { d: st.confusableWords('default'), copy: st.confusableWords(l.id), e: st.confusablesFor('default', '1-atareado') }; });
+  assert(cf.d === 1100 && cf.copy === 0 && cf.e?.confuse?.length >= 3, `易混词导入不对：${JSON.stringify(cf)}`);
+  await shot('14c-library-confuse');
   // 旧格式：转换时拿不准的地方导入前先给人看
   const oldPath = path.join(shots, 'old-lib.js');
   fs.writeFileSync(oldPath, 'window.VocabRawData = `\nLECCIÓN 1\nquedarle a uno bien (mal),穿戴合适,loc.,\nbueno/a,好,adj.,\nhola,你好,interj.,\n`;\nwindow.VerbRawData = ``;\n');
@@ -855,6 +929,74 @@ const run = async () => {
   await shot('19g-listen-practice');
   await page.goto(`${url}#/listen`);
   await page.getByRole('button', { name: '放弃并重新生成' }).waitFor();
+
+  // ---------------------------------------------------------- 期末听力
+  log('期末听力：导入 6 套，第 4 套考试（合成录音，听力理解 → 听译 → 听写自动接着放，交卷，AI 批改听译 + 自评，听写扣分）');
+  const finalFile = JSON.parse(fs.readFileSync(path.join(root, 'data/期末听力-6套.json'), 'utf8'));
+  const set4 = finalFile.entries.find((e) => e.set === 4).content;
+  await page.goto(`${url}#/listen`);
+  await page.getByRole('radiogroup', { name: '卷种' }).getByRole('radio', { name: '期末' }).click();
+  await page.waitForSelector('text=题库里没有期末听力');
+  assert(await S(() => window.__xiyu.store.settings.listen.view) === 'final', '切到期末应记住');
+  await page.goto(`${url}#/settings`);
+  await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
+  await page.waitForSelector('text=/已导入 6 题/');
+  await page.goto(`${url}#/listen`);
+  await page.waitForSelector('text=第 4 套');
+  assert((await page.getByRole('radiogroup', { name: '套' }).getByRole('radio').count()) === 6, '应有 6 套');
+  assert((await page.getByRole('radio', { name: '第 1 套，备用' }).count()) === 1, '第 1 套应标备用');
+  await page.getByRole('radio', { name: '第 4 套', exact: true }).click();
+  await page.getByRole('radio', { name: '考试' }).click();
+  await page.waitForTimeout(400);
+  await shot('19h-final-start');
+  const finalTtsFrom = ttsBodies.length;
+  await page.getByRole('button', { name: /开始第 4 套/ }).click();
+  await page.getByRole('button', { name: '开始播放' }).waitFor({ timeout: 30000 });
+  assert(ttsBodies.length - finalTtsFrom >= 2, '第一部分的 2 段录音应已合成');
+  await page.getByRole('button', { name: '开始播放' }).click();
+  for (let i = 0; i < 10; i++) {
+    const k = i === 7 ? (set4.mc.qs[i].answer + 1) % 3 : set4.mc.qs[i].answer;
+    await page.getByRole('radiogroup', { name: `第 ${i + 1} 题`, exact: true }).getByRole('radio').nth(k).click();
+  }
+  await shot('19i-final-mc');
+  // 考试：听力理解放完自动进入听译并开始播放
+  await page.getByLabel('第 63 题译文').waitFor({ timeout: 30000 });
+  await page.getByLabel('第 63 题译文').fill('En cuanto el gobernador supo que el visitante era un enviado del rey, sonrió y le ofreció el mejor asiento.');
+  await page.getByLabel('第 64 题译文').fill('Noé soltó otra paloma');
+  await shot('19j-final-ty');
+  await page.locator('#dictado').waitFor({ timeout: 30000 });
+  const ref = set4.dc.text;
+  const typed = ref.replace('treinta', 'trenta').replace('abría', 'abria').replace('por el contrario,', 'por el contrario').replace('Una tarde,', 'Una tarde').replace('sencilla', 'sensilla').replace('preguntó', 'pregunto').replace('cómo', 'como');
+  await page.locator('#dictado').fill(typed);
+  await shot('19k-final-dictado');
+  await page.waitForSelector('text=本部分已放完', { timeout: 60000 });
+  const allTts = ttsBodies.slice(finalTtsFrom).map((b) => JSON.stringify(b.body));
+  assert(allTts.length === 2 + 3 + 1 + set4.dc.chunks.length, `合成段数不对：${allTts.length}`);
+  assert(allTts.some((b) => b.includes('Mandarin') && b.includes('总督')), '听译应合成中文');
+  assert(allTts.some((b) => b.includes('punto y seguido')), '逐段听写应读出标点');
+  await page.getByRole('button', { name: '交卷' }).click();
+  await page.waitForSelector('dialog[open]');
+  await page.locator('dialog[open]').getByRole('button', { name: '交卷' }).click();
+  await page.getByRole('heading', { name: /第 4 套 · 听力 · 成绩$/ }).waitFor({ timeout: 10000 });
+  // AI 批改两句（mock 都给 2 分），空着的 0 分
+  await page.waitForFunction(() => window.__xiyu.store.sessions.find((x) => x.final)?.final.ty.every((t) => t.score != null), null, { timeout: 15000 });
+  let fr = await S(() => window.__xiyu.store.sessions.find((x) => x.final).final);
+  assert(fr.mc.right === 9 && fr.dc.res.score === 7.75 && fr.ty.map((t) => t.score).join(',') === '2,2,0' && fr.score === 20.75 && fr.max === 26, `期末成绩不对：${JSON.stringify({ mc: fr.mc.right, dc: fr.dc.res.score, ty: fr.ty.map((t) => t.score), score: fr.score })}`);
+  await page.waitForTimeout(500);
+  await shot('19l-final-report');
+  await page.getByRole('button', { name: '自评', exact: true }).nth(1).click();
+  await page.getByRole('radiogroup', { name: '第 64 题自评' }).getByRole('radio', { name: '1', exact: true }).click();
+  fr = await S(() => window.__xiyu.store.sessions.find((x) => x.final).final);
+  assert(fr.score === 19.75 && fr.ty[1].by === 'self', `自评后总分不对：${fr.score}`);
+  await page.locator('#part-dc').scrollIntoViewIfNeeded();
+  await shot('19m-final-dictado-diff');
+  const bankFinal = await S(() => window.__xiyu.bank?.get?.('f:es3-4')?.audio || null);
+  if (bankFinal) assert(Object.keys(bankFinal).length === 25, '录音应存回题库');
+  await page.getByRole('button', { name: '回到听力' }).click();
+  await page.waitForSelector('text=录音已合成');
+  await shot('19n-final-start-after');
+  await page.getByRole('radiogroup', { name: '卷种' }).getByRole('radio', { name: 'DELE' }).click();
+  await page.getByRole('radio', { name: /^A2/ }).waitFor();
 
   // ---------------------------------------------------------- 阅读
   log('阅读：导入语料库，DELE B1 考试（真实文章 + AI 短文，配对 / 单选 / 段落还原作答，交卷复盘）');
@@ -1161,9 +1303,10 @@ const run = async () => {
     const d = window.__archiveRoot.dirs.get('题库');
     const rec = d.dirs.get('录音');
     const first = rec && [...rec.dirs.values()][0];
-    return { files: [...d.files.keys()].sort(), audioDirs: rec ? rec.dirs.size : 0, clip: first ? [...first.files.keys()][0] : '', grammar: JSON.parse(d.files.get('语法.json') || '{}').entries?.length || 0 };
+    const fin = rec?.dirs.get('f_es3-4');
+    return { files: [...d.files.keys()].sort(), audioDirs: rec ? rec.dirs.size : 0, clip: first ? [...first.files.keys()][0] : '', grammar: JSON.parse(d.files.get('语法.json') || '{}').entries?.length || 0, finalSets: JSON.parse(d.files.get('期末听力.json') || '{}').entries?.length || 0, finalClips: fin ? fin.files.size : 0 };
   });
-  assert(bankArch.files.join() === '听力.json,翻译.json,语法.json,阅读.json' && bankArch.audioDirs >= 4 && /\.ogg$/.test(bankArch.clip) && bankArch.grammar > 0, `存档里的题库不对：${JSON.stringify(bankArch)}`);
+  assert(bankArch.files.join() === '听力.json,期末听力.json,期末语法.json,翻译.json,语法.json,阅读.json' && bankArch.audioDirs >= 5 && /\.ogg$/.test(bankArch.clip) && bankArch.grammar > 0 && bankArch.finalSets === 6 && bankArch.finalClips === 25, `存档里的题库不对：${JSON.stringify(bankArch)}`);
   log(`  题库：${bankArch.files.join('、')}，录音 ${bankArch.audioDirs} 个文件夹`);
   assert(arch.backups.length === 1 && /^西语助手备份-\d{4}-\d{2}-\d{2}\.json$/.test(arch.backups[0]) && arch.backup.app === 'xiyu-assistant' && arch.backup.sessions.length >= 6, `备份文件不对：${JSON.stringify(arch.backups)}`);
   assert(arch.recNames.length >= 1 && /# \d{4} 年 \d+ 月 · 练习记录/.test(arch.rec) && arch.rec.includes('阅读') && arch.rec.includes('做错'), `练习记录不对：${arch.rec.slice(0, 200)}`);
@@ -1188,7 +1331,7 @@ const run = async () => {
   await page.reload();
   await page.waitForSelector('text=Buen');
   const persisted = await S(() => ({ sessions: window.__xiyu.store.sessions.length, libs: window.__xiyu.store.libraries.length }));
-  assert(persisted.sessions === 8 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
+  assert(persisted.sessions === 10 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
   await page.goto(`${url}#/settings`);
   await page.waitForSelector('#dict-section >> text=重新导入');
   await page.waitForTimeout(600);

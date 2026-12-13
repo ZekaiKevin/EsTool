@@ -17,16 +17,16 @@ import { clearExam, examHistory, startExam, useExam } from './exam';
 import { Pills } from '../listen/ListenStart';
 import { corpusNow, corpusStore, loadCorpus } from '../../lib/read/corpus';
 
-const ES: Record<PaperId, string> = { 4: 'EEE4 · Gramática y léxico', 8: 'EEE8 · Gramática y léxico' };
+const ES: Record<PaperId, string> = { 4: 'EEE4 · Gramática y léxico', 8: 'EEE8 · Gramática y léxico', final: 'Examen final · Gramática' };
 
-const fmtDate = (t: number) => {
+export const fmtDate = (t: number) => {
   const d = new Date(t);
   return `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}`;
 };
-const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+export const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** 往次成绩的走势线（从旧到新） */
-const Spark = ({ values, max }: { values: number[]; max: number }) => {
+export const Spark = ({ values, max }: { values: number[]; max: number }) => {
   if (values.length < 2) return null;
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * 256 + 2},${62 - (v / max) * 56}`).join(' ');
   return (

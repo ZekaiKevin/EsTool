@@ -255,6 +255,8 @@ class BankStore {
       const have = new Set(prev.attempts.map(key));
       const attempts = [...prev.attempts, ...e.attempts.filter((a) => !have.has(key(a)))].sort((a, b) => a.t - b.t).slice(-MAX_ATTEMPTS);
       const next = { ...prev, attempts, model: prev.model || e.model, t: Math.min(prev.t, e.t) } as BankEntry;
+      // 期末语法只从导入文件来：题目以文件为准（改过题重新导入就更新）
+      if (next.kind === 'fgram' && e.kind === 'fgram') Object.assign(next, { content: e.content, course: e.course, set: e.set });
       if (e.flagged && !prev.flagged) next.flagged = e.flagged;
       this.entries.set(next.id, next);
       rows.push([next.id, next]);
@@ -297,7 +299,7 @@ class BankStore {
     }
     await bankPut('audio', clipKeyOf(id, segId), c);
     const e = this.entries.get(id);
-    if (e?.kind === 'listen' && e.audio[segId] !== c.seconds) {
+    if ((e?.kind === 'listen' || e?.kind === 'final') && e.audio[segId] !== c.seconds) {
       this.put({ ...e, audio: { ...e.audio, [segId]: c.seconds } });
       this.emit();
     }

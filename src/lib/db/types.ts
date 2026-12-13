@@ -8,6 +8,8 @@ import type { SrsState } from '../srs/fsrs';
 import type { AiQuestion, QType, TopicConfig } from '../ai/questions';
 import type { GrammarPrefs, Item, RejectCode } from '../ai/model';
 import type { SourcePref } from '../bank/model';
+import type { FinalResult } from '../final/grade';
+import type { FinalMode, FinalPart } from '../final/model';
 import type { ExamResult } from '../ai/exam';
 import type { TenseId } from '../spanish/verbs';
 import type { PosCategory } from '../spanish/vocab';
@@ -54,6 +56,10 @@ export interface ListenPrefs {
   pick?: Record<string, string[]>;
   /** 出题方式（AI / 题库 / 混合）和从题库挑的范围 */
   src?: SourcePref;
+  /** 听力页显示哪一套：DELE / 期末模拟 */
+  view?: 'dele' | 'final';
+  /** 期末模拟听力：选的套、方式、整套 / 选部分 */
+  final?: { set?: number; mode?: FinalMode; scope?: 'all' | 'pick'; pick?: FinalPart[] };
 }
 
 /** 翻译的偏好 */
@@ -92,12 +98,15 @@ export interface LegacyGrammarPrefs {
 }
 
 export type VocabDirection = 'cn_to_es' | 'es_to_cn' | 'mixed';
+/** 默写：写出答案；选择：四选一 */
+export type VocabMode = 'type' | 'choice';
 
 export interface VocabPrefs {
   scope: 'lessons' | 'mistakes' | 'review';
   lessonFrom: number;
   lessonTo: number;
   direction: VocabDirection;
+  mode: VocabMode;
   count: number | 'all';
   pos: Record<PosCategory, boolean>;
   weighted: boolean;
@@ -175,6 +184,8 @@ export interface Card {
   wrong: number;
   lastWrong: number;
   lastInput?: string;
+  /** 最近几次写错 / 选错的内容（新的在后），选择题拿来当干扰项 */
+  confused?: string[];
   meta: VocabCardMeta | VerbCardMeta;
 }
 
@@ -288,7 +299,7 @@ export interface SessionItem {
 export interface Session {
   id: string;
   t: number;
-  kind: 'vocab' | 'verb' | 'ai' | 'listen' | 'read' | 'translate';
+  kind: 'vocab' | 'verb' | 'ai' | 'listen' | 'read' | 'translate' | 'final';
   title: string;
   subtitle: string;
   total: number;
@@ -311,6 +322,8 @@ export interface Session {
   read?: ReadResult;
   /** 句子翻译：每句原文、作答和批改 */
   translate?: TransResult;
+  /** 期末模拟听力：各部分作答、判分和听写对比 */
+  final?: FinalResult;
 }
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends (infer U)[] ? U[] : T[K] extends object ? DeepPartial<T[K]> : T[K] };

@@ -13,7 +13,8 @@ import { GrammarPage } from '../features/grammar/GrammarPage';
 import { ExamPaper } from '../features/grammar/ExamPaper';
 import { GrammarQuiz } from '../features/grammar/GrammarQuiz';
 import { Result } from '../features/result/Result';
-import { ListenStart } from '../features/listen/ListenStart';
+import { ListenPage } from '../features/listen/ListenPage';
+import { FinalExam } from '../features/final/FinalExam';
 import { ListenPrep } from '../features/listen/ListenPrep';
 import { ListenExam } from '../features/listen/ListenExam';
 import { ReadStart } from '../features/read/ReadStart';
@@ -28,7 +29,7 @@ import { LibraryManager } from '../features/library/LibraryManager';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { LookupLayer } from '../features/dict/LookupLayer';
 
-const FOCUS = [/^\/vocab\/quiz/, /^\/verb\/quiz/, /^\/grammar\/(quiz|exam)/, /^\/listen\/(prep|exam)/, /^\/read\/(prep|exam)/, /^\/translate\/quiz/, /^\/result\//, /^\/mistakes\/redo/];
+const FOCUS = [/^\/vocab\/quiz/, /^\/verb\/quiz/, /^\/grammar\/(quiz|exam)/, /^\/listen\/(prep|exam|final\/exam)/, /^\/read\/(prep|exam)/, /^\/translate\/quiz/, /^\/result\//, /^\/mistakes\/redo/];
 
 const Page = ({ route }: { route: string }) => {
   if (route === '/') return <Home />;
@@ -39,9 +40,10 @@ const Page = ({ route }: { route: string }) => {
   if (route === '/grammar') return <GrammarPage />;
   if (route === '/grammar/exam') return <ExamPaper />;
   if (route === '/grammar/quiz') return <GrammarQuiz />;
-  if (route === '/listen') return <ListenStart />;
+  if (route === '/listen') return <ListenPage />;
   if (route === '/listen/prep') return <ListenPrep />;
   if (route === '/listen/exam') return <ListenExam />;
+  if (route === '/listen/final/exam') return <FinalExam />;
   if (route === '/read') return <ReadStart />;
   if (route === '/read/prep') return <ReadPrep />;
   if (route === '/read/exam') return <ReadExam />;

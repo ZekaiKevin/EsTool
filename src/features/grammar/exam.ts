@@ -21,6 +21,8 @@ import { newId } from '../../app/session';
 import { bank } from '../../lib/bank/store';
 import { DEFAULT_SOURCE, bankId, byPriority, type SourcePref } from '../../lib/bank/model';
 import { shuffle } from '../../lib/spanish/text';
+import { finalGrammarItems } from '../../lib/ai/finalExam';
+import type { FinalGrammarEntry } from '../../lib/bank/model';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, cloneCorpus, generateSlots, verifySettingsOf } from './engine';
 
 export interface ExamSection {
@@ -48,6 +50,9 @@ export interface ExamRun {
   brainstorm: boolean;
   /** 从题库页挑的短文 */
   fromBank?: boolean;
+  /** 期末卷：题库条目 id 和第几套 */
+  entryId?: string;
+  set?: number;
 }
 
 let exam: ExamRun | null = null;
@@ -105,7 +110,7 @@ const passageObject = (text: string): unknown => {
   return hits.length ? hits[hits.length - 1] : null;
 };
 
-export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: boolean; verifyModel?: string; source?: 'ai' | 'corpus'; bank?: SourcePref }): ExamRun => {
+export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: boolean; verifyModel?: string; source?: 'ai' | 'corpus'; bank?: SourcePref }): ExamRun => {
   cancelExam();
   const spec = PAPERS[paper];
   const level = spec.level;
@@ -389,6 +394,40 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
   return exam;
 };
 
+/** 题库里的期末语法（按套号） */
+export const finalGrammarEntries = () => bank.list('fgram').sort((a, b) => a.set - b.set);
+
+/** 期末卷：题目从题库来（导入的期末语法），开卷即可作答；条目不在了返回 null */
+export const startFinal = (entryId: string): ExamRun | null => {
+  const e = bank.get(entryId) as FinalGrammarEntry | undefined;
+  if (e?.kind !== 'fgram') return null;
+  cancelExam();
+  const items = finalGrammarItems(e.content);
+  exam = {
+    id: newId(),
+    paper: 'final',
+    entryId: e.id,
+    set: e.set,
+    title: `期末模拟 · 第 ${e.set} 套`,
+    sections: PAPERS.final.sections.map((sec) => {
+      const list = sec.id === 'prep' ? items.prep : items.mix;
+      return { spec: { ...sec, count: list.length }, items: list, passages: [], status: 'done', pending: 0, note: '' };
+    }),
+    status: 'ready',
+    error: '',
+    answers: {},
+    startedAt: Date.now(),
+    rejected: {},
+    brainstorm: false,
+  };
+  emit();
+  return exam;
+};
+
+/** 同一种卷子再开一套：期末卷重开同一套，其余重新出题 */
+export const restartExam = (run: { paper: PaperId; entryId?: string }, settings: AiSettings, opts: Parameters<typeof startExam>[2]) =>
+  run.paper === 'final' ? startFinal(run.entryId || '') : startExam(run.paper, settings, opts);
+
 /** 题库页挑的短文：只出这几篇所在的部分，不调 AI */
 export const startExamFromPassages = (paper: PaperId, list: { section: string; passage: Passage }[]): ExamRun | null => {
   cancelExam();
@@ -428,6 +467,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
   cancelExam();
   const content = contentOf(exam);
   const result = gradeExam(content, exam.answers);
+  if (exam.entryId) Object.assign(result, { entryId: exam.entryId, set: exam.set });
   const { ready } = numberQuestions(content);
   const byKey = new Map(ready.map((q) => [q.key, q]));
   const now = Date.now();
@@ -447,6 +487,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
     } else bank.record(bankId.grammar(item.id), { t: now, right: ok, total: 1, input: q.user, run: exam.id });
   }
   for (const [p, acc] of perPassage) bank.record(bankId.passage(p.id), { t: now, ...acc, run: exam.id });
+  if (exam.entryId) bank.record(exam.entryId, { t: now, right: result.right, total: result.total, run: exam.id });
   for (const sec of content.sections) for (const p of sec.passages) if (p) store.rememberAiText(p.text);
   const spec = PAPERS[exam.paper];
   const rec: Session = {
@@ -461,7 +502,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
     durationMs: Date.now() - exam.startedAt,
     bestStreak: 0,
     items: result.qs.map((q) => ({ prompt: q.prompt, answer: q.answer, user: q.user, verdict: q.verdict, tag: skillName(q.skill), note: q.why })),
-    compareKey: exam.fromBank ? 'exam:bank' : `exam:${spec.id}`,
+    compareKey: exam.fromBank ? 'exam:bank' : exam.entryId ? `exam:final:${exam.entryId}` : `exam:${spec.id}`,
     exam: exam.fromBank ? { ...result, bank: true } : result,
     brainstorm: exam.brainstorm,
   };
