@@ -36,6 +36,8 @@ export interface TtsAudio {
   sampleRate: number;
   /** 这次用的接口格式 */
   format?: TtsFormat;
+  /** 接口给的不是 WAV 时的原始字节（判断是不是压缩音频用） */
+  raw?: Uint8Array;
 }
 
 export class TtsError extends Error {
@@ -49,7 +51,17 @@ export class TtsError extends Error {
   }
 }
 
-const baseOf = (s: Pick<TtsSettings, 'baseUrl'>) => (s.baseUrl.trim() || DEFAULT_TTS_BASE).replace(/\/+$/, '');
+/** 地址里带完整接口路径（…/chat/completions、…/audio/speech、…:generateContent）时去掉，只留到根 */
+const ENDPOINT_TAIL = /\/(chat\/completions|audio\/speech|(v1beta|v1)\/models\/[^/]+:generateContent|models\/[^/]+:generateContent)$/i;
+const baseOf = (s: Pick<TtsSettings, 'baseUrl'>) => (s.baseUrl.trim() || DEFAULT_TTS_BASE).replace(/\/+$/, '').replace(ENDPOINT_TAIL, '');
+/** 地址本身指明了接口格式时，自动识别先试这个 */
+const formatHint = (s: Pick<TtsSettings, 'baseUrl'>): TtsFormat | null => {
+  const u = s.baseUrl.trim().replace(/\/+$/, '');
+  if (/\/chat\/completions$/i.test(u)) return 'openai-chat';
+  if (/\/audio\/speech$/i.test(u)) return 'openai-speech';
+  if (/:generateContent$/i.test(u)) return 'gemini';
+  return null;
+};
 const isGoogle = (base: string) => /googleapis\.com/i.test(base);
 
 export const ttsEndpoint = (s: Pick<TtsSettings, 'baseUrl' | 'model'>, fmt: TtsFormat = 'gemini') => {
@@ -204,8 +216,9 @@ const isJsonBytes = (b: Uint8Array) => {
 
 /** 不是 WAV 的字节：当成 24 kHz 16 位单声道 PCM 补头 */
 const bytesToAudio = (bytes: Uint8Array, rate = 24000): TtsAudio => {
-  const wav = RIFF(bytes) ? bytes : pcmToWav(bytes, rate);
-  return { wav, ...wavInfo(wav) };
+  if (RIFF(bytes)) return { wav: bytes, ...wavInfo(bytes) };
+  const wav = pcmToWav(bytes, rate);
+  return { wav, ...wavInfo(wav), raw: bytes };
 };
 
 /** OpenAI 兼容接口的回复里找音频 base64（各家中转站放的位置不一样） */
@@ -229,6 +242,42 @@ export const decodeOpenAiAudio = (json: unknown): TtsAudio => {
   }
   const rate = Number(/rate=(\d+)/i.exec(String(msg?.audio?.format || j?.mime_type || ''))?.[1]) || 24000;
   return bytesToAudio(b64ToBytes(b64.replace(/^data:[^,]+,/, '')), rate);
+};
+
+const MIN_SECONDS = 0.15;
+
+/** 压缩音频（MP3 / Ogg / FLAC / M4A）的文件头 */
+const compressedKind = (b: Uint8Array): string | null => {
+  if (b.length < 12) return null;
+  const head = String.fromCharCode(...b.subarray(0, 4));
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) return 'mp3';
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return 'mp3';
+  if (head === 'OggS') return 'ogg';
+  if (head === 'fLaC') return 'flac';
+  if (String.fromCharCode(...b.subarray(4, 8)) === 'ftyp') return 'm4a';
+  return null;
+};
+
+/** 接口没按要求给 WAV、给了压缩音频时：bytesToAudio 会把它误当成 PCM（放出来是噪音或没声）。这里在浏览器里解码成 WAV。 */
+const ensurePlayableWav = async (a: TtsAudio): Promise<TtsAudio> => {
+  const kind = a.raw ? compressedKind(a.raw) : null;
+  if (!kind) return a;
+  const AC: typeof AudioContext | undefined = typeof window !== 'undefined' ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext : undefined;
+  if (!AC) throw new TtsError(`接口返回的是 ${kind.toUpperCase()}，无法转换`);
+  const ctx = new AC();
+  try {
+    const buf = await ctx.decodeAudioData(a.raw!.slice().buffer);
+    const ch = buf.getChannelData(0);
+    const pcm = new Uint8Array(ch.length * 2);
+    const v = new DataView(pcm.buffer);
+    for (let i = 0; i < ch.length; i++) v.setInt16(i * 2, Math.max(-1, Math.min(1, ch[i])) * 0x7fff, true);
+    const wav = pcmToWav(pcm, buf.sampleRate);
+    return { wav, ...wavInfo(wav) };
+  } catch {
+    throw new TtsError(`接口返回的 ${kind.toUpperCase()} 无法解码`);
+  } finally {
+    void ctx.close().catch(() => {});
+  }
 };
 
 const post = async (s: TtsSettings, fmt: TtsFormat, body: unknown, o: SynthOptions): Promise<TtsAudio> => {
@@ -261,7 +310,7 @@ const post = async (s: TtsSettings, fmt: TtsFormat, body: unknown, o: SynthOptio
     }
     if (fmt === 'openai-speech' && !/json/i.test(ct) && !isJsonBytes(buf)) {
       if (!buf.length) throw new TtsError('未返回语音');
-      return bytesToAudio(buf);
+      return await ensurePlayableWav(bytesToAudio(buf));
     }
     let json: unknown;
     try {
@@ -269,7 +318,7 @@ const post = async (s: TtsSettings, fmt: TtsFormat, body: unknown, o: SynthOptio
     } catch {
       throw new TtsError('接口返回的不是 JSON', 0, true);
     }
-    return fmt === 'gemini' ? decodeTtsResponse(json) : decodeOpenAiAudio(json);
+    return fmt === 'gemini' ? decodeTtsResponse(json) : await ensurePlayableWav(decodeOpenAiAudio(json));
   } catch (e) {
     if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
     if (timedOut) throw new TtsError('合成超时', 0, true);
@@ -383,11 +432,14 @@ const synthFormat = async (s: TtsSettings, fmt: TtsFormat, req: TtsRequest, o: S
 export const synthesize = async (s: TtsSettings, req: TtsRequest, o: SynthOptions = {}): Promise<TtsAudio> => {
   if (!s.apiKey.trim()) throw new TtsError(s.via === 'own' ? '未填写语音接口的 Key' : '未配置 AI 接口');
   const pinned = s.format && s.format !== 'auto' ? s.format : null;
-  const order: TtsFormat[] = pinned ? [pinned] : isGoogle(baseOf(s)) ? ['gemini'] : [...new Set([s.detected || 'gemini', 'gemini', 'openai-chat', 'openai-speech'] as TtsFormat[])];
+  const hint = formatHint(s);
+  const order: TtsFormat[] = pinned ? [pinned] : isGoogle(baseOf(s)) ? ['gemini'] : [...new Set([hint || s.detected || 'gemini', 'gemini', 'openai-chat', 'openai-speech'] as TtsFormat[])];
   const errs: string[] = [];
   for (const f of order) {
     try {
-      const a = await synthFormat(s, f, req, o, order.length > 1 && f !== s.detected);
+      const a = await synthFormat(s, f, req, o, order.length > 1 && f !== s.detected && f !== hint);
+      // 空录音（或几乎没有声音的长度）算失败，不能存进题库当成合成好了
+      if (!(a.seconds >= MIN_SECONDS)) throw new TtsError('返回的语音是空的', 0, true);
       if (!pinned && order.length > 1) o.onFormat?.(f);
       return { ...a, format: f };
     } catch (e) {

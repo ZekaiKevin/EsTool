@@ -46,6 +46,9 @@ interface St {
   t0: number;
   dur: number;
   paused: boolean;
+  /** 录音放不出来时停在这一步：原因、是哪一段 */
+  error?: string;
+  errorClip?: string;
 }
 
 export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record<string, number>; onDone: () => void }) => {
@@ -77,7 +80,15 @@ export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record
         for (const id of step.clips!) {
           if (!alive()) return;
           const c = await finalClipUrl(entryId, id);
-          if (c && alive()) await playOne(c.url, rate, alive);
+          if (!alive()) return;
+          const why = c ? await playOne(c.url, rate, alive) : '录音缺失';
+          if (why && alive()) {
+            // 不悄悄跳过：停在这一步，等用户处理后从这一步重来
+            token.current++;
+            stopAudio();
+            setSt((s) => ({ ...s, i, phase: step.phase, paused: true, error: why, errorClip: id }));
+            return;
+          }
         }
         if (alive()) go(i + 1);
       })();

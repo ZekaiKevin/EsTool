@@ -880,7 +880,24 @@ const run = async () => {
   await page.getByRole('button', { name: /开始第 4 套/ }).click();
   await page.getByRole('button', { name: '开始播放' }).waitFor({ timeout: 30000 });
   assert(ttsBodies.length - finalTtsFrom >= 2, '第一部分的 2 段录音应已合成');
+  // 录音放不出来时要停下提示，不能悄悄跳到下一题
+  await S(() => window.__xiyu.bank.putClip('f:es3-4', 'a1', { wav: new Uint8Array(4000).fill(7), seconds: 5 }));
   await page.getByRole('button', { name: '开始播放' }).click();
+  await page.getByTestId('final-play-error').waitFor({ timeout: 15000 });
+  await shot('19h2-final-play-error');
+  await page.getByTestId('final-play-error').getByRole('button', { name: '重新合成' }).click();
+  await page.waitForFunction(async () => {
+    const c = await window.__xiyu.bank.getClip('f:es3-4', 'a1');
+    return !!c && (!!c.ogg || c.wav?.[0] === 0x52);
+  }, null, { timeout: 20000 });
+  await page.getByTestId('final-play-error').getByRole('button', { name: '继续', disabled: false }).waitFor({ timeout: 20000 });
+  const clipNow = await S(async () => {
+    const c = await window.__xiyu.bank.getClip('f:es3-4', 'a1');
+    return { ogg: c?.ogg?.length || 0, wav0: c?.wav?.[0] ?? null, wavLen: c?.wav?.length || 0, seconds: c?.seconds };
+  });
+  assert(clipNow.ogg > 0 || clipNow.wav0 === 0x52, `重新合成后应存入可用的录音：${JSON.stringify(clipNow)}`);
+  await page.getByTestId('final-play-error').getByRole('button', { name: '继续' }).click();
+  await page.getByTestId('final-play-error').waitFor({ state: 'detached', timeout: 10000 });
   for (let i = 0; i < 10; i++) {
     const k = i === 7 ? (set4.mc.qs[i].answer + 1) % 3 : set4.mc.qs[i].answer;
     await page.getByRole('radiogroup', { name: `第 ${i + 1} 题`, exact: true }).getByRole('radio').nth(k).click();
@@ -898,7 +915,7 @@ const run = async () => {
   await shot('19k-final-dictado');
   await page.waitForSelector('text=本部分已放完', { timeout: 60000 });
   const allTts = ttsBodies.slice(finalTtsFrom).map((b) => JSON.stringify(b.body));
-  assert(allTts.length === 2 + 3 + 1 + set4.dc.chunks.length, `合成段数不对：${allTts.length}`);
+  assert(allTts.length === 2 + 1 + 3 + 1 + set4.dc.chunks.length, `合成段数不对（含重新合成 1 段）：${allTts.length}`);
   assert(allTts.some((b) => b.includes('Mandarin') && b.includes('总督')), '听译应合成中文');
   assert(allTts.some((b) => b.includes('punto y seguido')), '逐段听写应读出标点');
   await page.getByRole('button', { name: '交卷' }).click();

@@ -152,3 +152,25 @@ test('中转站：Key 不对不换格式；三种都不通时把原因都列出�
   assert.throws(() => decodeOpenAiAudio({ choices: [{ message: { content: '好的，我来读：Hola' } }] }), /返回了文字/);
   await assert.rejects(synthesize({ ...R, apiKey: '' }, { turns: [{ text: 'x' }], voice: 'Kore' }), /AI 接口/);
 });
+
+test('地址填成完整接口路径：去掉路径再拼，并先试路径指明的格式', async () => {
+  const S2 = { ...S, baseUrl: 'http://localhost:7860/v1/chat/completions' };
+  assert.equal(ttsEndpoint(S2, 'openai-chat'), 'http://localhost:7860/v1/chat/completions');
+  assert.equal(ttsEndpoint(S2, 'openai-speech'), 'http://localhost:7860/v1/audio/speech');
+  assert.ok(ttsEndpoint(S2, 'gemini').startsWith('http://localhost:7860/v1beta/models/'));
+  assert.equal(ttsEndpoint({ ...S, baseUrl: 'http://x.test/v1beta/models/gemini-3.8-flash-tts:generateContent' }, 'gemini'), 'http://x.test/v1beta/models/gemini-3.8-flash-tts:generateContent');
+  const urls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    urls.push(url);
+    return new Response(JSON.stringify({ choices: [{ message: { audio: { data: Buffer.from(pcmToWav(pcm(0.8))).toString('base64') } } }] }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const a = await synthesize({ ...S2, format: 'auto', detected: '' } as typeof S, { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl });
+  assert.equal(urls[0], 'http://localhost:7860/v1/chat/completions');
+  assert.equal(a.format, 'openai-chat');
+  assert.ok(a.seconds > 0.7);
+});
+
+test('合成：返回空录音算失败，不当成合成好了', async () => {
+  const fetchImpl = (async () => new Response(JSON.stringify(okJson(pcmToWav(pcm(0)))), { status: 200 })) as unknown as typeof fetch;
+  await assert.rejects(synthesize({ ...S, format: 'gemini' } as typeof S, { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl }), /空的/);
+});

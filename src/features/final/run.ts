@@ -7,7 +7,8 @@ import { JsonObjectStream, splitThinking } from '../../lib/ai/questions';
 import { store } from '../../lib/db/store';
 import type { Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
-import { effectiveTts, synthesize, type TtsFormat } from '../../lib/tts/gemini';
+import { effectiveTts, pcmToWav, synthesize, type TtsFormat } from '../../lib/tts/gemini';
+import { canPlayOgg } from '../../lib/audio/opus';
 import { bank } from '../../lib/bank/store';
 import type { FinalEntry } from '../../lib/bank/model';
 import { idbDelete, idbGet, idbPut } from '../../lib/listen/storage';
@@ -111,6 +112,8 @@ export const discardFinal = async () => {
 
 let controller: AbortController | null = null;
 let preparing: string | null = null;
+/** 合成进行中又有新任务（如重新合成某段）：这一轮结束后再来一轮 */
+let again = false;
 
 /** 一部分的录音是否都好了 */
 export const partReady = (r: FinalRun, p: FinalPart) => {
@@ -119,7 +122,11 @@ export const partReady = (r: FinalRun, p: FinalPart) => {
 };
 
 const prepare = async () => {
-  if (!run || preparing === run.id) return;
+  if (!run) return;
+  if (preparing === run.id) {
+    again = true;
+    return;
+  }
   const id = run.id;
   const e = entryOf(run);
   if (!e) return patch({ note: '题库里找不到这一套' });
@@ -160,8 +167,44 @@ const prepare = async () => {
   );
   if (preparing === id) preparing = null;
   if (failed && run?.id === id) patch({ note: failed });
+  if (again && run?.id === id) {
+    again = false;
+    await prepare();
+  }
 };
 export const retryPrepare = () => void prepare();
+
+/** 某段录音放不出来：删掉重新合成 */
+export const resynthClip = async (clipId: string) => {
+  if (!run) return;
+  const e = entryOf(run);
+  if (!e) return;
+  patch({ clips: { ...run.clips, [clipId]: 'pending' }, note: '' });
+  await bank.dropClip(e.id, clipId);
+  const k = `${e.id}/${clipId}`;
+  const old = urls.get(k);
+  urls.delete(k);
+  void old?.then((c) => c && URL.revokeObjectURL(c.url));
+  await prepare();
+};
+
+const oggToWav = async (ogg: Uint8Array): Promise<Uint8Array | undefined> => {
+  const AC = typeof window !== 'undefined' ? window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext : undefined;
+  if (!AC) return undefined;
+  const ctx = new AC();
+  try {
+    const buf = await ctx.decodeAudioData(ogg.slice().buffer);
+    const ch = buf.getChannelData(0);
+    const pcm = new Uint8Array(ch.length * 2);
+    const v = new DataView(pcm.buffer);
+    for (let i = 0; i < ch.length; i++) v.setInt16(i * 2, Math.max(-1, Math.min(1, ch[i])) * 0x7fff, true);
+    return pcmToWav(pcm, buf.sampleRate);
+  } catch {
+    return undefined;
+  } finally {
+    void ctx.close().catch(() => {});
+  }
+};
 
 // 录音地址：按题库条目 + 段缓存
 const urls = new Map<string, Promise<{ url: string; seconds: number } | null>>();
@@ -170,13 +213,19 @@ export const finalClipUrl = (entryId: string, clipId: string) => {
   if (!urls.has(k)) {
     urls.set(
       k,
-      bank.getClip(entryId, clipId).then((c) => {
-        const data = c?.ogg || c?.wav;
+      bank.getClip(entryId, clipId).then(async (c) => {
+        let data: Uint8Array | undefined = c?.ogg || c?.wav;
+        let type = c?.ogg ? 'audio/ogg' : 'audio/wav';
+        // 别的浏览器存的 Ogg，这个浏览器放不了：本地解码成 WAV
+        if (c?.ogg && !canPlayOgg()) {
+          data = (await oggToWav(c.ogg)) ?? c.wav;
+          type = 'audio/wav';
+        }
         if (!c || !data) {
           urls.delete(k);
           return null;
         }
-        return { url: URL.createObjectURL(new Blob([data as BlobPart], { type: c.ogg ? 'audio/ogg' : 'audio/wav' })), seconds: c.seconds };
+        return { url: URL.createObjectURL(new Blob([data as BlobPart], { type })), seconds: c.seconds };
       }),
     );
   }

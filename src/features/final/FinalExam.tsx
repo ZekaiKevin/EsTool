@@ -13,7 +13,7 @@ import { setLookupBlocked } from '../dict/LookupLayer';
 import { goListen } from '../listen/ListenPage';
 import { Wave } from '../listen/ListenExam';
 import { PHASE_LABEL, stepsOf, useSequence, type SeqPhase } from './sequence';
-import { answeredOf, entryOf, gotoPart, loadFinal, markPlayed, partReady, retryPrepare, setDc, setMc, setTy, submitFinal, useFinal, type FinalRun } from './run';
+import { answeredOf, entryOf, gotoPart, loadFinal, markPlayed, partReady, resynthClip, retryPrepare, setDc, setMc, setTy, submitFinal, useFinal, type FinalRun } from './run';
 
 const useClock = (from: number) => {
   const [now, setNow] = useState(Date.now());
@@ -193,6 +193,21 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
   };
   const ghost = 'press min-h-10 cursor-pointer rounded-[10px] border border-hero-track px-3.5 text-sm hover:bg-hero-track';
   const controls = () => {
+    if (p.error) {
+      const clip = p.errorClip || '';
+      const busy = r.clips[clip] === 'busy' || r.clips[clip] === 'pending';
+      return (
+        <div className="flex flex-wrap items-center gap-3 border-t border-hero-track pt-3" role="alert" data-testid="final-play-error">
+          <span className="text-[13px] text-hero-ink">播放失败：{p.error}</span>
+          <button type="button" disabled={busy} onClick={() => void resynthClip(clip)} className={cx(ghost, 'ml-auto')}>
+            {busy ? '合成中…' : '重新合成'}
+          </button>
+          <button type="button" disabled={busy} onClick={p.resume} className="press min-h-10 cursor-pointer rounded-[10px] bg-hero-ink px-4 text-sm font-bold text-hero hover:opacity-90 disabled:opacity-50">
+            继续
+          </button>
+        </div>
+      );
+    }
     if (p.phase === 'idle' && !(exam && played)) {
       return (
         <button type="button" onClick={() => p.start()} className="press min-h-12 cursor-pointer rounded-[14px] bg-hero-ink text-[15px] font-bold text-hero hover:opacity-90">

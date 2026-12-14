@@ -30,9 +30,20 @@ export const wavSamples = (wav: Uint8Array): { samples: Int16Array; rate: number
 
 const BITRATE = 32_000;
 
+/** 这个浏览器的 <audio> 能不能放 Ogg Opus */
+export const canPlayOgg = () => {
+  try {
+    return typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs=opus') !== '';
+  } catch {
+    return false;
+  }
+};
+
 export const encodeOggOpus = async (wav: Uint8Array): Promise<Uint8Array | null> => {
   const pcm = wavSamples(wav);
   if (!pcm || !pcm.samples.length || typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return null;
+  // 能编码不等于能播放（如部分 Safari）：放不了就存 WAV
+  if (!canPlayOgg()) return null;
   const { samples, rate } = pcm;
   const config: AudioEncoderConfig = { codec: 'opus', sampleRate: rate, numberOfChannels: 1, bitrate: BITRATE };
   const support = await AudioEncoder.isConfigSupported(config).catch(() => null);

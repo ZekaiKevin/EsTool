@@ -34,29 +34,35 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 自动化测试（地址带 ?e2e）时把读题、停顿、作答的等待缩短到几十分之一 */
 export const TIME_SCALE = typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search) ? 0.02 : 1;
 
-/** 放一个音频，放完（或被打断、出错）返回 */
-export const playOne = (url: string, rate: () => number, alive: () => boolean) => {
+/** 放一个音频。放完或被打断返回 null；放不出来返回原因（调用方据此停下提示，不要悄悄跳过） */
+export const playOne = (url: string, rate: () => number, alive: () => boolean): Promise<string | null> => {
   const a = audio();
-  if (!a) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const done = () => {
+  if (!a) return Promise.resolve('无法播放音频');
+  return new Promise<string | null>((resolve) => {
+    let settled = false;
+    const done = (why: string | null) => {
+      if (settled) return;
+      settled = true;
       a.onended = null;
       a.onerror = null;
       clearInterval(watch);
-      resolve();
+      resolve(why);
     };
-    a.onended = done;
-    a.onerror = done;
+    a.onended = () => done(null);
+    a.onerror = () => done(alive() ? '录音格式不支持' : null);
     // 被打断（token 变了）也要结束等待
     const watch = setInterval(() => {
       if (!alive()) {
         a.pause();
-        done();
+        done(null);
       }
     }, 120);
     a.src = url;
     a.playbackRate = rate();
-    void a.play().catch(done);
+    void a.play().catch((e: Error) => {
+      if (!alive()) return done(null);
+      done(e?.name === 'NotAllowedError' ? '浏览器拦截了自动播放' : `${e?.message || e}`);
+    });
   });
 };
 /** 播放中改速度 */
