@@ -209,12 +209,11 @@ const PlaySeg = ({ e, segId }: { e: ListenEntry; segId: string }) => {
   const play = async () => {
     if (on) return stopAudio();
     stopAudio();
-    const c = await bank.getClip(e.id, segId);
-    const data = c?.ogg || c?.wav;
-    if (!c || !data) return toast('音频已清理', 'bad');
+    const c = await bank.getPlayableClip(e.id, segId);
+    if (!c) return toast('音频已清理', 'bad');
     audio ??= new Audio();
     const a = audio;
-    const url = URL.createObjectURL(new Blob([data as BlobPart], { type: c.ogg ? 'audio/ogg' : 'audio/wav' }));
+    const url = URL.createObjectURL(new Blob([c.data as BlobPart], { type: c.type }));
     a.src = url;
     const end = () => {
       setOn(false);

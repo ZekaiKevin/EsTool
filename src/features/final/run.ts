@@ -201,13 +201,12 @@ export const finalClipUrl = (entryId: string, clipId: string) => {
   if (!urls.has(k)) {
     urls.set(
       k,
-      bank.getClip(entryId, clipId).then((c) => {
-        const data = c?.ogg || c?.wav;
-        if (!c || !data) {
+      bank.getPlayableClip(entryId, clipId).then((p) => {
+        if (!p) {
           urls.delete(k);
           return null;
         }
-        return { url: URL.createObjectURL(new Blob([data as BlobPart], { type: c.ogg ? 'audio/ogg' : 'audio/wav' })), seconds: c.seconds };
+        return { url: URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.type })), seconds: p.seconds };
       }),
     );
   }

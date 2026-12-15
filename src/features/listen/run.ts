@@ -14,7 +14,7 @@ import { gradeListen, qKey, type ListenAnswers, type ListenResult } from '../../
 import { idbDelete, idbGet, idbPut, loadClip, pruneAudio, saveClip } from '../../lib/listen/storage';
 import { saveListenWrong, savedClipKeys } from '../mistakes/saved';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, limiter, verifySettingsOf } from '../grammar/engine';
-import { bank } from '../../lib/bank/store';
+import { bank, playableOf } from '../../lib/bank/store';
 import { DEFAULT_SOURCE, byPriority, reviewOfQs, type ListenEntry, type SourcePref } from '../../lib/bank/model';
 
 export type TaskStatus = 'queued' | 'writing' | 'checking' | 'voicing' | 'ready' | 'error';
@@ -452,10 +452,8 @@ export const clipUrl = (runId: string, segId: string) => {
       k,
       loadClip(runId, segId)
         .then((c) => c || bank.clipForRun(runId, segId))
-        .then((c) => {
-          const data = c?.ogg || c?.wav;
-          return c && data ? { url: URL.createObjectURL(new Blob([data as BlobPart], { type: c.ogg ? 'audio/ogg' : 'audio/wav' })), seconds: c.seconds } : null;
-        }),
+        .then((c) => (c ? playableOf(c) : null))
+        .then((p) => (p ? { url: URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.type })), seconds: p.seconds } : null)),
     );
   }
   return urls.get(k)!;

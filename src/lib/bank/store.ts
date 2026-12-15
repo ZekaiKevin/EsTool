@@ -9,7 +9,7 @@ import type { Accent, ListenLevel } from '../listen/model';
 import type { ReadPaper } from '../read/model';
 import type { TransDir, TransLevel, TransSentence } from '../translate/model';
 import { loadClip } from '../listen/storage';
-import { encodeOggOpus } from '../audio/opus';
+import { canPlayOgg, encodeOggOpus, oggToWav } from '../audio/opus';
 import { backfillEntries } from './backfill';
 import { bankAll, bankDelete, bankGet, bankKeys, bankPut, bankPutMany, clipKeyOf, type BankClip } from './storage';
 import {
@@ -32,6 +32,17 @@ import {
 const BACKFILL_VERSION = 1;
 
 type Listener = () => void;
+
+/** 一段录音 → 能直接放的字节：Ogg 放不了就现解成 WAV */
+export const playableOf = async (c: BankClip): Promise<{ data: Uint8Array; type: string; seconds: number } | null> => {
+  if (c.ogg) {
+    if (canPlayOgg()) return { data: c.ogg, type: 'audio/ogg', seconds: c.seconds };
+    const wav = await oggToWav(c.ogg).catch(() => null);
+    if (wav) return { data: wav, type: 'audio/wav', seconds: c.seconds };
+    return c.wav ? { data: c.wav, type: 'audio/wav', seconds: c.seconds } : null;
+  }
+  return c.wav ? { data: c.wav, type: 'audio/wav', seconds: c.seconds } : null;
+};
 
 class BankStore {
   entries = new Map<string, BankEntry>();
@@ -317,6 +328,11 @@ class BankStore {
   }
   getClip(id: string, segId: string) {
     return bankGet<BankClip>('audio', clipKeyOf(id, segId));
+  }
+  /** 播放用：浏览器放不了 Ogg 时现解成 WAV；返回能直接放的字节和类型 */
+  async getPlayableClip(id: string, segId: string): Promise<{ data: Uint8Array; type: string; seconds: number } | null> {
+    const c = await this.getClip(id, segId).catch(() => undefined);
+    return c ? playableOf(c) : null;
   }
   /** 旧卷子的录音被浏览器清掉后：从题库里找 */
   async clipForRun(runId: string, segId: string): Promise<BankClip | undefined> {

@@ -1047,6 +1047,52 @@ const run = async () => {
   assert(await page.getByTestId('clip-error').count() === 0, '继续后提示应消失');
   await page.getByRole('button', { name: '离开' }).click();
   await page.getByRole('radiogroup', { name: '卷种' }).waitFor();
+
+  log('录音：浏览器放不了 Ogg（部分 Safari）时新录音存 WAV，已存的 Ogg 现解成 WAV 播放');
+  {
+    const mkwav = (rate, secs) => {
+      const n = Math.round(rate * secs), b = Buffer.alloc(44 + n * 2);
+      b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+      b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 8000), 44 + i * 2);
+      return [...b];
+    };
+    const oggBytes = await S(async (w) => {
+      const b = window.__xiyu.bank;
+      await b.putClip('f:es3-4', 'probe-ogg', { wav: new Uint8Array(w), seconds: 4.2 });
+      const c = await b.getClip('f:es3-4', 'probe-ogg');
+      await b.dropClips('f:es3-4', ['probe-ogg']);
+      return c.ogg ? [...c.ogg] : null;
+    }, mkwav(44100, 4.2));
+    assert(oggBytes?.length, '能放 Ogg 的浏览器应存成 Ogg');
+    const ctx2 = await browser.newContext();
+    await ctx2.addInitScript(() => {
+      const o = HTMLMediaElement.prototype.canPlayType;
+      HTMLMediaElement.prototype.canPlayType = function (t) {
+        return /ogg/i.test(t) ? '' : o.call(this, t);
+      };
+    });
+    const p2 = await ctx2.newPage();
+    await p2.goto(`${url}#/settings`);
+    await p2.locator('[data-testid=bank-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
+    await p2.waitForSelector('text=/已导入 6 题/');
+    const r2 = await p2.evaluate(async ([w, ogg]) => {
+      const b = window.__xiyu.bank;
+      await b.putClip('f:es3-4', 'new', { wav: new Uint8Array(w), seconds: 3 });
+      const n = await b.getClip('f:es3-4', 'new');
+      await b.putClip('f:es3-4', 'old', { ogg: new Uint8Array(ogg), seconds: 4.2 });
+      const p = await b.getPlayableClip('f:es3-4', 'old');
+      const dur = await new Promise((res) => {
+        const a = new Audio();
+        a.onloadedmetadata = () => res(a.duration);
+        a.onerror = () => res(-1);
+        a.src = URL.createObjectURL(new Blob([p.data], { type: p.type }));
+      });
+      return { stored: n.ogg ? 'ogg' : 'wav', type: p.type, dur };
+    }, [mkwav(24000, 3), oggBytes]);
+    assert(r2.stored === 'wav' && r2.type === 'audio/wav' && Math.abs(r2.dur - 4.2) < 0.05, `放不了 Ogg 时不对：${JSON.stringify(r2)}`);
+    await ctx2.close();
+  }
   await page.getByRole('radiogroup', { name: '卷种' }).getByRole('radio', { name: 'DELE' }).click();
   await page.getByRole('radio', { name: /^A2/ }).waitFor();
 
