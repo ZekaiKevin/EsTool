@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import type { TtsSettings } from '../../lib/db/types';
-import { audioUrl, effectiveTts, synthesize, FORMAT_LABEL, TTS_MODELS, type TtsFormat, type TtsRequest } from '../../lib/tts/gemini';
+import { audioUrl, effectiveTts, isFish, synthesize, FISH_MODEL, FORMAT_LABEL, TTS_MODELS, type TtsFormat, type TtsRequest } from '../../lib/tts/gemini';
 import { Pills } from '../listen/ListenStart';
 import { Button, Notice, Switch, cx } from '../../components/ui';
 import { IconEye, IconEyeOff } from './eye';
@@ -44,7 +44,13 @@ export const TtsSettingsForm = () => {
   const set = (p: Partial<TtsSettings>) => {
     // 换了接口、地址、模型或格式：之前识别出的格式不再可信
     const reset = ['via', 'baseUrl', 'model', 'format'].some((k) => k in p);
-    setDraft((d) => ({ ...d, ...p, ...(reset ? { detected: '' as const } : {}) }));
+    setDraft((d) => {
+      const next = { ...d, ...p, ...(reset ? { detected: '' as const } : {}) };
+      // 地址换成 Fish Audio：Gemini 模型名在那边用不了
+      if ('baseUrl' in p && isFish(next.baseUrl) && (!next.model.trim() || /gemini/i.test(next.model))) next.model = FISH_MODEL;
+      if ('baseUrl' in p && !isFish(next.baseUrl) && next.model === FISH_MODEL) next.model = TTS_MODELS[0];
+      return next;
+    });
     setResult(null);
   };
 
@@ -65,13 +71,16 @@ export const TtsSettingsForm = () => {
       return '';
     }
   })();
+  const fish = via === 'own' && isFish(draft.baseUrl);
+  const showVoices = via === 'own' && !!draft.baseUrl.trim() && !/googleapis\.com/i.test(draft.baseUrl);
+  const ids = draft.voiceIds || { m: '', f: '' };
   const canTry = !!eff.apiKey.trim() && (via === 'own' || !!s.ai.baseUrl.trim());
 
   const save = () => {
     const conn = (t: typeof draft) => [t.via ?? 'ai', t.baseUrl.trim(), t.model.trim(), t.format ?? 'auto'].join('|');
     // 换了接口 / 模型 / 格式：之前自动识别的格式作废
     const detected = conn(draft) === conn(s.tts) ? draft.detected || '' : '';
-    store.updateSettings({ tts: { ...draft, apiKey: draft.apiKey.trim(), model: draft.model.trim() || TTS_MODELS[0], baseUrl: draft.baseUrl.trim(), detected } });
+    store.updateSettings({ tts: { ...draft, apiKey: draft.apiKey.trim(), model: draft.model.trim() || (isFish(draft.baseUrl) ? FISH_MODEL : TTS_MODELS[0]), baseUrl: draft.baseUrl.trim(), detected } });
     setDraft((d) => ({ ...d, detected }));
     setResult({ tone: 'ok', text: '已保存' });
   };
@@ -151,7 +160,7 @@ export const TtsSettingsForm = () => {
           <span className="text-sm font-bold">语音模型</span>
           <input className={inputCls} list="tts-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} autoComplete="off" spellCheck={false} />
           <datalist id="tts-models">
-            {TTS_MODELS.map((m) => (
+            {(fish ? [FISH_MODEL] : TTS_MODELS).map((m) => (
               <option key={m} value={m} />
             ))}
           </datalist>
@@ -168,6 +177,18 @@ export const TtsSettingsForm = () => {
           </select>
         </label>
       </div>
+      {showVoices && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="flex flex-col gap-2">
+            <span className="text-sm font-bold">男声 ID</span>
+            <input className={inputCls} value={ids.m} onChange={(e) => set({ voiceIds: { ...ids, m: e.target.value } })} placeholder="多个用逗号隔开" autoComplete="off" spellCheck={false} data-testid="voice-m" />
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className="text-sm font-bold">女声 ID</span>
+            <input className={inputCls} value={ids.f} onChange={(e) => set({ voiceIds: { ...ids, f: e.target.value } })} placeholder="多个用逗号隔开" autoComplete="off" spellCheck={false} data-testid="voice-f" />
+          </label>
+        </div>
+      )}
       {via === 'own' && <Switch checked={draft.rememberKey} onChange={(rememberKey) => set({ rememberKey })} label="记住 API Key" />}
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
       {url && <audio ref={player} src={url} controls className="w-full" data-testid="tts-audio" />}

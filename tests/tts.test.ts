@@ -152,3 +152,40 @@ test('中转站：Key 不对不换格式；三种都不通时把原因都列出�
   assert.throws(() => decodeOpenAiAudio({ choices: [{ message: { content: '好的，我来读：Hola' } }] }), /返回了文字/);
   await assert.rejects(synthesize({ ...R, apiKey: '' }, { turns: [{ text: 'x' }], voice: 'Kore' }), /AI 接口/);
 });
+
+test('Fish Audio：走 /compat 的 OpenAI 语音接口，声线换成填的 ID，模型名换成 Fish 的', async () => {
+  const F: TtsSettings = { apiKey: 'fish-key', model: 'gemini-3.8-flash-tts', baseUrl: 'https://api.fish.audio', rememberKey: false, via: 'own', format: 'auto' };
+  assert.equal(ttsEndpoint(F, 'openai-speech'), 'https://api.fish.audio/compat/v1/audio/speech');
+  assert.equal(ttsEndpoint({ ...F, baseUrl: 'https://api.fish.audio/compat/v1' }, 'openai-speech'), 'https://api.fish.audio/compat/v1/audio/speech');
+  assert.equal(ttsEndpoint({ ...F, baseUrl: 'https://notfish.audio.example.com' }, 'openai-speech'), 'https://notfish.audio.example.com/v1/audio/speech');
+  const calls: { url: string; body: any }[] = [];
+  // 流式 WAV：文件头里的长度是占位值
+  const streamed = () => {
+    const w = wavOf(0.5);
+    new DataView(w.buffer).setUint32(4, 0xffffffff, true);
+    new DataView(w.buffer).setUint32(40, 0xffffffff, true);
+    return w;
+  };
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    calls.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response(new Blob([streamed() as BlobPart]), { status: 200, headers: { 'content-type': 'audio/wav' } });
+  }) as unknown as typeof fetch;
+  // 没填 ID：default；只试 OpenAI 语音接口
+  const a = await synthesize(F, { turns: [{ text: 'Hola', style: 'slowly' }], voice: 'Kore' }, { fetchImpl });
+  assert.equal(a.format, 'openai-speech');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.fish.audio/compat/v1/audio/speech');
+  assert.deepEqual(calls[0].body, { model: 'fish-audio/s2.1-pro', input: 'Hola', voice: 'default', response_format: 'wav' });
+  assert.equal(Math.round(a.seconds * 10) / 10, 0.5);
+  assert.equal(new DataView(a.wav.buffer, a.wav.byteOffset).getUint32(4, true), a.wav.length - 8);
+  // 填了 ID：按性别换；两个男声不撞同一个 ID
+  calls.length = 0;
+  const G = { ...F, model: 'fish-audio/s2.1-pro-free', voiceIds: { m: 'm1, m2', f: 'f1' } };
+  const b = await synthesize(G, { turns: [{ speaker: 'A', text: 'Oye' }, { speaker: 'B', text: 'Dime' }, { speaker: 'C', text: 'Vale' }], voice: { A: 'Charon', B: 'Orus', C: 'Kore' } }, { fetchImpl });
+  const v = calls.map((c) => c.body.voice);
+  assert.equal(new Set(v.slice(0, 2)).size, 2);
+  assert.ok(v.slice(0, 2).every((x) => x === 'm1' || x === 'm2'));
+  assert.equal(v[2], 'f1');
+  assert.equal(calls[0].body.model, 'fish-audio/s2.1-pro-free');
+  assert.equal(Math.round(b.seconds * 100) / 100, 2.4);
+});

@@ -42,6 +42,8 @@ export interface TtsSettings {
   format?: 'auto' | 'gemini' | 'openai-chat' | 'openai-speech';
   /** 自动识别出的格式（换接口后清空） */
   detected?: 'gemini' | 'openai-chat' | 'openai-speech' | '';
+  /** 非 Gemini 接口（如 Fish Audio）的声线 ID，逗号隔开；按性别顶替 Gemini 预置声线 */
+  voiceIds?: { m: string; f: string };
 }
 
 /** DELE 听力的选卷偏好 */

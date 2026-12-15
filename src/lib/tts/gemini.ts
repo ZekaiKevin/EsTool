@@ -3,6 +3,8 @@
 //   openai-chat   OpenAI 兼容 /v1/chat/completions + modalities: audio，音频 base64 在 choices[0].message.audio.data
 //   openai-speech OpenAI 兼容 /v1/audio/speech，直接返回音频（或 JSON 里的 base64）
 // 后两种不支持双人：按说话人逐句合成，句间加短停顿拼成一段 WAV。
+// Fish Audio（api.fish.audio）：走它的 OpenAI 兼容层 /compat/v1/audio/speech；声线只认 Fish 的 voice ID，
+// 所以 Gemini 预置声线按性别换成设置里填的 ID（没填用 default）。返回的是流式 WAV，文件头里的长度可能是占位值。
 // 文档：https://ai.google.dev/gemini-api/docs/generate-content/speech-generation
 //  - 单人：speechConfig.voiceConfig.voice
 //  - 双人：speechConfig.multiSpeakerVoiceConfig.speakerVoiceConfigs，每段 parts[].speech_metadata.speaker
@@ -51,11 +53,14 @@ export class TtsError extends Error {
 
 const baseOf = (s: Pick<TtsSettings, 'baseUrl'>) => (s.baseUrl.trim() || DEFAULT_TTS_BASE).replace(/\/+$/, '');
 const isGoogle = (base: string) => /googleapis\.com/i.test(base);
+export const isFish = (base: string) => /(^|\/\/|\.)fish\.audio(\/|:|$)/i.test(base);
+export const FISH_MODEL = 'fish-audio/s2.1-pro';
 
 export const ttsEndpoint = (s: Pick<TtsSettings, 'baseUrl' | 'model'>, fmt: TtsFormat = 'gemini') => {
   const base = baseOf(s);
   if (fmt === 'gemini') return `${base.replace(/\/(v1beta|v1)$/, '')}/v1beta/models/${encodeURIComponent(s.model.trim() || TTS_MODELS[0])}:generateContent`;
-  const v1 = /\/v1$/.test(base) ? base : `${base.replace(/\/v1beta$/, '')}/v1`;
+  const b = isFish(base) && !/\/compat(\/|$)/.test(base) ? `${base.replace(/\/v1$/, '')}/compat` : base;
+  const v1 = /\/v1$/.test(b) ? b : `${b.replace(/\/v1beta$/, '')}/v1`;
   return `${v1}/${fmt === 'openai-chat' ? 'chat/completions' : 'audio/speech'}`;
 };
 
@@ -136,7 +141,8 @@ export const wavInfo = (wav: Uint8Array): { seconds: number; sampleRate: number 
       sampleRate = v.getUint32(o + 12, true);
       byteRate = v.getUint32(o + 16, true) || sampleRate * 2;
     } else if (id === 'data') {
-      dataLen = Math.min(size, wav.length - o - 8);
+      // 流式 WAV 的长度常是占位值（0 或 0xFFFFFFFF）：按实际字节算
+      dataLen = size && size <= wav.length - o - 8 ? size : wav.length - o - 8;
       break;
     }
     o += 8 + size + (size % 2);
@@ -204,7 +210,17 @@ const isJsonBytes = (b: Uint8Array) => {
 
 /** 不是 WAV 的字节：当成 24 kHz 16 位单声道 PCM 补头 */
 const bytesToAudio = (bytes: Uint8Array, rate = 24000): TtsAudio => {
-  const wav = RIFF(bytes) ? bytes : pcmToWav(bytes, rate);
+  let wav = RIFF(bytes) ? bytes : pcmToWav(bytes, rate);
+  // 文件头里的长度是占位值：16 位单声道就重写文件头，播放器才知道时长
+  if (RIFF(bytes)) {
+    try {
+      const p = pcmOf(bytes);
+      const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (v.getUint32(4, true) !== bytes.length - 8 || p.pcm.byteOffset + p.pcm.length !== bytes.byteOffset + bytes.length) wav = pcmToWav(p.pcm, p.rate);
+    } catch {
+      /* 不是 16 位单声道：原样用 */
+    }
+  }
   return { wav, ...wavInfo(wav) };
 };
 
@@ -301,9 +317,28 @@ const withRetry = async (fn: () => Promise<TtsAudio>, o: SynthOptions, fast: boo
   throw last;
 };
 
+const splitIds = (v?: string) => (v || '').split(/[,，;；\s]+/).map((x) => x.trim()).filter(Boolean);
+
+/** Gemini 预置声线 → 设置里填的声线 ID（同性别按序号取）；没填：Fish 用 default，其他接口原样 */
+export const mapVoice = (s: Pick<TtsSettings, 'baseUrl' | 'voiceIds'>, name: string, avoid: Set<string> = new Set()): string => {
+  const mi = VOICES.male.indexOf(name);
+  const fi = VOICES.female.indexOf(name);
+  const list = mi >= 0 ? splitIds(s.voiceIds?.m) : fi >= 0 ? splitIds(s.voiceIds?.f) : [];
+  if (!list.length) return isFish(baseOf(s)) ? 'default' : name;
+  const start = Math.max(mi, fi);
+  // 同一段对话里两个同性别的人尽量用不同的 ID
+  for (let k = 0; k < list.length; k++) {
+    const v = list[(start + k) % list.length];
+    if (!avoid.has(v)) return v;
+  }
+  return list[start % list.length];
+};
+
 /** OpenAI 兼容格式的单人一段：Gemini 模型把语气写成自然语言前缀（官方推荐的 “Say …: 文本” 写法） */
 const openAiBody = (s: TtsSettings, fmt: TtsFormat, turn: TtsTurn, voice: string) => {
-  const model = s.model.trim() || TTS_MODELS[0];
+  const fish = isFish(baseOf(s));
+  const raw = s.model.trim();
+  const model = fish ? (!raw || /gemini/i.test(raw) ? FISH_MODEL : raw) : raw || TTS_MODELS[0];
   const text = turn.style && /gemini/i.test(model) ? `Say the following (${turn.style}): ${turn.text.trim()}` : turn.text.trim();
   return fmt === 'openai-chat'
     ? { model, modalities: ['text', 'audio'], audio: { voice, format: 'wav' }, messages: [{ role: 'user', content: text }], stream: false }
@@ -324,7 +359,8 @@ const pcmOf = (wav: Uint8Array): { pcm: Uint8Array; rate: number } => {
       ok = v.getUint16(o + 10, true) === 1 && v.getUint16(o + 22, true) === 16;
     } else if (id === 'data') {
       if (!ok) throw new TtsError('无法拼接音频（需 16 位单声道）');
-      return { pcm: wav.subarray(o + 8, o + 8 + Math.min(size, wav.length - o - 8)), rate };
+      const len = size && size <= wav.length - o - 8 ? size : wav.length - o - 8;
+      return { pcm: wav.subarray(o + 8, o + 8 + len), rate };
     }
     o += 8 + size + (size % 2);
   }
@@ -362,12 +398,17 @@ const synthFormat = async (s: TtsSettings, fmt: TtsFormat, req: TtsRequest, o: S
   const turns = req.turns.filter((t) => t.text.trim());
   if (!turns.length) throw new TtsError('没有要朗读的文字');
   if (typeof req.voice === 'string') {
-    const voice = req.voice;
+    const voice = mapVoice(s, req.voice);
     // 单人多段：合成一段（段间用换行），减少请求数
     const joined: TtsTurn = { text: turns.map((t) => t.text.trim()).join('\n'), style: turns[0].style };
     return withRetry(() => post(s, fmt, openAiBody(s, fmt, joined, voice), o), o, fast);
   }
-  const voices = req.voice;
+  const voices: Record<string, string> = {};
+  const used = new Set<string>();
+  for (const [spk, name] of Object.entries(req.voice)) {
+    voices[spk] = mapVoice(s, name, used);
+    used.add(voices[spk]);
+  }
   for (const t of turns) if (!t.speaker || !voices[t.speaker]) throw new TtsError(`第 ${turns.indexOf(t) + 1} 段没有对应的说话人`);
   // 双人：逐句合成（最多 3 句并发），再按顺序拼接
   const out: TtsAudio[] = new Array(turns.length);
@@ -383,7 +424,7 @@ const synthFormat = async (s: TtsSettings, fmt: TtsFormat, req: TtsRequest, o: S
 export const synthesize = async (s: TtsSettings, req: TtsRequest, o: SynthOptions = {}): Promise<TtsAudio> => {
   if (!s.apiKey.trim()) throw new TtsError(s.via === 'own' ? '未填写语音接口的 Key' : '未配置 AI 接口');
   const pinned = s.format && s.format !== 'auto' ? s.format : null;
-  const order: TtsFormat[] = pinned ? [pinned] : isGoogle(baseOf(s)) ? ['gemini'] : [...new Set([s.detected || 'gemini', 'gemini', 'openai-chat', 'openai-speech'] as TtsFormat[])];
+  const order: TtsFormat[] = pinned ? [pinned] : isGoogle(baseOf(s)) ? ['gemini'] : isFish(baseOf(s)) ? ['openai-speech'] : [...new Set([s.detected || 'gemini', 'gemini', 'openai-chat', 'openai-speech'] as TtsFormat[])];
   const errs: string[] = [];
   for (const f of order) {
     try {

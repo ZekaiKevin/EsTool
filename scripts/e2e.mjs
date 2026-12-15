@@ -821,8 +821,33 @@ const run = async () => {
   const relaySaved = await S(() => window.__xiyu.store.settings.tts);
   assert(relaySaved.via === 'ai' && relaySaved.detected === 'openai-chat', `没记住识别出的格式：${JSON.stringify({ via: relaySaved.via, detected: relaySaved.detected })}`);
 
-  log('听力语音：单独填 Key 和地址（模拟 Gemini 原生接口）');
+  log('听力语音：Fish Audio（走 /compat 的 OpenAI 语音接口，声线换成填的 ID，流式 WAV）');
   await page.getByRole('radiogroup', { name: '语音接口' }).getByRole('radio', { name: '单独设置' }).click();
+  const fishReqs = [];
+  await page.route('https://api.fish.audio/**', async (route) => {
+    const req = route.request();
+    fishReqs.push({ url: req.url(), auth: req.headers()['authorization'], body: JSON.parse(req.postData() || '{}') });
+    const n = 44100 * 0.4 * 2;
+    const b = Buffer.alloc(44 + n);
+    b.write('RIFF', 0); b.writeUInt32LE(0xffffffff, 4); b.write('WAVE', 8); b.write('fmt ', 12);
+    b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+    b.write('data', 36); b.writeUInt32LE(0xffffffff, 40);
+    await route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: b });
+  });
+  await page.fill('#tts-key', 'fish-e2e');
+  await page.getByPlaceholder('Google 官方接口').fill('https://api.fish.audio');
+  assert(await page.locator('input[list=tts-models]').inputValue() === 'fish-audio/s2.1-pro', '填了 Fish 地址后模型名没换');
+  await page.getByTestId('voice-m').fill('m-voice-1, m-voice-2');
+  await page.getByTestId('voice-f').fill('f-voice-1');
+  await page.getByRole('button', { name: '试听对话' }).click();
+  await page.waitForSelector('text=/试听成功 · OpenAI 语音接口/');
+  const fv = fishReqs.map((r) => r.body.voice);
+  assert(fishReqs.length === 3 && fishReqs.every((r) => r.url === 'https://api.fish.audio/compat/v1/audio/speech' && r.auth === 'Bearer fish-e2e' && r.body.model === 'fish-audio/s2.1-pro') && fv[0] === fv[2] && /^m-voice-/.test(fv[0]) && fv[1] === 'f-voice-1', `Fish 请求不对：${JSON.stringify(fishReqs.map((r) => [r.url, r.body.model, r.body.voice]))}`);
+  await page.getByTestId('voice-f').scrollIntoViewIfNeeded();
+  await shot('15a1-tts-fish');
+  await page.unroute('https://api.fish.audio/**');
+
+  log('听力语音：单独填 Key 和地址（模拟 Gemini 原生接口）');
   const ttsBodies = [];
   await page.route('https://tts.mock.test/**', async (route) => {
     const req = route.request();
