@@ -13,7 +13,7 @@ import { setLookupBlocked } from '../dict/LookupLayer';
 import { goListen } from '../listen/ListenPage';
 import { Wave } from '../listen/ListenExam';
 import { PHASE_LABEL, stepsOf, useSequence, type SeqPhase } from './sequence';
-import { answeredOf, entryOf, gotoPart, loadFinal, markPlayed, partReady, retryPrepare, setDc, setMc, setTy, submitFinal, useFinal, type FinalRun } from './run';
+import { answeredOf, entryOf, gotoPart, loadFinal, markPlayed, partReady, resynthClip, retryPrepare, setDc, setMc, setTy, submitFinal, useFinal, type FinalRun } from './run';
 
 const useClock = (from: number) => {
   const [now, setNow] = useState(Date.now());
@@ -66,10 +66,16 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
   const played = r.played.includes(part);
   const last = r.part === r.parts.length - 1;
   const steps = useMemo(() => stepsOf(c, part, r.mode), [c, part, r.mode]);
+  const [bad, setBad] = useState<string | null>(null);
+  const [fixed, setFixed] = useState(false);
   const p = useSequence({
     entryId: e.id,
     steps,
     seconds: e.audio,
+    onClipError: (id) => {
+      setBad(id);
+      setFixed(false);
+    },
     onDone: () => {
       if (!exam) return;
       markPlayed(part);
@@ -193,6 +199,29 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
   };
   const ghost = 'press min-h-10 cursor-pointer rounded-[10px] border border-hero-track px-3.5 text-sm hover:bg-hero-track';
   const controls = () => {
+    if (bad) {
+      return (
+        <div className="flex flex-wrap items-center gap-3 border-t border-hero-track pt-3" data-testid="clip-error">
+          <span className="text-[13px] text-hero-ink-2">{fixed ? '已重新合成' : '这段录音无法播放'}</span>
+          {fixed ? (
+            <button
+              type="button"
+              onClick={() => {
+                setBad(null);
+                p.resume();
+              }}
+              className="press ml-auto min-h-10 cursor-pointer rounded-[10px] bg-hero-ink px-4 text-sm font-bold text-hero hover:opacity-90"
+            >
+              继续
+            </button>
+          ) : (
+            <button type="button" onClick={() => void resynthClip(bad).then((ok) => setFixed(ok))} className="press ml-auto min-h-10 cursor-pointer rounded-[10px] bg-hero-ink px-4 text-sm font-bold text-hero hover:opacity-90">
+              重新合成
+            </button>
+          )}
+        </div>
+      );
+    }
     if (p.phase === 'idle' && !(exam && played)) {
       return (
         <button type="button" onClick={() => p.start()} className="press min-h-12 cursor-pointer rounded-[14px] bg-hero-ink text-[15px] font-bold text-hero hover:opacity-90">

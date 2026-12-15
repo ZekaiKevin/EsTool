@@ -48,7 +48,7 @@ interface St {
   paused: boolean;
 }
 
-export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record<string, number>; onDone: () => void }) => {
+export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record<string, number>; onDone: () => void; onClipError?: (clipId: string) => void }) => {
   const [st, setSt] = useState<St>({ i: 0, phase: 'idle', t0: 0, dur: 0, paused: false });
   const [slow, setSlow] = useState(false);
   const [, setTick] = useState(0);
@@ -77,7 +77,16 @@ export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record
         for (const id of step.clips!) {
           if (!alive()) return;
           const c = await finalClipUrl(entryId, id);
-          if (c && alive()) await playOne(c.url, rate, alive);
+          const ok = c ? alive() && (await playOne(c.url, rate, alive)) : false;
+          if (!alive()) return;
+          if (!ok) {
+            // 录音缺了或放不出来：停在这一步，等重新合成后从这里继续
+            token.current++;
+            stopAudio();
+            setSt((s) => ({ ...s, paused: true }));
+            optsRef.current.onClipError?.(id);
+            return;
+          }
         }
         if (alive()) go(i + 1);
       })();

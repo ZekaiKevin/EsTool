@@ -304,6 +304,17 @@ class BankStore {
       this.emit();
     }
   }
+  /** 删掉录音（重新合成用）；不给 segIds 就删这一条的全部录音 */
+  async dropClips(id: string, segIds?: string[]) {
+    const e = this.entries.get(id);
+    if (!e || (e.kind !== 'listen' && e.kind !== 'final')) return;
+    const ids = segIds ?? Object.keys(e.audio);
+    for (const s of ids) await bankDelete('audio', clipKeyOf(id, s)).catch(() => {});
+    const audio = { ...e.audio };
+    for (const s of ids) delete audio[s];
+    this.put({ ...e, audio });
+    this.emit();
+  }
   getClip(id: string, segId: string) {
     return bankGet<BankClip>('audio', clipKeyOf(id, segId));
   }

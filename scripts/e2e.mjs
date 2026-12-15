@@ -1020,6 +1020,33 @@ const run = async () => {
   await page.getByRole('button', { name: '回到听力' }).click();
   await page.waitForSelector('text=录音已合成');
   await shot('19n-final-start-after');
+
+  log('期末听力：重新合成一套的录音；练习中某段录音坏了 → 停下 → 重新合成这段 → 继续');
+  await page.getByRole('button', { name: '重新合成', exact: true }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: '重新合成' }).click();
+  await page.waitForSelector('text=首次需合成录音');
+  assert(Object.keys(await S(() => window.__xiyu.bank.get('f:es3-4').audio)).length === 0, '重新合成应删掉这一套的录音');
+  await page.getByRole('radio', { name: '练习' }).click();
+  const before = ttsBodies.length;
+  await page.getByRole('button', { name: /开始第 4 套/ }).click();
+  await page.getByRole('button', { name: '开始播放' }).waitFor({ timeout: 30000 });
+  assert(ttsBodies.length - before >= 2, '删掉后应重新合成');
+  const seg0 = set4.mc.segments[0].id;
+  // 弄坏第一段录音：放不出来
+  await S((id) => window.__xiyu.bank.putClip('f:es3-4', id, { wav: new Uint8Array(64).fill(7), seconds: 3 }), seg0);
+  await page.getByRole('button', { name: '开始播放' }).click();
+  await page.getByTestId('clip-error').waitFor({ timeout: 30000 });
+  await page.waitForSelector('text=这段录音无法播放');
+  await shot('19o-final-clip-error');
+  const before2 = ttsBodies.length;
+  await page.getByTestId('clip-error').getByRole('button', { name: '重新合成' }).click();
+  await page.waitForSelector('text=已重新合成', { timeout: 30000 });
+  assert(ttsBodies.length - before2 === 1, `只应重新合成坏掉的这一段：${ttsBodies.length - before2}`);
+  await page.getByRole('button', { name: '继续' }).click();
+  await page.getByRole('button', { name: /重听这段/ }).waitFor({ timeout: 10000 });
+  assert(await page.getByTestId('clip-error').count() === 0, '继续后提示应消失');
+  await page.getByRole('button', { name: '离开' }).click();
+  await page.getByRole('radiogroup', { name: '卷种' }).waitFor();
   await page.getByRole('radiogroup', { name: '卷种' }).getByRole('radio', { name: 'DELE' }).click();
   await page.getByRole('radio', { name: /^A2/ }).waitFor();
 

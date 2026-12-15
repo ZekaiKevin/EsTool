@@ -12,7 +12,7 @@ import { Pills } from '../listen/ListenStart';
 import { useBank } from '../bank/SourceCard';
 import { PARTS, formOf, pointsOf, type FinalMode, type FinalPart } from '../../lib/final/model';
 import { fmtScore } from '../../lib/final/grade';
-import { answeredOf, discardFinal, finalEntries, finalSessions, loadFinal, missingClips, startFinal, ttsConfigError, useFinal } from './run';
+import { answeredOf, discardFinal, finalEntries, finalSessions, loadFinal, missingClips, resynthSet, startFinal, ttsConfigError, useFinal } from './run';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -218,6 +218,17 @@ export const FinalStart = () => {
                 <path d="M15.5 8.5a5 5 0 0 1 0 7" />
               </svg>
               {missingClips(cur, parts).length ? '首次需合成录音' : '录音已合成'}
+              {Object.keys(cur.audio).length > 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (await confirmDialog({ title: `重新合成第 ${cur.set} 套的录音？`, body: '已合成的录音会删除。', confirmText: '重新合成' })) await resynthSet(cur.id);
+                  }}
+                  className="press ml-auto cursor-pointer rounded-md px-1.5 py-0.5 font-semibold text-hero-ink underline-offset-2 hover:underline"
+                >
+                  重新合成
+                </button>
+              )}
             </span>
           )}
           <button

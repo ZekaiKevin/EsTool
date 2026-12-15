@@ -107,6 +107,12 @@ const segVoices = (seg: Segment) => {
 };
 
 /** 一段录音的合成请求 */
+/** 接口偶尔只回一小截（或空白）：按字数估个下限（每秒 6 个词已经很快了），比这还短算失败 */
+export const clipTooShort = (req: TtsRequest, seconds: number) => {
+  const words = req.turns.reduce((n, t) => n + t.text.split(/\s+/).filter(Boolean).length, 0);
+  return seconds < Math.max(0.5, words / 6);
+};
+
 export const finalTtsRequest = (c: FinalContent, clipId: string): TtsRequest => {
   const seg = c.mc.segments.find((s) => s.id === clipId);
   if (seg) {

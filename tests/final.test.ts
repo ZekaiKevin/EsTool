@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DC_FULL, chunkSpeech, clipsOf, finalTtsRequest, normalizeFinalContent, type FinalContent } from '../src/lib/final/model';
+import { DC_FULL, chunkSpeech, clipsOf, finalTtsRequest, normalizeFinalContent, type FinalContent, clipTooShort } from '../src/lib/final/model';
 import { gradeDictado, tokenize } from '../src/lib/final/dictado';
 import { gradeFinal, tyPending, withTyScore } from '../src/lib/final/grade';
 import { parseTy } from '../src/lib/final/prompt';
@@ -156,4 +156,12 @@ test('听译批改结果：分数限制在 0–2，按 0.5 取整', () => {
   assert.deepEqual(parseTy({ score: 3, comment: ' 好 ' }), { score: 2, comment: '好' });
   assert.deepEqual(parseTy({ score: 1.3 }), { score: 1.5, comment: '' });
   assert.equal(parseTy({ comment: 'x' }), null);
+});
+
+test('录音过短算失败：按字数估下限', () => {
+  const req = { voice: 'Kore', turns: [{ text: Array(60).fill('palabra').join(' ') }] };
+  assert.equal(clipTooShort(req, 3), true);
+  assert.equal(clipTooShort(req, 10), false);
+  assert.equal(clipTooShort({ voice: 'Kore', turns: [{ text: 'Hola' }] }, 0.3), true);
+  assert.equal(clipTooShort({ voice: 'Kore', turns: [{ text: 'Hola' }] }, 0.8), false);
 });

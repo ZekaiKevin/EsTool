@@ -8,10 +8,11 @@ import { store } from '../../lib/db/store';
 import type { Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
 import { effectiveTts, synthesize, type TtsFormat } from '../../lib/tts/gemini';
+import { TIME_SCALE } from '../listen/player';
 import { bank } from '../../lib/bank/store';
 import type { FinalEntry } from '../../lib/bank/model';
 import { idbDelete, idbGet, idbPut } from '../../lib/listen/storage';
-import { clipsOf, finalTtsRequest, partSpec, type FinalMode, type FinalPart } from '../../lib/final/model';
+import { clipTooShort, clipsOf, finalTtsRequest, partSpec, type FinalMode, type FinalPart } from '../../lib/final/model';
 import { gradeFinal, fmtScore, withTyScore, type FinalAnswers, type FinalResult } from '../../lib/final/grade';
 import { TY_SYSTEM, buildTyPrompt, parseTy } from '../../lib/final/prompt';
 import { VERIFY_TEMPERATURE, limiter } from '../grammar/engine';
@@ -123,9 +124,9 @@ const prepare = async () => {
   const id = run.id;
   const e = entryOf(run);
   if (!e) return patch({ note: '题库里找不到这一套' });
-  // 已经在题库里的（别的卷子刚合成的）直接算好
+  // 已经在题库里的（别的卷子刚合成的）直接算好；题库里没有了的（删掉重合成）重新排队
   const clips = { ...run.clips };
-  for (const k of Object.keys(clips)) if (k in e.audio) clips[k] = 'done';
+  for (const k of Object.keys(clips)) clips[k] = k in e.audio ? 'done' : clips[k] === 'done' ? 'pending' : clips[k];
   const todo = Object.keys(clips).filter((k) => clips[k] !== 'done');
   patch({ clips: Object.fromEntries(Object.entries(clips).map(([k, v]) => [k, v === 'busy' || v === 'error' ? 'pending' : v])), note: '' });
   if (!todo.length) return;
@@ -144,10 +145,13 @@ const prepare = async () => {
         if (run?.id !== id || failed || signal.aborted) return;
         patch({ clips: { ...run!.clips, [clip]: 'busy' } });
         try {
-          const a = await synthesize(tts, finalTtsRequest(e.content, clip), {
+          const req = finalTtsRequest(e.content, clip);
+          const a = await synthesize(tts, req, {
             signal,
             onFormat: (f: TtsFormat) => store.updateSettings({ tts: { detected: f } }),
           });
+          // 端到端测试的模拟录音长度是固定的，不查
+          if (TIME_SCALE === 1 && clipTooShort(req, a.seconds)) throw new Error(`录音过短（${a.seconds.toFixed(1)} 秒）`);
           await bank.putClip(e.id, clip, { wav: a.wav, seconds: a.seconds });
           if (run?.id === id) patch({ clips: { ...run.clips, [clip]: 'done' } });
         } catch (x) {
@@ -162,6 +166,33 @@ const prepare = async () => {
   if (failed && run?.id === id) patch({ note: failed });
 };
 export const retryPrepare = () => void prepare();
+
+const forgetUrls = (entryId: string, clipIds?: string[]) => {
+  for (const k of [...urls.keys()]) {
+    const [eid, cid] = [k.slice(0, k.lastIndexOf('/')), k.slice(k.lastIndexOf('/') + 1)];
+    if (eid !== entryId || (clipIds && !clipIds.includes(cid))) continue;
+    void urls.get(k)!.then((u) => u && URL.revokeObjectURL(u.url));
+    urls.delete(k);
+  }
+};
+
+/** 考试中某段录音放不出来：删掉这段，重新合成 */
+export const resynthClip = async (clipId: string) => {
+  if (!run) return false;
+  const e = entryOf(run);
+  if (!e) return false;
+  await bank.dropClips(e.id, [clipId]);
+  forgetUrls(e.id, [clipId]);
+  if (run) patch({ clips: { ...run.clips, [clipId]: 'pending' }, note: '' });
+  await prepare();
+  return !!run && run.clips[clipId] === 'done';
+};
+
+/** 开始页：删掉一套的全部录音，下次开始时重新合成 */
+export const resynthSet = async (entryId: string) => {
+  await bank.dropClips(entryId);
+  forgetUrls(entryId);
+};
 
 // 录音地址：按题库条目 + 段缓存
 const urls = new Map<string, Promise<{ url: string; seconds: number } | null>>();

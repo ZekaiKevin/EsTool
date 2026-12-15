@@ -35,18 +35,19 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const TIME_SCALE = typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search) ? 0.02 : 1;
 
 /** 放一个音频，放完（或被打断、出错）返回 */
+/** 放一段；false = 录音坏了（解码失败）放不出来 */
 export const playOne = (url: string, rate: () => number, alive: () => boolean) => {
   const a = audio();
-  if (!a) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    const done = () => {
+  if (!a) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    const done = (ok = true) => {
       a.onended = null;
       a.onerror = null;
       clearInterval(watch);
-      resolve();
+      resolve(ok);
     };
-    a.onended = done;
-    a.onerror = done;
+    a.onended = () => done();
+    a.onerror = () => done(!alive());
     // 被打断（token 变了）也要结束等待
     const watch = setInterval(() => {
       if (!alive()) {
@@ -56,7 +57,7 @@ export const playOne = (url: string, rate: () => number, alive: () => boolean) =
     }, 120);
     a.src = url;
     a.playbackRate = rate();
-    void a.play().catch(done);
+    void a.play().catch((x: Error) => done(x?.name !== 'NotSupportedError'));
   });
 };
 /** 播放中改速度 */
