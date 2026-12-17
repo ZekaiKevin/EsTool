@@ -1264,6 +1264,80 @@ const run = async () => {
   assert(tabsFit, '手机上错题类型应一行放下');
   await page.setViewportSize({ width: 1440, height: 960 });
 
+  log('翻译 · 课内：导入课后翻译，选课次，自己对照（记住了 / 没记住）；AI 批改标出和课本不同的说法');
+  {
+    const BOOK = '现代西班牙语 第三册';
+    const courseFile = {
+      format: 'xiyu-bank', version: 1, kind: 'course', book: BOOK,
+      entries: [
+        { lesson: 1, no: 1, zh: '他昨天没来上课。', es: 'Ayer no vino a clase.', ref: 'book' },
+        { lesson: 1, no: 2, zh: '我们明天见。', es: 'Nos vemos mañana.', ref: 'book' },
+        { lesson: 2, no: 1, zh: '要是你早点告诉我，我就去车站接你了。', es: 'Si me lo hubieras dicho antes, habría ido a la estación a buscarte.', ref: 'book', alt: ['Si me lo hubieras dicho antes, habría ido a buscarte a la estación.'], note: '与过去事实相反的条件句' },
+        { lesson: 2, no: 2, zh: '我希望你能来。', es: 'Espero que puedas venir.', ref: 'teacher' },
+        { lesson: 3, no: 1, zh: '这本书很有意思。', es: 'Este libro es muy interesante.', ref: 'ai' },
+        { lesson: 3, no: 2, zh: '', es: '缺中文，跳过' },
+      ],
+    };
+    await page.goto(`${url}#/settings`);
+    await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(courseFile)) });
+    await page.waitForSelector('text=/已导入 5 题/');
+    await page.goto(`${url}#/translate`);
+    await page.getByRole('radio', { name: '课内' }).click();
+    await page.waitForSelector('text=现代西班牙语 第三册');
+    await page.getByRole('checkbox', { name: /第 1 课/ }).click();
+    await page.getByRole('checkbox', { name: /第 2 课/ }).click();
+    await page.getByRole('radio', { name: /自己对照/ }).click();
+    await page.getByRole('radiogroup', { name: '题量' }).getByRole('radio', { name: '全部' }).click();
+    await page.waitForSelector('text=第 1、2 课');
+    await shot('23f-course-start');
+    await page.getByRole('button', { name: /开始 4 句/ }).first().click();
+    await page.waitForSelector('text=第 1 课 · 第 1 句');
+    await page.fill('#trans-answer', 'Ayer no vino.');
+    await page.getByRole('button', { name: '对照', exact: true }).click();
+    await page.waitForSelector('section[aria-label="对照课本"]');
+    assert(await page.locator('section[aria-label="对照课本"] ins').count() > 0, '对照课本应标出课本多出来的部分');
+    await page.waitForTimeout(400);
+    await shot('23g-course-reveal');
+    await page.keyboard.press('2');
+    await page.waitForSelector('section[aria-label="批改"] >> text=记住了');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('text=第 1 课 · 第 2 句');
+    await page.getByRole('button', { name: '对照', exact: true }).click();
+    await page.waitForSelector('section[aria-label="对照课本"] >> text=没写');
+    await page.keyboard.press('1');
+    await page.waitForSelector('section[aria-label="批改"] >> text=没记住');
+    await page.getByRole('button', { name: '结束练习' }).click();
+    await page.waitForSelector('text=逐题复盘');
+    await page.waitForSelector('text=重练这组没过关的 1 句');
+    await page.waitForTimeout(800);
+    await shot('23h-course-report');
+    const cs = await S(() => window.__xiyu.store.sessions.find((x) => x.translate?.course));
+    assert(cs && cs.right === 1 && cs.total === 2 && /课内翻译 · 第 1、2 课/.test(cs.title), `课内成绩不对：${JSON.stringify(cs && { right: cs.right, total: cs.total, title: cs.title })}`);
+    const att = await S((b) => ['1:1', '1:2'].map((k) => window.__xiyu.bank.get(`c:${b}:${k}`).attempts.map((a) => a.right)), BOOK);
+    assert(JSON.stringify(att) === '[[1],[0]]', `课内作答记录不对：${JSON.stringify(att)}`);
+    // AI 批改：第 2 课没做对的
+    await page.goto(`${url}#/translate`);
+    await page.waitForSelector('text=现代西班牙语 第三册');
+    const tile1 = await page.getByRole('checkbox', { name: /第 1 课/ }).textContent();
+    assert(/1\/2/.test(tile1), `第 1 课应显示做对 1/2：${tile1}`);
+    await page.getByRole('checkbox', { name: /第 1 课/ }).click();
+    await page.getByRole('radio', { name: /AI 批改/ }).click();
+    await page.getByRole('button', { name: /开始 2 句/ }).first().click();
+    await page.waitForSelector('text=第 2 课 · 第 1 句');
+    await page.fill('#trans-answer', 'Si me lo hubieras dicho antes, habría ido a la estación a recogerte.');
+    await page.keyboard.press('Control+Enter');
+    await page.waitForSelector('section[aria-label="批改"] >> text=9.5', { timeout: 15000 });
+    await page.waitForSelector('section[aria-label="批改"] >> text=和课本不同');
+    await page.waitForSelector('section[aria-label="批改"] >> text=课本译文');
+    await page.waitForTimeout(400);
+    await shot('23i-course-ai');
+    await page.getByRole('button', { name: '结束练习' }).click();
+    await page.waitForSelector('text=逐题复盘');
+    await page.goto(`${url}#/translate`);
+    await page.getByRole('radio', { name: '专四 / 专八' }).click();
+    await page.waitForSelector('text=重练未过关的 2 题');
+  }
+
   log('题库：出过的题都在（出题模型、作答记录、旧题补入），筛选、预览、勾选两题直接练（不调 AI）');
   const qb = await S(() => {
     const all = [...window.__xiyu.bank.entries.values()];
@@ -1404,7 +1478,7 @@ const run = async () => {
     const fin = rec?.dirs.get('f_es3-4');
     return { files: [...d.files.keys()].sort(), audioDirs: rec ? rec.dirs.size : 0, clip: first ? [...first.files.keys()][0] : '', grammar: JSON.parse(d.files.get('语法.json') || '{}').entries?.length || 0, finalSets: JSON.parse(d.files.get('期末听力.json') || '{}').entries?.length || 0, finalClips: fin ? fin.files.size : 0 };
   });
-  assert(bankArch.files.join() === '听力.json,期末听力.json,期末语法.json,翻译.json,语法.json,阅读.json' && bankArch.audioDirs >= 5 && /\.ogg$/.test(bankArch.clip) && bankArch.grammar > 0 && bankArch.finalSets === 6 && bankArch.finalClips === 25, `存档里的题库不对：${JSON.stringify(bankArch)}`);
+  assert(bankArch.files.join() === '听力.json,期末听力.json,期末语法.json,翻译.json,语法.json,课内翻译.json,阅读.json' && bankArch.audioDirs >= 5 && /\.ogg$/.test(bankArch.clip) && bankArch.grammar > 0 && bankArch.finalSets === 6 && bankArch.finalClips === 25, `存档里的题库不对：${JSON.stringify(bankArch)}`);
   log(`  题库：${bankArch.files.join('、')}，录音 ${bankArch.audioDirs} 个文件夹`);
   assert(arch.backups.length === 1 && /^西语助手备份-\d{4}-\d{2}-\d{2}\.json$/.test(arch.backups[0]) && arch.backup.app === 'xiyu-assistant' && arch.backup.sessions.length >= 6, `备份文件不对：${JSON.stringify(arch.backups)}`);
   assert(arch.recNames.length >= 1 && /# \d{4} 年 \d+ 月 · 练习记录/.test(arch.rec) && arch.rec.includes('阅读') && arch.rec.includes('做错'), `练习记录不对：${arch.rec.slice(0, 200)}`);
@@ -1429,7 +1503,7 @@ const run = async () => {
   await page.reload();
   await page.waitForSelector('text=Buen');
   const persisted = await S(() => ({ sessions: window.__xiyu.store.sessions.length, libs: window.__xiyu.store.libraries.length }));
-  assert(persisted.sessions === 10 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
+  assert(persisted.sessions === 12 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
   await page.goto(`${url}#/settings`);
   await page.waitForSelector('#dict-section >> text=重新导入');
   await page.waitForTimeout(600);

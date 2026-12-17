@@ -5,7 +5,6 @@ import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Button, Card, Kbd, Notice, confirmDialog } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { PageHeader } from '../common';
 import { CheckChip, useEnterToStart } from '../setupParts';
 import { Pills } from '../listen/ListenStart';
 import { Spark } from '../read/ReadStart';
@@ -26,7 +25,9 @@ const fmtDate = (t: number) => {
 
 export const TranslateStart = () => {
   const p = useSettings().translate;
-  const running = useTrans();
+  const active = useTrans();
+  // 另一个分页的练习不在这里“继续”，开始新的时一样要确认
+  const running = !!active && !active.course ? active : null;
   const aside = useRef<HTMLElement>(null);
   useSyncExternalStore(bankStore.subscribe, bankStore.version);
   useEffect(() => {
@@ -48,10 +49,11 @@ export const TranslateStart = () => {
   const n = src.mode === 'bank' ? take : p.count;
   const empty = src.mode === 'bank' && !take;
   const doneN = running ? running.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
+  const activeDone = active ? active.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
 
   const go = async (useRedo: boolean) => {
     if (configErr || (!useRedo && empty)) return;
-    if (running && doneN && !(await confirmDialog({ title: '放弃这组练习？', body: `已做的 ${doneN} 题不会保存。`, confirmText: '放弃' }))) return;
+    if (active && activeDone && !(await confirmDialog({ title: '放弃这组练习？', body: `已做的 ${activeDone} 题不会保存。`, confirmText: '放弃' }))) return;
     await discardTrans();
     startTranslate(p, useRedo ? redo : undefined);
     navigate('/translate/quiz');
@@ -61,7 +63,6 @@ export const TranslateStart = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="翻译" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
           <Card as="section" aria-label="方向" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">

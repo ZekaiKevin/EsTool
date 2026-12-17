@@ -67,6 +67,7 @@ const paperOf = (e: BankEntry) => {
   if (e.kind === 'listen') return `DELE ${e.level}`;
   if (e.kind === 'read') return READ_PAPERS[e.paper]?.name || e.paper;
   if (e.kind === 'final' || e.kind === 'fgram') return '期末';
+  if (e.kind === 'course') return '课内';
   return e.s.level === 8 ? '专八' : '专四';
 };
 
@@ -77,6 +78,7 @@ const textOf = (e: BankEntry) => {
   if (e.kind === 'read') return e.content.texts.map((t) => `${t.title} ${plainBody(t.body)}`).join(' ');
   if (e.kind === 'final') return e.content.titles?.join(' ') || `第 ${e.set} 套`;
   if (e.kind === 'fgram') return [...e.content.prep, ...e.content.mix].map((it) => it.text).join(' ');
+  if (e.kind === 'course') return `${e.zh} ${e.es}`;
   return `${e.s.src} ${e.s.ref}`;
 };
 
@@ -92,6 +94,7 @@ const tagsOf = (e: BankEntry): string[] => {
     return [spec ? `${spec.no} ${spec.name}` : e.task, `${e.content.qs.length} 小题`];
   }
   if (e.kind === 'final' || e.kind === 'fgram') return [`第 ${e.set} 套`];
+  if (e.kind === 'course') return [`第 ${e.lesson} 课 · 第 ${e.no} 句`];
   return [DIR_LABEL[e.s.dir], e.s.topic].filter(Boolean);
 };
 
@@ -124,6 +127,7 @@ const stemOf = (e: BankEntry): ReactNode => {
   if (e.kind === 'listen') return plainText(e.content.segments[0]?.turns[0]?.text || '');
   if (e.kind === 'read') return e.content.texts[0]?.title || plainBody(e.content.texts[0]?.body || '').slice(0, 160);
   if (e.kind === 'final' || e.kind === 'fgram') return `第 ${e.set} 套`;
+  if (e.kind === 'course') return e.zh;
   return e.s.src;
 };
 
@@ -328,7 +332,7 @@ const Body = ({ e }: { e: BankEntry }) => {
       </>
     );
   }
-  if (e.kind === 'final' || e.kind === 'fgram') return null;
+  if (e.kind === 'final' || e.kind === 'fgram' || e.kind === 'course') return null;
   const s = e.s;
   return (
     <>

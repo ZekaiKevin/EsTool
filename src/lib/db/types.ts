@@ -71,6 +71,21 @@ export interface TransPrefs {
   topics: string[];
   count: number;
   src?: SourcePref;
+  /** 翻译页的分页：专四 / 专八，或课内 */
+  tab?: 'exam' | 'course';
+  course?: CoursePrefs;
+}
+
+/** 课内翻译的选择 */
+export interface CoursePrefs {
+  /** 课本（导入了几本时） */
+  book: string;
+  lessons: number[];
+  scope: 'todo' | 'wrong' | 'all';
+  order: 'book' | 'shuffle';
+  grade: 'ai' | 'self';
+  /** 0 = 全部 */
+  count: number;
 }
 
 /** 阅读的选卷偏好 */

@@ -4,10 +4,10 @@
 import type { Item, Passage } from '../ai/model';
 import type { Accent, ListenLevel, TaskContent } from '../listen/model';
 import type { ReadContent, ReadPaper } from '../read/model';
-import type { TransSentence } from '../translate/model';
+import type { CourseRefFrom, TransSentence } from '../translate/model';
 import type { FinalContent } from '../final/model';
 
-export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans' | 'final' | 'fgram';
+export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans' | 'final' | 'fgram' | 'course';
 /** ai = AI 生成；article = 真实文章（挖空 / 取句）；book = 课本原句；import = 导入的句库 */
 export type BankSource = 'ai' | 'article' | 'book' | 'import';
 /** pass = 复核通过；none = 没复核（关了复核或复核请求出错）；split = 复核有分歧（两个答案都给分或标了存疑） */
@@ -117,7 +117,22 @@ export interface FinalGrammarContent {
   /** 综合：常用语、变位、选动词、选名词、语法 */
   mix: Item[];
 }
-export type BankEntry = GrammarEntry | PassageEntry | ListenEntry | ReadEntry | TransEntry | FinalEntry | FinalGrammarEntry;
+/** 课内翻译：课本课后的中译西，一句一条，只从导入文件来 */
+export interface CourseEntry extends BaseEntry {
+  kind: 'course';
+  book: string;
+  lesson: number;
+  /** 这一课课后第几句 */
+  no: number;
+  zh: string;
+  es: string;
+  alt?: string[];
+  /** 参考译文来源 */
+  ref: CourseRefFrom;
+  /** 考的要点 */
+  note?: string;
+}
+export type BankEntry = GrammarEntry | PassageEntry | ListenEntry | ReadEntry | TransEntry | FinalEntry | FinalGrammarEntry | CourseEntry;
 
 export const DAY = 86_400_000;
 /** 做对后多久才会再被挑中 */

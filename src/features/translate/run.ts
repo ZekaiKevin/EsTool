@@ -4,18 +4,20 @@ import { useSyncExternalStore } from 'react';
 import { explainAiError, streamChat } from '../../lib/ai/client';
 import { JsonObjectStream, splitThinking } from '../../lib/ai/questions';
 import { store } from '../../lib/db/store';
-import type { Session, TransPrefs } from '../../lib/db/types';
+import type { CoursePrefs, Session, TransPrefs } from '../../lib/db/types';
 import { newId } from '../../app/session';
 import { idbDelete, idbGet, idbPut } from '../../lib/listen/storage';
 import { GEN_SYSTEM, GRADE_SYSTEM, buildGenPrompt, buildGradePrompt, parseGenObject, parseGrade } from '../../lib/translate/prompt';
-import { DIR_LABEL, PASS, avgOf, type TransDir, type TransItem, type TransResult, type TransSentence } from '../../lib/translate/model';
+import { DIR_LABEL, PASS, avgOf, type TransDir, type TransGrade, type TransItem, type TransResult, type TransSentence } from '../../lib/translate/model';
 import { loadBank, markUsed, pickCorpusSentences, sourceOf } from '../../lib/translate/bank';
+import { lessonsLine, pickCourse, toSentence } from '../../lib/translate/course';
 import { bank } from '../../lib/bank/store';
 import { bankId, sourceOf as sourcePrefOf, spread, type SourcePref } from '../../lib/bank/model';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE } from '../grammar/engine';
 import { saveTransResults } from '../mistakes/saved';
 
-export type TState = 'todo' | 'grading' | 'graded' | 'skipped' | 'error';
+/** reveal = 课内“自己对照”：已经显示课本译文，等自己判 */
+export type TState = 'todo' | 'grading' | 'reveal' | 'graded' | 'skipped' | 'error';
 export interface TRunItem extends TransItem {
   state: TState;
   error?: string;
@@ -31,6 +33,8 @@ export interface TransRun {
   redo: boolean;
   /** 从题库页挑的 */
   fromBank?: boolean;
+  /** 课内翻译 */
+  course?: TransResult['course'];
 }
 
 const KEY = 'trans-current';
@@ -78,7 +82,9 @@ export const transConfigError = () => {
   return !ai.baseUrl.trim() || !ai.model.trim() || !ai.apiKey.trim() ? '未配置 AI 接口' : '';
 };
 
-export const transSessions = () => store.sessions.filter((s) => s.kind === 'translate' && s.translate);
+/** 专四 / 专八的翻译记录（课内的另算） */
+export const transSessions = () => store.sessions.filter((s) => s.kind === 'translate' && s.translate && !s.translate.course);
+export const courseSessions = () => store.sessions.filter((s) => s.kind === 'translate' && s.translate?.course);
 
 /** 最近做过的句子（出新题时避开） */
 const recentIds = () => new Set(transSessions().slice(0, 30).flatMap((s) => s.translate!.items.map((x) => x.s.id)));
@@ -210,6 +216,38 @@ export const startTranslate = (prefs: TransPrefs, redo?: TransSentence[], o: { f
   })();
 };
 
+/** 课内翻译：按课次、范围从题库挑；n = 0 全部。挑不到返回 false */
+export const startCourse = (c: CoursePrefs, prefs: TransPrefs, ids?: string[]) => {
+  const all = bank.list('course');
+  const list = ids ? ids.map((id) => all.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e) : pickCourse(all, { book: c.book, lessons: c.lessons, scope: c.scope, order: c.order, n: c.count });
+  if (!list.length) return false;
+  controller?.abort();
+  controller = new AbortController();
+  run = {
+    id: newId(),
+    prefs: { ...prefs, dir: 'zh-es', count: list.length },
+    items: list.map((e) => ({ s: toSentence(e), answer: '', grade: null, state: 'todo' as const })),
+    current: 0,
+    startedAt: Date.now(),
+    gen: 'done',
+    note: '',
+    redo: false,
+    course: { book: c.book, lessons: [...new Set(list.map((e) => e.lesson))].sort((a, b) => a - b), grade: c.grade },
+  };
+  emit();
+  return true;
+};
+
+/** 自己对照：先显示课本译文（没写也能看） */
+export const revealTrans = (i: number) => run && patchItem(run.id, i, { state: 'reveal' });
+/** 自己对照：记住了 / 没记住 */
+export const selfGrade = (i: number, ok: boolean) => {
+  if (!run) return;
+  const it = run.items[i];
+  const grade: TransGrade = { score: ok ? 10 : 0, points: it.s.points.map(() => ({ ok, note: '' })), errors: [], corrected: it.s.ref, comment: '', self: true };
+  animate('grade', () => patchItem(run!.id, i, { grade, state: 'graded' }));
+};
+
 // ------------------------------------------------------------------ 作答
 
 export const setTransAnswer = (i: number, answer: string) => {
@@ -268,15 +306,15 @@ export const finishTrans = async (): Promise<string | null> => {
   }
   const items: TransItem[] = done.map(({ s, answer, grade, flagged, state }) => ({ s, answer, grade, ...(flagged ? { flagged } : {}), ...(state === 'skipped' ? { skipped: true } : {}) }));
   const avg = avgOf(items);
-  const result: TransResult = { dir: r.prefs.dir, level: r.prefs.level, items, avg };
+  const result: TransResult = { dir: r.prefs.dir, level: r.prefs.level, items, avg, ...(r.course ? { course: r.course } : {}) };
   const dirLabel = r.prefs.dir === 'mix' ? '中西混合' : DIR_LABEL[r.prefs.dir];
   const passed = items.filter((x) => x.grade && x.grade.score >= PASS).length;
   const rec: Session = {
     id: r.id,
     t: Date.now(),
     kind: 'translate',
-    title: `句子翻译 · ${dirLabel}${r.redo ? ' · 重练' : r.fromBank ? ' · 题库' : ''}`,
-    subtitle: `${r.prefs.level === 8 ? '专八' : '专四'} · 平均 ${avg} 分`,
+    title: r.course ? `课内翻译 · ${lessonsLine(r.course.lessons)}` : `句子翻译 · ${dirLabel}${r.redo ? ' · 重练' : r.fromBank ? ' · 题库' : ''}`,
+    subtitle: r.course ? (r.course.grade === 'self' ? `自己对照 · 记住 ${passed}/${items.length}` : `平均 ${avg} 分`) : `${r.prefs.level === 8 ? '专八' : '专四'} · 平均 ${avg} 分`,
     total: items.length,
     right: passed,
     accent: 0,
@@ -288,9 +326,9 @@ export const finishTrans = async (): Promise<string | null> => {
       user: x.answer,
       verdict: x.grade && x.grade.score >= PASS ? 'right' : 'wrong',
       tag: x.s.topic,
-      note: x.grade ? `${x.grade.score} 分 · ${x.grade.comment}` : '跳过',
+      note: x.grade ? (x.grade.self ? (x.grade.score >= PASS ? '记住了' : '没记住') : `${x.grade.score} 分 · ${x.grade.comment}`) : '跳过',
     })),
-    compareKey: `translate:${r.prefs.dir}:${r.prefs.level}`,
+    compareKey: r.course ? `translate:course:${r.course.book}` : `translate:${r.prefs.dir}:${r.prefs.level}`,
     translate: result,
   };
   const now = Date.now();
@@ -298,12 +336,16 @@ export const finishTrans = async (): Promise<string | null> => {
     // 报告了“批改有问题”的不算一次作答
     if (x.flagged) continue;
     const score = x.grade ? x.grade.score : 0;
+    if (x.s.course) {
+      bank.record(x.s.id, { t: now, right: x.grade && score >= PASS ? 1 : 0, total: 1, score, input: x.answer, run: r.id });
+      continue;
+    }
     bank.addTrans(x.s, '');
     bank.record(bankId.trans(x.s.id), { t: now, right: x.grade && score >= PASS ? 1 : 0, total: 1, score, input: x.answer, run: r.id });
   }
   store.addSession(rec);
   saveTransResults(items, !!r.redo);
-  void markUsed(items.filter((x) => x.s.origin === 'bank').map((x) => x.s.id)).catch(() => {});
+  void markUsed(items.filter((x) => x.s.origin === 'bank' && !x.s.course).map((x) => x.s.id)).catch(() => {});
   run = null;
   subs.forEach((f) => f());
   await idbDelete('runs', KEY);

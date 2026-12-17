@@ -52,5 +52,7 @@ export const mockTransGrade = (prompt) => {
     corrected: good ? answer : half ? answer.replace(/recordabas/, 'hubieras recordado').replace(/olvidaría/, 'me habría olvidado de') : ref,
     score: good ? 9.5 : half ? 6 : 3,
     comment: good ? '很好，条件句的时态配合完全正确。' : '条件句里要用虚拟式过去完成时，主句用复合条件式。',
+    // 课内翻译：用了和课本不同、但也对的说法
+    ...(/课内翻译/.test(prompt) ? { variants: /recogerte/.test(answer) ? [{ yours: 'recogerte', book: 'buscarte' }] : [] } : {}),
   });
 };

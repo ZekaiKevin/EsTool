@@ -70,7 +70,29 @@ export const parseGenObject = (raw: unknown, dir: TransDir, level: TransLevel, o
   return s;
 };
 
+/** 课内翻译：课本 / 老师的译文是期末的标准答案；AI 翻的只当参考 */
+const buildCourseGradePrompt = (s: TransSentence, answer: string): string => {
+  const c = s.course!;
+  const std = c.from !== 'ai';
+  return `${GRADE_MARKER}课内翻译 · 中译西（${c.book} 第 ${c.lesson} 课课后第 ${c.no} 句${std ? '，期末会考课本原句' : ''}）
+原文：${s.src}
+${std ? `${c.from === 'teacher' ? '老师给的' : '课本'}译文（标准答案）` : '参考译文（课本没有，由 AI 翻译，只作参考）'}：${s.ref}${s.alt ? `\n也算对的译法：${s.alt}` : ''}${s.points.length ? `\n要点：\n${s.points.map((p, i) => `${i + 1}. ${p.k}`).join('\n')}` : ''}
+学生译文：${answer}
+
+【批改】
+- points：${s.points.length ? '按上面的顺序逐条判断学生是否做到（ok），note 一句中文说明。' : '没有要点，输出 []。'}
+- errors：真正的错误（语法、变位、用词、搭配、拼写、重音、标点），每个 {"wrong":"学生原文里的那段","right":"改成","why":"一句中文"}；没有就 []。
+- variants：${std ? '学生用了和标准答案不同、但本身正确的说法（同义词、语序、另一种结构），每个 {"yours":"学生的说法","book":"标准答案里的说法"}；不算错误，不要放进 errors；没有就 []。' : '输出 []。'}
+- corrected：在学生译文基础上做最小改动得到的正确译文（只改 errors，不改 variants）。
+- score：0–10 分，可以有 .5。意思准确、语法无误${std ? '、用了标准答案的关键结构' : ''} = 9–10；${std ? '没用标准答案里要考的关键结构（要点或明显的课文句型）扣 1–2 分；只是同义替换不扣分；' : ''}其他错误每处扣 0.5–1 分；意思错了不超过 4 分；没写或答非所问 0 分。
+- comment：一句中文总评，点出最该注意的一处。
+
+只输出一个 JSON 对象，不要代码块：
+{"points":[],"errors":[{"wrong":"…","right":"…","why":"…"}],"variants":[{"yours":"…","book":"…"}],"corrected":"…","score":0,"comment":"…"}`;
+};
+
 export const buildGradePrompt = (s: TransSentence, answer: string): string => {
+  if (s.course) return buildCourseGradePrompt(s, answer);
   const zhes = s.dir === 'zh-es';
   return `${GRADE_MARKER}${DIR_LABEL[s.dir]} · ${s.level === 8 ? '专八' : '专四'}
 原文：${s.src}
@@ -110,5 +132,12 @@ export const parseGrade = (raw: unknown, s: TransSentence, answer: string): Tran
   score = Math.max(0, Math.min(cap, score));
   if (!answer.trim()) score = 0;
   score = Math.round(score * 2) / 2;
-  return { score, points, errors, corrected: str(r.corrected) || answer, comment: str(r.comment) };
+  const g: TransGrade = { score, points, errors, corrected: str(r.corrected) || answer, comment: str(r.comment) };
+  if (s.course) {
+    const variants = (Array.isArray(r.variants) ? r.variants : [])
+      .map((v) => (v && typeof v === 'object' ? { yours: str((v as Record<string, unknown>).yours), book: str((v as Record<string, unknown>).book) } : null))
+      .filter((v): v is { yours: string; book: string } => !!v && !!v.yours && !!v.book && v.yours !== v.book);
+    if (variants.length) g.variants = variants;
+  }
+  return g;
 };

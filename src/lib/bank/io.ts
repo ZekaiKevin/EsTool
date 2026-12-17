@@ -7,13 +7,14 @@ import type { BankClip } from './storage';
 import type { BankEntry, BankKind } from './model';
 import { clipsOf, normalizeFinalContent, type FinalContent } from '../final/model';
 import { normalizeFinalGrammar } from '../ai/finalExam';
+import { normalizeCourseFile } from '../translate/course';
 
 const finalClipIds = (c: FinalContent) => [...clipsOf(c, 'mc'), ...clipsOf(c, 'ty'), ...clipsOf(c, 'dc')];
 
 export interface BankFile {
   format: 'xiyu-bank';
   version: 1;
-  kind: 'all' | 'grammar' | 'listen' | 'read' | 'trans' | 'final' | 'fgram';
+  kind: 'all' | 'grammar' | 'listen' | 'read' | 'trans' | 'final' | 'fgram' | 'course';
   exportedAt: string;
   entries: BankEntry[];
 }
@@ -26,6 +27,7 @@ export const BANK_FILES: { name: string; kind: BankFile['kind']; kinds: BankKind
   { name: '翻译.json', kind: 'trans', kinds: ['trans'] },
   { name: '期末听力.json', kind: 'final', kinds: ['final'] },
   { name: '期末语法.json', kind: 'fgram', kinds: ['fgram'] },
+  { name: '课内翻译.json', kind: 'course', kinds: ['course'] },
 ];
 
 export const bankFile = (kind: BankFile['kind'], entries: BankEntry[]): BankFile => ({ format: 'xiyu-bank', version: 1, kind, exportedAt: new Date().toISOString(), entries });
@@ -54,8 +56,26 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
         bad++;
         continue;
       }
+      // 课内翻译：Antigravity 整理的简单格式（或题库导出的完整条目）
+      if (data.kind === 'course') {
+        const c = normalizeCourseFile(data as unknown as { book?: unknown; entries?: unknown[] });
+        bad += c.bad;
+        const r = await bank.merge(c.entries);
+        added += r.added;
+        merged += r.merged;
+        continue;
+      }
       // 期末听力、期末语法：内容不对的整条跳过
       const entries = data.entries.filter((e) => {
+        if (e?.kind === 'course') {
+          const c = normalizeCourseFile({ entries: [e] });
+          if (c.entries.length) {
+            Object.assign(e, c.entries[0]);
+            return true;
+          }
+          bad++;
+          return false;
+        }
         if (e?.kind !== 'final' && e?.kind !== 'fgram') return true;
         try {
           if (e.kind === 'final') {

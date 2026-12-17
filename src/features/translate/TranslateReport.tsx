@@ -8,7 +8,7 @@ import { Card, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, useCountUp } from '../common';
 import { Feedback, scoreTone } from './TranslateQuiz';
-import { discardTrans, redoPool, startTranslate, transConfigError, useTrans } from './run';
+import { discardTrans, redoPool, startCourse, startTranslate, transConfigError, useTrans } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedTrans, transSavedId } from '../mistakes/saved';
 
@@ -27,10 +27,21 @@ export const TranslateReport = ({ s }: { s: Session }) => {
     return [...m].map(([name, xs]) => ({ name, n: xs.length, avg: avgOf(xs) })).sort((a, b) => a.avg - b.avg);
   }, [r]);
   const missed = useMemo(() => r.items.flatMap((x) => (x.grade ? x.s.points.filter((_, i) => !x.grade!.points[i]?.ok).map((p) => p.hint) : [])), [r]);
-  const redoN = redoPool().length;
+  const course = r.course;
+  const self = course?.grade === 'self';
+  const courseRedo = course ? r.items.filter((x) => !x.flagged && (!x.grade || x.grade.score < PASS)).map((x) => x.s.id) : [];
+  const redoN = course ? courseRedo.length : redoPool().length;
   const d = new Date(s.t);
 
   const again = async (redo: boolean) => {
+    if (course) {
+      if (!redo) return navigate('/translate');
+      if (!self && transConfigError()) return toast(transConfigError(), 'bad');
+      if (running) await discardTrans();
+      const p = store.settings.translate;
+      if (startCourse({ book: course.book, lessons: course.lessons, scope: 'all', order: 'book', grade: course.grade, count: 0 }, p, courseRedo)) navigate('/translate/quiz');
+      return;
+    }
     const err = transConfigError();
     if (err) return toast(err, 'bad');
     if (running) await discardTrans();
@@ -40,7 +51,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
   const flag = (k: number) => {
     const items = r.items.map((x, i) => (i === k ? { ...x, flagged: !x.flagged } : x));
     const avg = avgOf(items);
-    store.patchSession(s.id, { translate: { ...r, items, avg }, subtitle: `${r.level === 8 ? '专八' : '专四'} · 平均 ${avg} 分` });
+    store.patchSession(s.id, { translate: { ...r, items, avg }, subtitle: course ? s.subtitle : `${r.level === 8 ? '专八' : '专四'} · 平均 ${avg} 分` });
     toast(items[k].flagged ? '已报告，不计分' : '已撤销报告', 'ok');
   };
 
@@ -53,7 +64,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="text-[15px] font-bold">{s.title} · 成绩</h1>
           <span className="truncate text-[13px] text-ink-3">
-            {d.getMonth() + 1} 月 {d.getDate()} 日 · {r.level === 8 ? '专八' : '专四'} · 用时 {fmtDuration(s.durationMs)}
+            {d.getMonth() + 1} 月 {d.getDate()} 日 · {course ? course.book : r.level === 8 ? '专八' : '专四'} · 用时 {fmtDuration(s.durationMs)}
           </span>
         </div>
       </header>
@@ -62,12 +73,10 @@ export const TranslateReport = ({ s }: { s: Session }) => {
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-6 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em]">{Number.isInteger(r.avg) ? Math.round(shown) : shown.toFixed(1)}</span>
-              <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ 10</span>
+              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em]">{self ? passed : Number.isInteger(r.avg) ? Math.round(shown) : shown.toFixed(1)}</span>
+              <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {self ? r.items.length : 10}</span>
             </div>
-            <span className="text-sm text-hero-ink-2">
-              平均分 · 过关 {passed} / {r.items.length}
-            </span>
+            <span className="text-sm text-hero-ink-2">{self ? '记住了' : `平均分 · 过关 ${passed} / ${r.items.length}`}</span>
           </div>
           <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
             {missed.length > 0 && (
@@ -86,11 +95,11 @@ export const TranslateReport = ({ s }: { s: Session }) => {
           <div className="flex flex-[1_1_220px] flex-col gap-2.5">
             {redoN > 0 && (
               <button type="button" onClick={() => void again(true)} className="press min-h-[52px] cursor-pointer rounded-[14px] bg-hero-ink text-[15px] font-bold text-hero hover:opacity-90">
-                重练未过关的 {redoN} 题
+                {course ? `重练这组没过关的 ${redoN} 句` : `重练未过关的 ${redoN} 题`}
               </button>
             )}
             <button type="button" onClick={() => void again(false)} className="press min-h-[52px] cursor-pointer rounded-[14px] border border-hero-track text-[15px] font-medium text-hero-ink hover:bg-hero-track/40">
-              再来一组
+              {course ? '回到课内' : '再来一组'}
             </button>
           </div>
         </section>
@@ -105,10 +114,10 @@ export const TranslateReport = ({ s }: { s: Session }) => {
               return (
                 <article key={k} className={cx('flex flex-col border-t border-line', x.flagged && 'opacity-60')}>
                   <button type="button" aria-expanded={on} onClick={() => setOpen(on ? null : k)} className="press flex cursor-pointer items-start gap-3 py-4 text-left">
-                    <span className={cx('tabular w-10 shrink-0 font-display text-[22px] leading-none font-bold', x.grade ? scoreTone(x.grade.score) : 'text-ink-3')}>{x.grade ? x.grade.score : '—'}</span>
+                    <span className={cx('tabular w-10 shrink-0 font-display text-[22px] leading-none font-bold', x.grade ? scoreTone(x.grade.score) : 'text-ink-3')}>{x.grade ? (x.grade.self ? (x.grade.score >= PASS ? '✓' : '✗') : x.grade.score) : '—'}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-                        <span className="font-semibold">{DIR_LABEL[x.s.dir]}</span>· {x.s.topic}
+                        <span className="font-semibold">{DIR_LABEL[x.s.dir]}</span>· {x.s.course ? `第 ${x.s.course.lesson} 课 · 第 ${x.s.course.no} 句` : x.s.topic}
                         {x.s.origin === 'corpus' && <span className="rounded bg-ok-soft px-1 font-semibold text-ok">真实句子</span>}
                         {x.flagged && <span>· 不计分</span>}
                       </span>
@@ -139,7 +148,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
           {topics.length > 1 && (
             <Card as="section" aria-labelledby="tr-topic-h" className="intro flex min-w-0 flex-[2_1_280px] flex-col gap-3.5 p-6 [animation-delay:140ms]">
               <h2 id="tr-topic-h" className="text-base font-bold">
-                按考点
+                {course ? '按课次' : '按考点'}
               </h2>
               {topics.map((t) => (
                 <div key={t.name} className="flex flex-col gap-1.5">

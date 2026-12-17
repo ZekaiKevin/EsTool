@@ -20,7 +20,7 @@ import { ListenExam } from '../features/listen/ListenExam';
 import { ReadStart } from '../features/read/ReadStart';
 import { ReadPrep } from '../features/read/ReadPrep';
 import { ReadExam } from '../features/read/ReadExam';
-import { TranslateStart } from '../features/translate/TranslateStart';
+import { TranslatePage } from '../features/translate/TranslatePage';
 import { TranslateQuiz } from '../features/translate/TranslateQuiz';
 import { MistakeBook } from '../features/mistakes/MistakeBook';
 import { BankPage } from '../features/bank/BankPage';
@@ -47,7 +47,7 @@ const Page = ({ route }: { route: string }) => {
   if (route === '/read') return <ReadStart />;
   if (route === '/read/prep') return <ReadPrep />;
   if (route === '/read/exam') return <ReadExam />;
-  if (route === '/translate') return <TranslateStart />;
+  if (route === '/translate') return <TranslatePage />;
   if (route === '/translate/quiz') return <TranslateQuiz />;
   if (route.startsWith('/result/')) return <Result id={route.slice('/result/'.length)} />;
   if (route === '/bank') return <BankPage />;

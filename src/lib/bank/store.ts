@@ -268,6 +268,12 @@ class BankStore {
       const next = { ...prev, attempts, model: prev.model || e.model, t: Math.min(prev.t, e.t) } as BankEntry;
       // 期末语法只从导入文件来：题目以文件为准（改过题重新导入就更新）
       if (next.kind === 'fgram' && e.kind === 'fgram') Object.assign(next, { content: e.content, course: e.course, set: e.set });
+      // 课内翻译也只从导入文件来：句子、译文以文件为准
+      if (next.kind === 'course' && e.kind === 'course') {
+        Object.assign(next, { zh: e.zh, es: e.es, ref: e.ref, alt: e.alt, note: e.note });
+        if (!next.alt) delete next.alt;
+        if (!next.note) delete next.note;
+      }
       if (e.flagged && !prev.flagged) next.flagged = e.flagged;
       this.entries.set(next.id, next);
       rows.push([next.id, next]);
