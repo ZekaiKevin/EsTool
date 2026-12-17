@@ -41,7 +41,7 @@ tsc 噪音过滤：`npx tsc --noEmit 2>&1 | grep "^src\|^tests" | grep -v "TS702
   - 听力条目可以不带录音：练习时现合成，合成结果存回题库。
 - `src/lib/final`：期末模拟听力（听力理解 + 听译 + 听写）。`model.ts` 的 `normalizeFinalContent` 校验导入内容，`finalTtsRequest` 生成合成请求；`dictado.ts` 是听写判分。页面在 `src/features/final`（`/listen/final`）。
 - 期末语法单选：语法练习页的「期末模拟」分页，复用模拟考试的作答页和成绩单（`PAPERS.final`，介词 + 综合，不调 AI）。`src/lib/ai/finalExam.ts` 的 `normalizeFinalGrammar` 校验导入内容。
-- 课内翻译：翻译页的「课内」分页（`settings.translate.tab`），课本课后的中译西。导入文件是简单格式 `{format:'xiyu-bank', version:1, kind:'course', book, entries:[{lesson, no, zh, es, ref, alt?, note?}]}`（ref = book / teacher / ai，参考译文的来源），`src/lib/translate/course.ts` 的 `normalizeCourseFile` 转成条目；练习时 `toSentence` 转成 TransSentence（带 `course`），走句子翻译的作答页和成绩页。批改两种：AI（`buildGradePrompt` 的课内分支：课本 / 老师的译文是标准答案，和课本不同但也对的放 `variants`）和自己对照（state `reveal` → 记住了 / 没记住，不调 AI）。格式说明在 `tools/course-bank/README.md`（给 Antigravity）。
+- 课内翻译：翻译页的「课内」分页（`settings.translate.tab`），课本课后的中译西。选课和单词默写一样：课本单选 / 多选（`CoursePrefs.books / multi`），每本一条课次条（`ranges`，点起点再点终点），`pickCourse` 按选书顺序再按课、句。导入文件是简单格式 `{format:'xiyu-bank', version:1, kind:'course', book, entries:[{lesson, no, zh, es, ref, alt?, note?}]}`（ref = book / teacher / ai，参考译文的来源），`src/lib/translate/course.ts` 的 `normalizeCourseFile` 转成条目；练习时 `toSentence` 转成 TransSentence（带 `course`），走句子翻译的作答页和成绩页。批改两种：AI（`buildGradePrompt` 的课内分支：课本 / 老师的译文是标准答案，和课本不同但也对的放 `variants`）和自己对照（state `reveal` → 记住了 / 没记住，不调 AI）。格式说明在 `tools/course-bank/README.md`（给 Antigravity）。
 - `src/features/*`：各页面。`src/app`：路由和外壳。
 
 ## 题库数据与工具

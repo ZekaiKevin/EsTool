@@ -66,8 +66,8 @@ export interface TransResult {
   level: TransLevel;
   items: TransItem[];
   avg: number;
-  /** 课内翻译 */
-  course?: { book: string; lessons: number[]; grade: CourseGrade };
+  /** 课内翻译：label = 课次（几本书时带书名）；book / lessons 是 31.9.0 的旧记录 */
+  course?: { label?: string; grade: CourseGrade; book?: string; lessons?: number[] };
 }
 
 export type CourseGrade = 'ai' | 'self';

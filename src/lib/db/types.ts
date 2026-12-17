@@ -78,9 +78,12 @@ export interface TransPrefs {
 
 /** 课内翻译的选择 */
 export interface CoursePrefs {
-  /** 课本（导入了几本时） */
-  book: string;
-  lessons: number[];
+  /** 选了哪几本课本 */
+  books: string[];
+  /** 多选课本（和单词默写的词库一样：单选 / 多选） */
+  multi: boolean;
+  /** 每本课本的课次范围 [起, 止] */
+  ranges: Record<string, [number, number]>;
   scope: 'todo' | 'wrong' | 'all';
   order: 'book' | 'shuffle';
   grade: 'ai' | 'self';

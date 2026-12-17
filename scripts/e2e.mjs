@@ -1281,14 +1281,24 @@ const run = async () => {
     await page.goto(`${url}#/settings`);
     await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(courseFile)) });
     await page.waitForSelector('text=/已导入 5 题/');
+    const B2 = '西班牙语阅读 第二册';
+    await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'course2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...courseFile, book: B2, entries: [{ lesson: 4, no: 1, zh: '天气很好。', es: 'Hace buen tiempo.', ref: 'book' }, { lesson: 4, no: 2, zh: '我很累。', es: 'Estoy muy cansado.', ref: 'book' }] })) });
+    await page.waitForSelector('text=/已导入 2 题/');
     await page.goto(`${url}#/translate`);
     await page.getByRole('radio', { name: '课内' }).click();
-    await page.waitForSelector('text=现代西班牙语 第三册');
-    await page.getByRole('checkbox', { name: /第 1 课/ }).click();
-    await page.getByRole('checkbox', { name: /第 2 课/ }).click();
-    await page.getByRole('radio', { name: /自己对照/ }).click();
+    // 两本书：和单词默写的词库一样单选 / 多选
+    await page.getByRole('radiogroup', { name: '课本选择方式' }).getByRole('radio', { name: '多选' }).click();
     await page.getByRole('radiogroup', { name: '题量' }).getByRole('radio', { name: '全部' }).click();
-    await page.waitForSelector('text=第 1、2 课');
+    await page.getByRole('button', { name: /开始 7 句/ }).first().waitFor();
+    assert(await page.getByRole('heading', { name: B2 }).count() === 1 && await page.getByRole('heading', { name: BOOK }).count() === 1, '多选两本书时每本一条课次');
+    await shot('23f0-course-two-books');
+    await page.getByRole('radiogroup', { name: '课本选择方式' }).getByRole('radio', { name: '单选' }).click();
+    await page.getByRole('button', { name: new RegExp(BOOK) }).first().click();
+    // 课次：点起点课再点终点课
+    await page.getByRole('button', { name: /^第 1 课，/ }).click();
+    await page.getByRole('button', { name: /^第 2 课，/ }).click();
+    await page.getByRole('radio', { name: /自己对照/ }).click();
+    await page.waitForSelector('text=第 1–2 课');
     await shot('23f-course-start');
     await page.getByRole('button', { name: /开始 4 句/ }).first().click();
     await page.waitForSelector('text=第 1 课 · 第 1 句');
@@ -1312,15 +1322,15 @@ const run = async () => {
     await page.waitForTimeout(800);
     await shot('23h-course-report');
     const cs = await S(() => window.__xiyu.store.sessions.find((x) => x.translate?.course));
-    assert(cs && cs.right === 1 && cs.total === 2 && /课内翻译 · 第 1、2 课/.test(cs.title), `课内成绩不对：${JSON.stringify(cs && { right: cs.right, total: cs.total, title: cs.title })}`);
+    assert(cs && cs.right === 1 && cs.total === 2 && cs.title === `课内翻译 · ${BOOK} 第 1–2 课`, `课内成绩不对：${JSON.stringify(cs && { right: cs.right, total: cs.total, title: cs.title })}`);
     const att = await S((b) => ['1:1', '1:2'].map((k) => window.__xiyu.bank.get(`c:${b}:${k}`).attempts.map((a) => a.right)), BOOK);
     assert(JSON.stringify(att) === '[[1],[0]]', `课内作答记录不对：${JSON.stringify(att)}`);
     // AI 批改：第 2 课没做对的
     await page.goto(`${url}#/translate`);
-    await page.waitForSelector('text=现代西班牙语 第三册');
-    const tile1 = await page.getByRole('checkbox', { name: /第 1 课/ }).textContent();
-    assert(/1\/2/.test(tile1), `第 1 课应显示做对 1/2：${tile1}`);
-    await page.getByRole('checkbox', { name: /第 1 课/ }).click();
+    const tile1 = await page.getByRole('button', { name: /^第 1 课，/ }).getAttribute('aria-label');
+    assert(/做对 50%/.test(tile1), `第 1 课应显示做对 50%：${tile1}`);
+    await page.getByRole('button', { name: /^第 2 课，/ }).click();
+    await page.getByRole('button', { name: /^第 2 课，/ }).click();
     await page.getByRole('radio', { name: /AI 批改/ }).click();
     await page.getByRole('button', { name: /开始 2 句/ }).first().click();
     await page.waitForSelector('text=第 2 课 · 第 1 句');

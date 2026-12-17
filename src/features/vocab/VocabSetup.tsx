@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useCurrentLibrary, useDerived, useSettings } from '../../app/hooks';
 import { setActiveSession } from '../../app/session';
@@ -8,7 +8,7 @@ import { getVocabCategory, POS_LABELS, type PosCategory, type Word } from '../..
 import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { PageHeader, RecentSessions } from '../common';
-import { CheckChip, LessonStrip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
+import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../setupParts';
 import { buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
 import { Pills } from '../listen/ListenStart';
 import type { ParsedLibrary } from '../../lib/db/store';
@@ -26,15 +26,6 @@ const MODES: { value: VocabMode; name: string; demo: string }[] = [
   { value: 'choice', name: '选择', demo: '四选一' },
 ];
 
-const SectionHead = ({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) => (
-  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 className="text-[15px] font-bold">{title}</h2>
-      {children}
-    </div>
-    {aside}
-  </div>
-);
 
 /** 一本词库的课次选择（多选词库时每本一条） */
 const LessonPicker = ({

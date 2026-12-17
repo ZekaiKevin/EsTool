@@ -5,12 +5,14 @@ import { explainAiError, streamChat } from '../../lib/ai/client';
 import { JsonObjectStream, splitThinking } from '../../lib/ai/questions';
 import { store } from '../../lib/db/store';
 import type { CoursePrefs, Session, TransPrefs } from '../../lib/db/types';
+
+export type CourseStartOpts = Pick<CoursePrefs, 'scope' | 'order' | 'grade' | 'count'> & { sel: CourseSel[] };
 import { newId } from '../../app/session';
 import { idbDelete, idbGet, idbPut } from '../../lib/listen/storage';
 import { GEN_SYSTEM, GRADE_SYSTEM, buildGenPrompt, buildGradePrompt, parseGenObject, parseGrade } from '../../lib/translate/prompt';
 import { DIR_LABEL, PASS, avgOf, type TransDir, type TransGrade, type TransItem, type TransResult, type TransSentence } from '../../lib/translate/model';
 import { loadBank, markUsed, pickCorpusSentences, sourceOf } from '../../lib/translate/bank';
-import { lessonsLine, pickCourse, toSentence } from '../../lib/translate/course';
+import { booksOf, courseLabel, courseTitle, pickCourse, toSentence, type CourseSel } from '../../lib/translate/course';
 import { bank } from '../../lib/bank/store';
 import { bankId, sourceOf as sourcePrefOf, spread, type SourcePref } from '../../lib/bank/model';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE } from '../grammar/engine';
@@ -217,9 +219,9 @@ export const startTranslate = (prefs: TransPrefs, redo?: TransSentence[], o: { f
 };
 
 /** 课内翻译：按课次、范围从题库挑；n = 0 全部。挑不到返回 false */
-export const startCourse = (c: CoursePrefs, prefs: TransPrefs, ids?: string[]) => {
+export const startCourse = (c: CourseStartOpts, prefs: TransPrefs, ids?: string[]) => {
   const all = bank.list('course');
-  const list = ids ? ids.map((id) => all.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e) : pickCourse(all, { book: c.book, lessons: c.lessons, scope: c.scope, order: c.order, n: c.count });
+  const list = ids ? ids.map((id) => all.find((e) => e.id === id)).filter((e): e is NonNullable<typeof e> => !!e) : pickCourse(all, { sel: c.sel, scope: c.scope, order: c.order, n: c.count });
   if (!list.length) return false;
   controller?.abort();
   controller = new AbortController();
@@ -232,7 +234,7 @@ export const startCourse = (c: CoursePrefs, prefs: TransPrefs, ids?: string[]) =
     gen: 'done',
     note: '',
     redo: false,
-    course: { book: c.book, lessons: [...new Set(list.map((e) => e.lesson))].sort((a, b) => a - b), grade: c.grade },
+    course: { label: courseLabel(list, booksOf(all).length > 1), grade: c.grade },
   };
   emit();
   return true;
@@ -313,7 +315,7 @@ export const finishTrans = async (): Promise<string | null> => {
     id: r.id,
     t: Date.now(),
     kind: 'translate',
-    title: r.course ? `课内翻译 · ${lessonsLine(r.course.lessons)}` : `句子翻译 · ${dirLabel}${r.redo ? ' · 重练' : r.fromBank ? ' · 题库' : ''}`,
+    title: r.course ? `课内翻译 · ${courseTitle(r.course)}` : `句子翻译 · ${dirLabel}${r.redo ? ' · 重练' : r.fromBank ? ' · 题库' : ''}`,
     subtitle: r.course ? (r.course.grade === 'self' ? `自己对照 · 记住 ${passed}/${items.length}` : `平均 ${avg} 分`) : `${r.prefs.level === 8 ? '专八' : '专四'} · 平均 ${avg} 分`,
     total: items.length,
     right: passed,
@@ -328,7 +330,7 @@ export const finishTrans = async (): Promise<string | null> => {
       tag: x.s.topic,
       note: x.grade ? (x.grade.self ? (x.grade.score >= PASS ? '记住了' : '没记住') : `${x.grade.score} 分 · ${x.grade.comment}`) : '跳过',
     })),
-    compareKey: r.course ? `translate:course:${r.course.book}` : `translate:${r.prefs.dir}:${r.prefs.level}`,
+    compareKey: r.course ? 'translate:course' : `translate:${r.prefs.dir}:${r.prefs.level}`,
     translate: result,
   };
   const now = Date.now();

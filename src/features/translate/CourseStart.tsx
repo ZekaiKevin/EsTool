@@ -1,20 +1,121 @@
-// 翻译 · 课内：课本课后的中译西（设置 → 题库 → 导入「课内翻译」文件）。选课次、范围、顺序、批改方式和题量。
-import { useEffect, useRef } from 'react';
+// 翻译 · 课内：课本课后的中译西（设置 → 题库 → 导入「课内翻译」文件）。
+// 选课本（单选 / 多选，和单词默写的词库一样）、每本的课次范围、范围、顺序、批改方式和题量。
+import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
+import { CheckChip, LessonStrip, SectionHead, useEnterToStart } from '../setupParts';
+import { lessonRangeLabel } from '../vocab/build';
 import { Pills } from '../listen/ListenStart';
 import { MobileStartBar } from '../PartsCard';
 import { bank } from '../../lib/bank/store';
 import { useBank } from '../bank/SourceCard';
-import { booksOf, courseStats, lessonsLine, pickCourse } from '../../lib/translate/course';
+import { booksOf, courseStats, pickCourse, type CourseSel } from '../../lib/translate/course';
+import type { CourseEntry } from '../../lib/bank/model';
 import type { CoursePrefs } from '../../lib/db/types';
 import { courseSessions, discardTrans, loadTrans, startCourse, transConfigError, useTrans } from './run';
 
-const DEFAULT: CoursePrefs = { book: '', lessons: [], scope: 'todo', order: 'book', grade: 'ai', count: 10 };
+const DEFAULT: CoursePrefs = { books: [], multi: false, ranges: {}, scope: 'todo', order: 'book', grade: 'ai', count: 10 };
+
+/** 一本课本的课次范围（和单词默写的课次条一样：点起点再点终点；快捷：最近一课 / 已学 / 全部） */
+const BookLessons = ({
+  all,
+  book,
+  title,
+  range,
+  onRange,
+  anchor,
+  onAnchor,
+  scope,
+}: {
+  all: CourseEntry[];
+  book: string;
+  title: string;
+  range: [number, number];
+  onRange: (f: number, t: number) => void;
+  anchor: number | null;
+  onAnchor: (n: number | null) => void;
+  scope: CoursePrefs['scope'];
+}) => {
+  const stats = courseStats(all, book);
+  const [lo, hi] = [Math.min(...range), Math.max(...range)];
+  const inR = stats.filter((x) => x.lesson >= lo && x.lesson <= hi);
+  const n = inR.reduce((k, x) => k + x.n, 0);
+  const todo = pickCourse(all, { sel: [{ book, from: lo, to: hi }], scope, order: 'book', n: 0 }).length;
+  const tried = stats.filter((x) => x.tried > 0).map((x) => x.lesson);
+  const lastSeen = tried.length ? tried[tried.length - 1] : null;
+  const first = stats[0]?.lesson ?? 1;
+  const last = stats[stats.length - 1]?.lesson ?? 1;
+  const quick = [
+    ...(lastSeen ? [{ label: `最近一课 · 第 ${lastSeen} 课`, f: lastSeen, t: lastSeen }] : []),
+    ...(lastSeen && lastSeen > first ? [{ label: `已学 · ${first}–${lastSeen} 课`, f: first, t: lastSeen }] : []),
+    ...(stats.length > 1 ? [{ label: `全部 ${stats.length} 课`, f: first, t: last }] : []),
+  ];
+  const pending = anchor !== null;
+  const pick = (k: number) => {
+    if (anchor === null) {
+      onAnchor(k);
+      onRange(k, k);
+    } else {
+      onRange(anchor, k);
+      onAnchor(null);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3.5">
+      <SectionHead
+        title={title}
+        aside={
+          <div className="flex flex-wrap gap-1.5">
+            {quick.map((q) => {
+              const on = !pending && lo === q.f && hi === q.t;
+              return (
+                <button
+                  key={q.label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    onAnchor(null);
+                    onRange(q.f, q.t);
+                  }}
+                  className={cx('press min-h-8 cursor-pointer rounded-full border px-3 text-[13px] font-medium', on ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong bg-surface text-ink-2 hover:text-ink')}
+                >
+                  {q.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+      >
+        <span aria-live="polite" className="text-[15px] font-semibold text-accent-strong">
+          {lessonRangeLabel(lo, hi)}
+        </span>
+        {pending ? (
+          <span className="flex items-center gap-1.5 text-[13px] text-accent-strong">
+            <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" />
+            选择终点课 · Esc 取消
+          </span>
+        ) : (
+          <span className="text-[13px] text-ink-3">
+            {n} 句{scope !== 'all' && todo < n ? ` · ${todo} ${scope === 'todo' ? '没做对' : '做错过'}` : ''}
+          </span>
+        )}
+      </SectionHead>
+      <LessonStrip
+        unit="句"
+        pctLabel="做对"
+        cells={stats.map((x) => ({ lesson: x.lesson, words: x.n, pct: x.tried ? Math.round((x.done / x.n) * 100) : null }))}
+        from={range[0]}
+        to={range[1]}
+        anchor={anchor}
+        onPick={pick}
+        onCancel={() => onAnchor(null)}
+      />
+    </div>
+  );
+};
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -31,18 +132,41 @@ export const CourseStart = () => {
   useEffect(() => {
     void loadTrans();
   }, []);
+  const [anchor, setAnchor] = useState<{ book: string; n: number } | null>(null);
   const all = bank.list('course');
   const books = booksOf(all);
   const saved = { ...DEFAULT, ...s.translate.course };
-  const book = books.includes(saved.book) ? saved.book : books[0] || '';
-  const c: CoursePrefs = { ...saved, book };
+  // 选了的书（导入后删掉的不算）；单选时只留第一本；一本都没选就选第一本
+  let picked = (Array.isArray(saved.books) ? saved.books : []).filter((b) => books.includes(b));
+  if (!saved.multi) picked = picked.slice(0, 1);
+  if (!picked.length && books.length) picked = [books[0]];
+  const c: CoursePrefs = { ...saved, books: picked, ranges: saved.ranges || {} };
   const set = (p: Partial<CoursePrefs>) => store.updateSettings({ translate: { course: { ...c, ...p } } });
-  const stats = courseStats(all, book);
-  const lessons = c.lessons.filter((l) => stats.some((x) => x.lesson === l));
-  const pool = pickCourse(all, { ...c, lessons, n: 0 }).length;
+  /** 每本书的范围：没设过就是全部课；超出这本书的课号收回来 */
+  const rangeOf = (b: string): [number, number] => {
+    const st = courseStats(all, b);
+    const first = st[0]?.lesson ?? 1;
+    const last = st[st.length - 1]?.lesson ?? 1;
+    const r = c.ranges[b] ?? [first, last];
+    const clamp = (x: number) => Math.min(last, Math.max(first, x));
+    return [clamp(r[0]), clamp(r[1])];
+  };
+  const sel: CourseSel[] = picked.map((b) => {
+    const [f, t] = rangeOf(b);
+    return { book: b, from: f, to: t };
+  });
+  const pickBook = (b: string) => {
+    setAnchor(null);
+    if (!c.multi) return set({ books: [b] });
+    const on = picked.includes(b);
+    if (on && picked.length === 1) return;
+    set({ books: on ? picked.filter((x) => x !== b) : books.filter((x) => x === b || picked.includes(x)) });
+  };
+  const pool = pickCourse(all, { sel, scope: c.scope, order: c.order, n: 0 }).length;
   const take = c.count > 0 ? Math.min(pool, c.count) : pool;
-  const done = stats.reduce((k, x) => k + x.done, 0);
-  const total = stats.reduce((k, x) => k + x.n, 0);
+  const mine = all.filter((e) => picked.includes(e.book) && !e.flagged);
+  const done = mine.filter((e) => e.attempts[e.attempts.length - 1]?.right === 1).length;
+  const total = mine.length;
   const history = useDerived(() => courseSessions(), []);
   const aiErr = c.grade === 'ai' ? transConfigError() : '';
   const doneN = running ? running.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
@@ -53,7 +177,7 @@ export const CourseStart = () => {
     if (aiErr || empty) return;
     if (active && activeDone && !(await confirmDialog({ title: '放弃这组练习？', body: `已做的 ${activeDone} 题不会保存。`, confirmText: '放弃' }))) return;
     await discardTrans();
-    if (startCourse({ ...c, lessons }, s.translate)) navigate('/translate/quiz');
+    if (startCourse({ ...c, sel }, s.translate)) navigate('/translate/quiz');
   };
   const start = () => (running ? navigate('/translate/quiz') : void go());
   useEnterToStart(start, (!aiErr && !empty) || !!running);
@@ -68,55 +192,53 @@ export const CourseStart = () => {
     );
   }
 
-  const label = running ? `继续 · 已做 ${doneN} 题` : empty ? (lessons.length ? '这几课没有要做的' : '先选课次') : `开始 ${take} 句`;
-  const toggle = (l: number) => set({ lessons: lessons.includes(l) ? lessons.filter((x) => x !== l) : [...lessons, l].sort((a, b) => a - b) });
+  const label = running ? `继续 · 已做 ${doneN} 题` : empty ? '这几课没有要做的' : `开始 ${take} 句`;
+  const multi = picked.length > 1;
 
   return (
     <div className="flex flex-wrap items-start gap-6">
       <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
-        <Card as="section" aria-labelledby="course-lessons" className="intro flex flex-col gap-4 px-5 py-4.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 id="course-lessons" className="text-[15px] font-bold">
-              课次
-            </h2>
-            {books.length > 1 ? (
-              <Pills label="课本" value={book} onChange={(b) => set({ book: b, lessons: [] })} options={books.map((b) => ({ value: b, label: b }))} />
-            ) : (
-              <span className="text-[13px] text-ink-3">{book}</span>
-            )}
-            <span className="ml-auto flex gap-1.5">
-              <Button size="sm" variant="secondary" onClick={() => set({ lessons: stats.map((x) => x.lesson) })}>
-                全选
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => set({ lessons: [] })}>
-                清空
-              </Button>
-            </span>
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2">
-            {stats.map((x) => {
-              const on = lessons.includes(x.lesson);
-              return (
-                <button
-                  key={x.lesson}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  onClick={() => toggle(x.lesson)}
-                  className={cx('press flex min-h-[74px] cursor-pointer flex-col justify-between gap-1 rounded-xl border-[1.5px] px-3 py-2.5 text-left', on ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface hover:border-line-strong')}
-                >
-                  <span className={cx('text-[15px] font-bold', on ? 'text-accent-strong' : 'text-ink')}>第 {x.lesson} 课</span>
-                  <span className="tabular font-mono text-xs text-ink-3">
-                    {x.done}/{x.n}
-                  </span>
-                  <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-surface-2">
-                    <span className="block h-full rounded-full bg-ok" style={{ width: `${Math.round((x.done / x.n) * 100)}%` }} />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[13px] text-ink-3">数字是做对 / 总句数</span>
+        {books.length > 1 && (
+          <section aria-label="课本" className="intro flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-bold">课本</h2>
+              <Pills
+                label="课本选择方式"
+                value={c.multi ? 'multi' : 'single'}
+                onChange={(v) => {
+                  setAnchor(null);
+                  set(v === 'multi' ? { multi: true, books: books } : { multi: false });
+                }}
+                options={[
+                  { value: 'single', label: '单选' },
+                  { value: 'multi', label: '多选' },
+                ]}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {books.map((b) => (
+                <CheckChip key={b} on={picked.includes(b)} onClick={() => pickBook(b)} count={`${all.filter((e) => e.book === b).length} 句`}>
+                  {b}
+                </CheckChip>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <Card as="section" aria-label="课次" className="intro flex flex-col gap-7 p-5 sm:p-6">
+          {picked.map((b) => (
+            <BookLessons
+              key={b}
+              all={all}
+              book={b}
+              title={multi ? b : books.length > 1 ? '课次' : `课次 · ${b}`}
+              range={rangeOf(b)}
+              onRange={(f, t) => set({ ranges: { ...c.ranges, [b]: [f, t] } })}
+              anchor={anchor?.book === b ? anchor.n : null}
+              onAnchor={(n) => setAnchor(n === null ? null : { book: b, n })}
+              scope={c.scope}
+            />
+          ))}
         </Card>
 
         <Card as="section" aria-label="范围和顺序" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:40ms] sm:px-6">
@@ -189,7 +311,7 @@ export const CourseStart = () => {
         </div>
         <div className="flex justify-between border-t border-hero-track pt-3.5 text-sm text-hero-ink-2">
           <span>课次</span>
-          <span className="text-hero-ink">{lessonsLine(lessons)}</span>
+          <span className="truncate text-right text-hero-ink">{multi ? `${picked.length} 本` : lessonRangeLabel(sel[0]?.from ?? 1, sel[0]?.to ?? 1)}</span>
         </div>
         <div className="flex items-center justify-between gap-3 text-sm text-hero-ink-2">
           <span>题量</span>

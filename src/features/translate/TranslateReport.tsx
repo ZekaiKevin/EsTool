@@ -39,7 +39,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
       if (!self && transConfigError()) return toast(transConfigError(), 'bad');
       if (running) await discardTrans();
       const p = store.settings.translate;
-      if (startCourse({ book: course.book, lessons: course.lessons, scope: 'all', order: 'book', grade: course.grade, count: 0 }, p, courseRedo)) navigate('/translate/quiz');
+      if (startCourse({ sel: [], scope: 'all', order: 'book', grade: course.grade, count: 0 }, p, courseRedo)) navigate('/translate/quiz');
       return;
     }
     const err = transConfigError();
@@ -64,7 +64,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="text-[15px] font-bold">{s.title} · 成绩</h1>
           <span className="truncate text-[13px] text-ink-3">
-            {d.getMonth() + 1} 月 {d.getDate()} 日 · {course ? course.book : r.level === 8 ? '专八' : '专四'} · 用时 {fmtDuration(s.durationMs)}
+            {d.getMonth() + 1} 月 {d.getDate()} 日 · {course ? (self ? '自己对照' : 'AI 批改') : r.level === 8 ? '专八' : '专四'} · 用时 {fmtDuration(s.durationMs)}
           </span>
         </div>
       </header>

@@ -55,6 +55,17 @@ export function RadioCards<T extends string>({
 }
 
 /** 带勾选框的标签：选中是浅底 + 勾，不是整块涂黑。 */
+/** 设置卡片里的小标题行：标题 + 说明 + 右侧按钮 */
+export const SectionHead = ({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) => (
+  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h2 className="text-[15px] font-bold">{title}</h2>
+      {children}
+    </div>
+    {aside}
+  </div>
+);
+
 export const CheckChip = ({ on, onClick, children, count, title }: { on: boolean; onClick: () => void; children: ReactNode; count?: ReactNode; title?: string }) => (
   <button
     type="button"
@@ -91,6 +102,8 @@ export const LessonStrip = ({
   anchor,
   onPick,
   onCancel,
+  unit = '词',
+  pctLabel = '掌握度',
 }: {
   cells: LessonCell[];
   from: number;
@@ -98,6 +111,9 @@ export const LessonStrip = ({
   anchor: number | null;
   onPick: (lesson: number) => void;
   onCancel: () => void;
+  /** 每课数量的单位：词 / 句 */
+  unit?: string;
+  pctLabel?: string;
 }) => {
   const lo = Math.min(from, to);
   const hi = Math.max(from, to);
@@ -119,7 +135,7 @@ export const LessonStrip = ({
             key={c.lesson}
             type="button"
             aria-pressed={inR}
-            aria-label={`第 ${c.lesson} 课，${c.words} 词，${c.pct === null ? '未学' : `掌握度 ${c.pct}%`}`}
+            aria-label={`第 ${c.lesson} 课，${c.words} ${unit}，${c.pct === null ? '未学' : `${pctLabel} ${c.pct}%`}`}
             onClick={() => onPick(c.lesson)}
             className={cx(
               'press flex min-h-[74px] cursor-pointer flex-col justify-between gap-1.5 border-[1.5px] px-2.5 pt-2.5 pb-2 text-left transition-[background-color,border-color,color,border-radius] duration-200',
@@ -133,7 +149,7 @@ export const LessonStrip = ({
               <span className={cx('tabular font-mono text-[11px] font-semibold', isEnd ? 'text-accent-ink/85' : toneText(t))}>{c.pct === null ? '' : `${c.pct}%`}</span>
             </span>
             <span className="flex flex-col gap-1.5">
-              <span className={cx('text-[11.5px]', isEnd ? 'text-accent-ink/80' : 'text-ink-3')}>{c.words} 词</span>
+              <span className={cx('text-[11.5px]', isEnd ? 'text-accent-ink/80' : 'text-ink-3')}>{c.words} {unit}</span>
               <span className={cx('block h-[3px] overflow-hidden rounded-full', isEnd ? 'bg-accent-ink/25' : 'bg-surface-2')}>
                 <span className={cx('block h-[3px]', isEnd ? 'bg-accent-ink' : toneBg(t))} style={{ width: `${c.pct ?? 0}%` }} />
               </span>

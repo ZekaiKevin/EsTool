@@ -10,7 +10,7 @@ import { setLookupBlocked } from '../dict/LookupLayer';
 import { QuizFrame, QuizProgress, Counter, judgeTransition, useQuizKeys, type Seg } from '../quiz/parts';
 import { SourceLine } from '../read/parts';
 import { finishTrans, flagTrans, gotoTrans, gradeTrans, loadTrans, revealTrans, selfGrade, setTransAnimator, setTransAnswer, skipTrans, startTranslate, useTrans, type TRunItem } from './run';
-import { lessonsLine } from '../../lib/translate/course';
+import { courseTitle } from '../../lib/translate/course';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedTrans, transSavedId } from '../mistakes/saved';
 
@@ -190,7 +190,7 @@ export const TranslateQuiz = () => {
 
   return (
     <QuizFrame
-      title={r.course ? `课内翻译 · ${lessonsLine(r.course.lessons)}` : `句子翻译 · ${r.prefs.dir === 'mix' ? '中西混合' : DIR_LABEL[r.prefs.dir]}`}
+      title={r.course ? `课内翻译 · ${courseTitle(r.course)}` : `句子翻译 · ${r.prefs.dir === 'mix' ? '中西混合' : DIR_LABEL[r.prefs.dir]}`}
       subtitle={r.course ? (self ? '自己对照' : 'AI 批改') : `${r.prefs.level === 8 ? '专八' : '专四'}${r.redo ? ' · 重练' : ''}`}
       exitTo="/translate"
       answered={0}

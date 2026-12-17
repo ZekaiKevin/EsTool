@@ -64,11 +64,20 @@ export const doneOf = (e: CourseEntry) => lastOf(e)?.right === 1;
 
 export const inScope = (e: CourseEntry, scope: CourseScope) => (scope === 'all' ? true : scope === 'wrong' ? e.attempts.some((a) => a.right === 0) : !doneOf(e));
 
-export const byBookOrder = (a: CourseEntry, b: CourseEntry) => a.lesson - b.lesson || a.no - b.no;
+/** 选了的一本书和它的课次范围 */
+export interface CourseSel {
+  book: string;
+  from: number;
+  to: number;
+}
 
-/** 按课次、范围挑句子；n = 0 表示全部 */
-export const pickCourse = (all: CourseEntry[], o: { book: string; lessons: number[]; scope: CourseScope; order: CourseOrder; n: number }, rand = Math.random): CourseEntry[] => {
-  const pool = all.filter((e) => e.book === o.book && o.lessons.includes(e.lesson) && !e.flagged && inScope(e, o.scope)).sort(byBookOrder);
+const inSel = (e: CourseEntry, sel: CourseSel[]) => sel.some((s) => s.book === e.book && e.lesson >= Math.min(s.from, s.to) && e.lesson <= Math.max(s.from, s.to));
+
+/** 按课本、课次范围、做题范围挑句子；n = 0 表示全部。课本顺序 = 按选书的顺序，再按课、句 */
+export const pickCourse = (all: CourseEntry[], o: { sel: CourseSel[]; scope: CourseScope; order: CourseOrder; n: number }, rand = Math.random): CourseEntry[] => {
+  const rank = new Map(o.sel.map((s, i) => [s.book, i]));
+  const byBookOrder = (a: CourseEntry, b: CourseEntry) => (rank.get(a.book) ?? 0) - (rank.get(b.book) ?? 0) || a.lesson - b.lesson || a.no - b.no;
+  const pool = all.filter((e) => inSel(e, o.sel) && !e.flagged && inScope(e, o.scope)).sort(byBookOrder);
   if (o.order === 'shuffle') {
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -80,14 +89,15 @@ export const pickCourse = (all: CourseEntry[], o: { book: string; lessons: numbe
   return o.order === 'book' ? picked.sort(byBookOrder) : picked;
 };
 
-/** 每本书每课的句数和做对数 */
+/** 每本书每课的句数、做对数、做过的句数 */
 export const courseStats = (all: CourseEntry[], book: string) => {
-  const m = new Map<number, { n: number; done: number }>();
+  const m = new Map<number, { n: number; done: number; tried: number }>();
   for (const e of all) {
     if (e.book !== book || e.flagged) continue;
-    const s = m.get(e.lesson) || { n: 0, done: 0 };
+    const s = m.get(e.lesson) || { n: 0, done: 0, tried: 0 };
     s.n++;
     if (doneOf(e)) s.done++;
+    if (e.attempts.length) s.tried++;
     m.set(e.lesson, s);
   }
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([lesson, s]) => ({ lesson, ...s }));
@@ -108,6 +118,22 @@ export const toSentence = (e: CourseEntry): TransSentence => ({
   origin: 'bank',
   course: { book: e.book, lesson: e.lesson, no: e.no, from: e.ref },
 });
+
+const range = (ls: number[]) => {
+  const lo = Math.min(...ls);
+  const hi = Math.max(...ls);
+  return lo === hi ? `第 ${lo} 课` : `第 ${lo}–${hi} 课`;
+};
+
+/** 一组句子写成一句话：第 5–7 课；几本书时带书名：现代西班牙语 第三册 第 5–7 课 + 阅读 第 1 课 */
+export const courseLabel = (list: { book: string; lesson: number }[], withBook: boolean) => {
+  const by = new Map<string, number[]>();
+  for (const e of list) by.set(e.book, [...(by.get(e.book) || []), e.lesson]);
+  return [...by].map(([b, ls]) => (withBook ? `${b} ${range(ls)}` : range(ls))).join(' + ') || '未选';
+};
+
+/** 练习记录里的课次（31.9.0 的旧记录只有 lessons） */
+export const courseTitle = (c: { label?: string; lessons?: number[] }) => c.label ?? lessonsLine(c.lessons ?? []);
 
 /** 课次写成一句话：第 5、6、7 课 / 8 课 */
 export const lessonsLine = (lessons: number[]) => {
