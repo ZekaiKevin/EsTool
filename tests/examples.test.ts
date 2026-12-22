@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findForm, matchLibrary, pickExample, readExamplesFile } from '../src/lib/spanish/examples';
+import { findForm, matchLibrary, pickExample, readExamplesFile, type Example } from '../src/lib/spanish/examples';
+import { buildHeadIndex, headForms, sameMeaning, sharedExamples } from '../src/lib/spanish/sharedExamples';
+import type { Word } from '../src/lib/spanish/vocab';
 import { AppStore, BUILTIN_LIBRARY } from '../src/lib/db/store';
 import { exportLibraryFile, parseLibraryFile, splitExamples } from '../src/lib/spanish/libraryFile';
 
@@ -60,4 +62,50 @@ test('导入例句、备份导出导入、词库导出导入都带着例句', ()
   const back = splitExamples(parseLibraryFile(text, '二.json').data);
   assert.equal(back.examples['1-atareado'][0].es, 'Hoy estoy muy atareado.');
   assert.equal(back.data.lessons[0].words[0].ex, undefined, '词库本身不再带 ex');
+});
+
+const word = (entryId: string, es: string, cn: string, type: string): Word => ({ entryId, es, cn, type, conjugationNote: '', lesson: 1, rowInLesson: 1, senseIndex: 1, acceptedEs: [es] });
+const pool = (own: string, w: Word, libs: Record<string, { w: Word; ex: Example[] }[]>) =>
+  sharedExamples(own, w, buildHeadIndex(Object.entries(libs).map(([id, l]) => ({ id, words: l.map((x) => x.w) }))), (l, id) => libs[l]?.find((x) => x.w.entryId === id)?.ex).map((e) => e.es);
+
+test('例句跨词库：词头写法不同也对得上；同义词写法不算同一个词', () => {
+  assert.deepEqual(headForms('famoso, famosa'), ['famoso']);
+  assert.deepEqual(headForms('producir(se)'), ['producir', 'producirse']);
+  assert.deepEqual(headForms('consistir (en)'), ['consistir', 'consistir en']);
+  const papa = { ...word('p', 'papa', '土豆', 'f.'), acceptedEs: ['papa', 'patata'] };
+  assert.deepEqual(pool('a', papa, { a: [{ w: papa, ex: [] }], b: [{ w: word('q', 'patata', '土豆', 'f.'), ex: [{ es: 'Pelo una patata.', cn: '我削土豆。' }] }] }), []);
+});
+
+test('例句跨词库：意思对得上才共用（重叠、近义写法），不同义的不混', () => {
+  assert.ok(sameMeaning({ cn: '著名的', type: 'adj.' }, { cn: '知名的', type: 'adj.' }));
+  assert.ok(sameMeaning({ cn: '货币，硬币', type: 'f.' }, { cn: '硬币', type: 'f.' }));
+  assert.ok(!sameMeaning({ cn: '票（西班牙）', type: 'm.' }, { cn: '纸币', type: 'm.' }));
+  assert.ok(!sameMeaning({ cn: '权利', type: 'm.' }, { cn: '右边的', type: 'adj.' }));
+  assert.ok(!sameMeaning({ cn: '在……上面', type: 'prep.' }, { cn: '在……之后', type: 'prep.' }));
+});
+
+test('例句跨词库：自己的和别处的轮着来，重复的句子只留一次；写了义项的按义项比', () => {
+  const a = word('1', 'orden', '命令', 'f.');
+  const libs = {
+    a: [{ w: a, ex: [{ es: 'A1', cn: '1' }, { es: 'A2', cn: '2' }] }],
+    b: [{ w: word('1', 'orden', '秩序；命令', 'm.;f.'), ex: [{ es: 'B-秩序', cn: '', sense: 0 }, { es: 'B1', cn: '', sense: 1 }, { es: 'A2', cn: '', sense: 1 }] }],
+    c: [{ w: word('9', 'orden', '次序', 'm.'), ex: [{ es: 'C1', cn: '' }] }],
+  };
+  assert.deepEqual(pool('a', a, libs), ['A1', 'B1', 'A2']);
+  // 自己没有例句：用别处的
+  assert.deepEqual(pool('a', a, { ...libs, a: [{ w: a, ex: [] }] }), ['B1', 'A2']);
+});
+
+test('练习用的例句：导入第二本词库和它的例句后，两本里都有的词能看到对方的例句', () => {
+  const s = new AppStore();
+  const w = s.parsedLibrary(BUILTIN_LIBRARY).words.find((x) => x.entryId === '1-atareado')!;
+  s.importExamples(file({ '1-atareado': [{ es: 'Hoy estoy muy atareado.', cn: '我今天很忙。', w: 'atareado' }] }, BUILTIN_LIBRARY.name));
+  assert.deepEqual(s.practiceExamples('default', w).map((e) => e.es), ['Hoy estoy muy atareado.']);
+  const lib = s.addLibrary('第三册', { ...BUILTIN_LIBRARY.data!, name: '第三册', lessons: [{ n: 7, words: [{ id: '7-atareado', es: 'atareado', fem: 'atareada', cn: ['忙碌的', '繁忙的'], pos: ['adj'] }] }], verbs: {} });
+  s.setExamples(lib.id, { '7-atareado': [{ es: 'Siempre anda atareada.', cn: '她总是忙忙碌碌。', w: 'atareada' }] });
+  assert.deepEqual(s.practiceExamples('default', w).map((e) => e.es), ['Hoy estoy muy atareado.', 'Siempre anda atareada.']);
+  // 自己那份不变：导出、统计仍只算本词库的
+  assert.equal(s.examplesFor('default', '1-atareado')!.length, 1);
+  s.deleteLibrary(lib.id);
+  assert.equal(s.practiceExamples('default', w).length, 1);
 });

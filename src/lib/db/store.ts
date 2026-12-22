@@ -8,6 +8,7 @@ import { getVocabCategory, type Word, type VocabData } from '../spanish/vocab';
 import { type VerbObj, type TenseId } from '../spanish/verbs';
 import { toVerbs, toVocab } from '../spanish/library';
 import { matchLibrary, readExamplesFile, type Example, type ExampleMap } from '../spanish/examples';
+import { buildHeadIndex, sharedExamples, type HeadIndex } from '../spanish/sharedExamples';
 import { readConfuseFile, type ConfuseEntry, type ConfuseMap } from '../spanish/confusables';
 import type { LibraryV2 } from '../spanish/libraryV2';
 import { idMapsOf, upgradeCard, upgradeLibrary, upgradeLog } from './libraryUpgrade';
@@ -485,6 +486,16 @@ export class AppStore {
 
   examplesFor(libId: string, wordId: string): Example[] | undefined {
     return this.examples.get(libId)?.[wordId];
+  }
+
+  private heads: { key: string; index: HeadIndex } | null = null;
+
+  /** 练习时用的例句：这个词自己的，加上别的词库（和同一本别处）里同词同义的 */
+  practiceExamples(libId: string, w: Word): Example[] {
+    const libs = this.libraries.map((l) => this.parsedLibrary(l));
+    const key = libs.map((x) => `${x.lib.id}:${x.words.length}`).join('|');
+    if (this.heads?.key !== key) this.heads = { key, index: buildHeadIndex(libs.map((x) => ({ id: x.lib.id, words: x.words }))) };
+    return sharedExamples(libId, w, this.heads.index, (l, id) => this.examplesFor(l, id));
   }
 
   /** 有例句的词数 */

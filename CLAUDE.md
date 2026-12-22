@@ -52,4 +52,5 @@ tsc 噪音过滤：`npx tsc --noEmit 2>&1 | grep "^src\|^tests" | grep -v "TS702
 - `tools/read-bank/`、`tools/trans-bank/`：阅读（7 包）、翻译（4 包）题库任务包，流程同听力；阅读盲答复核，翻译逐句审校。转换用软件自己的 `normalizeRead` / `parseGenObject`（`tools/ts-load.cjs` 加载 src/lib）。`tools/bank_import_test.mjs` 在真实页面里导入并从题库开练。任务包生成在 `tools/packs/<listen|read|trans>/`（不进仓库）。
 - `tools/confuse-bank/`：易混词任务包（选择模式的干扰项数据），见该目录 README。结果是易混词文件 `{format:'xiyu-confuse',version:1,library,items:{词id:{confuse,avoid}}}`，词库管理里单独导入，和例句文件一样按词 id 挂到词库（store.confusables，进备份，删词库一起删）；`data/易混词-第二册-1100词.json` 是自带词库的。
 - 单词默写有两种模式（VocabPrefs.mode = type 默写 / choice 选择），方向是子选项。选择题的干扰项在 `src/lib/spanish/choice.ts`：硬规则（意思重叠、同一西语词、词性）+ 来源优先级（自己混过的 Card.confused → 易混词文件，avoid 里的词不出 → 拼写像的 → 同课相邻课 → 同词性）。
+- 单词例句按词库存（`store.examples`，词库 id → 词 id），练习时跨词库共用：`store.practiceExamples` → `src/lib/spanish/sharedExamples.ts`，同词头（只看第一个形式，不看 acceptedEs，里面有同义词）且释义对得上（`sameMeaning`；例句写了 sense 就按那个义项比）的例句和自己的隔一句轮着出。统计、导出仍只算本词库的（`examplesFor`）。
 - 语法题外部格式 `{format:'xiyu-grammar', version:1, model, skill, items:[…]}`，经 `normalizeItem` 和过滤器（相似度、选项长度泄题、ra/se 冲突）转换；当时的转换脚本没有保留，需要时按这些函数重写。

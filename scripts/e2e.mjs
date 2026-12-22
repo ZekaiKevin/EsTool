@@ -754,6 +754,23 @@ const run = async () => {
   await page.waitForSelector('#answer');
   const sub = await S(() => document.body.innerText);
   assert(sub.includes('导回来的第二册') && sub.includes('默认词库（第二册）'), '多选词库的题目副标题应列出两本');
+  // 例句跨词库：这个词在自己的词库里没有例句时，用另一本里同一个词的
+  c = await current();
+  await S((q) => {
+    const st = window.__xiyu.store;
+    window.__exBackup = new Map(st.examples);
+    const other = st.libraries.find((x) => x.id !== q.libId && (x.id === 'default' || x.name === '导回来的第二册'));
+    const { [q.word.entryId]: _, ...rest } = st.examples.get(q.libId);
+    st.examples.set(q.libId, rest);
+    st.setExamples(other.id, { [q.word.entryId]: [{ es: `Otra frase con ${q.word.acceptedEs[0]} aquí.`, cn: '另一本书里的例句。', w: q.word.acceptedEs[0] }] });
+  }, c.q);
+  await page.fill('#answer', c.q.dir === 'cn_to_es' ? c.q.word.acceptedEs[0] : c.q.word.cn.split(/[，,；;]/)[0]);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('section[aria-label="例句"] >> text=另一本书里的例句。');
+  await S(() => {
+    const st = window.__xiyu.store;
+    for (const [id, m] of window.__exBackup) st.setExamples(id, m);
+  });
   await page.goto(`${url}#/vocab`);
   await page.getByRole('radiogroup', { name: '词库选择方式' }).getByRole('radio', { name: '单选' }).click();
   assert((await page.locator('section[aria-label="词库"] [aria-pressed=true]').count()) === 1, '单选只选中一本');

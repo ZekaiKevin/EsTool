@@ -66,8 +66,8 @@ export const VocabQuiz = () => {
   const choice = q?.choice;
   const cardId = q ? vocabCardId(q.libId, q.word.entryId) : '';
   const inBook = (store.getCard(cardId)?.wrong || 0) > 0;
-  // 例句按这次作答前的复习次数轮换：同一个词每次复习看到不同的句子
-  const example = q ? pickExample(store.examplesFor(q.libId, q.word.entryId), (answered ? answered.before : store.getCard(cardId))?.srs.reps ?? 0) : null;
+  // 例句按这次作答前的复习次数轮换：同一个词每次复习看到不同的句子（别的词库里同词同义的也算）
+  const example = q ? pickExample(store.practiceExamples(q.libId, q.word), (answered ? answered.before : store.getCard(cardId))?.srs.reps ?? 0) : null;
 
   const submit = () => {
     if (!session || !q || answered || !value.trim()) return;
