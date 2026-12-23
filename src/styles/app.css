@@ -439,6 +439,11 @@
   .bar-grow, .spark-draw, .tap-pop, .q-flash { animation: none; stroke-dashoffset: 0; }
 }
 
+/* 成绩数字：一位一条数字带，向上滚到目标数字 */
+.roll { display: inline-flex; align-items: baseline; }
+.roll-digit { display: inline-grid; height: calc(1em * var(--roll-lh, 1)); overflow: hidden; line-height: var(--roll-lh, 1); letter-spacing: 0; padding-inline: 0.03em; margin-inline: -0.055em; }
+.roll-strip { white-space: pre; transition-property: transform; transition-timing-function: cubic-bezier(0.18, 0.85, 0.24, 1); }
+
 /* 听力播放卡的声波：只在播放时起伏 */
 @keyframes lwave {
   0%, 100% { transform: scaleY(0.35); }

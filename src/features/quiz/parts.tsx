@@ -9,7 +9,8 @@ import { navigate, withTransition } from '../../app/router';
 import { useSettings } from '../../app/hooks';
 import type { Verdict } from '../../lib/db/types';
 
-export type Seg = Verdict | 'current' | 'todo';
+/** done：答过但还没给对错（选择题做完后判定） */
+export type Seg = Verdict | 'current' | 'todo' | 'done';
 
 const segColor: Record<Seg, string> = {
   right: 'bg-ok',
@@ -18,6 +19,7 @@ const segColor: Record<Seg, string> = {
   wrong: 'bg-bad',
   current: 'bg-accent',
   todo: 'bg-line-strong',
+  done: 'bg-ink-3',
 };
 
 /** ready：已经出好的题数（AI 边生成边做时，还没出来的段显示成待生成的微光） */

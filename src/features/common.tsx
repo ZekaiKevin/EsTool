@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { navigate } from '../app/router';
 import { useDerived } from '../app/hooks';
 import { store } from '../lib/db/store';
+import { rollCells, rollOffset, rollTurns } from '../lib/score';
 import type { Session } from '../lib/db/types';
 import { Card, InfoTip, cx } from '../components/ui';
 import { IconChevronRight } from '../components/icons';
@@ -141,4 +142,40 @@ export const useCountUp = (target: number, ms = 1100, delay = 380) => {
     return () => cancelAnimationFrame(raf);
   }, [target, ms, delay]);
   return n;
+};
+
+const reducedMotion = () => {
+  try {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+};
+
+/** 成绩数字：每位一条 0–9 的数字带，等转场落定后一起向上滚，从左到右依次停下 */
+export const RollNumber = ({ text, className, delay = 380 }: { text: string; className?: string; delay?: number }) => {
+  const [on, setOn] = useState(reducedMotion);
+  useEffect(() => {
+    if (on) return;
+    const t = setTimeout(() => setOn(true), delay);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <span role="img" aria-label={text} className={cx('roll tabular', className)}>
+      {rollCells(text).map((c) =>
+        c.digit === null ? (
+          <span key={c.key} aria-hidden>
+            {c.ch}
+          </span>
+        ) : (
+          <span key={c.key} aria-hidden className="roll-digit">
+            <span className="roll-strip" style={{ transform: `translateY(-${on ? rollOffset(c.digit, c.order) : 0}%)`, transitionDuration: `${700 + c.order * 350}ms` }}>
+              {'0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n'.repeat(rollTurns(c.order) + 1).trimEnd()}
+            </span>
+          </span>
+        ),
+      )}
+    </span>
+  );
 };

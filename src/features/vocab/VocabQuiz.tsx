@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { useSettings } from '../../app/hooks';
 import { navigate, withTransition } from '../../app/router';
 import { getActiveSession, setActiveSession, type VocabQ } from '../../app/session';
 import { sfx, speak, stopSpeaking } from '../../app/feedback';
@@ -48,6 +49,9 @@ export const VocabQuiz = () => {
   const [streak, setStreak] = useState(0);
   const [best, setBest] = useState(0);
   const [removed, setRemoved] = useState(false);
+  /** 选中但还没判的选项（选择题判定不是“立即”时） */
+  const [sel, setSel] = useState<number | null>(null);
+  const judge = useSettings().choiceJudge;
   const [showTable, setShowTable] = useState(false);
   const startedAt = useRef(Date.now());
   const inputRef = useRef<AnswerInputHandle>(null);
@@ -115,17 +119,27 @@ export const VocabQuiz = () => {
       tag: POS_LABELS[getVocabCategory(q.word.type)],
       note: displayPos(q.word.type),
     };
-    setAnswered({ verdict, first: verdict, check: { isCorrect: verdict === 'right' }, user, before, picked: k });
-    setVerdicts((v) => [...v, verdict]);
-    setItems((list) => [...list, item]);
-    setShowTable(false);
+    const list = [...items, item];
+    const vs = [...verdicts, verdict];
     const s = verdict === 'right' ? streak + 1 : 0;
+    setItems(list);
+    setVerdicts(vs);
+    setShowTable(false);
     setStreak(s);
     setBest((b) => Math.max(b, s));
+    if (judge === 'end') return advance(list, vs, Math.max(best, s));
+    setAnswered({ verdict, first: verdict, check: { isCorrect: verdict === 'right' }, user, before, picked: k });
     if (verdict === 'right') sfx.right();
     else sfx.wrong();
     if (verdict !== 'right') setTimeout(() => speak([q.word.es, example?.ex.es || '']), 120);
   };
+
+  const tap = (k: number) => {
+    if (!choice || answered || k < 0 || k >= choice.options.length) return;
+    if (judge === 'pick') pick(k);
+    else setSel(k);
+  };
+  const confirm = () => sel !== null && pick(sel);
 
   const override = () => {
     if (!q || !answered || choice || answered.verdict === 'right' || answered.verdict === 'override') return;
@@ -137,7 +151,7 @@ export const VocabQuiz = () => {
     sfx.right();
   };
 
-  const finish = (finalItems: Session['items'], finalVerdicts: Verdict[]) => {
+  const finish = (finalItems: Session['items'], finalVerdicts: Verdict[], bestStreak: number) => {
     if (!session) return;
     const right = finalVerdicts.filter((v) => v === 'right' || v === 'override').length;
     const rec: Session = {
@@ -150,7 +164,7 @@ export const VocabQuiz = () => {
       right,
       accent: finalVerdicts.filter((v) => v === 'accent').length,
       durationMs: Date.now() - startedAt.current,
-      bestStreak: best,
+      bestStreak,
       items: finalItems,
       compareKey: session.compareKey,
     };
@@ -160,18 +174,19 @@ export const VocabQuiz = () => {
     navigate(`/result/${rec.id}`, { replace: true, onCommit: () => setActiveSession(null) });
   };
 
-  const next = () => {
-    if (!answered) return;
+  const advance = (list: Session['items'], vs: Verdict[], bestStreak: number) => {
     stopSpeaking();
-    if (idx >= qs.length - 1) return finish(items, verdicts);
+    if (idx >= qs.length - 1) return finish(list, vs, bestStreak);
     // 换题：只有题卡滑动（答完的向左离开，下一张从右进来），输入框留在原地
     withTransition(() => {
       setIdx(idx + 1);
       setValue('');
       setAnswered(null);
       setRemoved(false);
+      setSel(null);
     }, 'card');
   };
+  const next = () => answered && advance(items, verdicts, best);
 
   const removeFromBook = () => {
     if (!inBook || removed) return;
@@ -180,15 +195,15 @@ export const VocabQuiz = () => {
   };
 
   useQuizKeys({
-    enter: () => (answered ? next() : choice ? undefined : submit()),
+    enter: () => (answered ? next() : choice ? confirm() : submit()),
     tab: () => answered && override(),
     del: removeFromBook,
-    digit: (n) => choice && pick(n - 1),
+    digit: (n) => tap(n - 1),
   });
 
   if (!session || !q) return <SessionGone />;
 
-  const segs: Seg[] = qs.map((_, i) => verdicts[i] || (i === idx ? 'current' : 'todo'));
+  const segs: Seg[] = qs.map((x, i) => (verdicts[i] && judge === 'end' && x.choice ? 'done' : verdicts[i]) || (i === idx ? 'current' : 'todo'));
   const v = answered?.verdict;
   const mode: LineMode | null = answered ? (answered.first === 'wrong' ? 'wrong' : answered.first === 'accent' ? 'accent' : 'right') : null;
   const label2 = !v ? '' : v === 'right' ? (q.isNew ? '正确 · 新词' : '正确') : v === 'override' ? '已改判为正确' : v === 'accent' ? (cnToEs ? '只差重音' : '意思接近') : '错误';
@@ -221,7 +236,7 @@ export const VocabQuiz = () => {
             {q.isNew && <Tag tone="accent">新词</Tag>}
             {/* 按作答前的状态显示：答错后不在题目上临时加标签，题目不会在判定时晃动 */}
             {(answered ? (answered.before?.wrong || 0) > 0 : inBook) && !removed && <Tag tone="bad">错题本</Tag>}
-            {streak >= 3 && (
+            {streak >= 3 && !(choice && judge === 'end') && (
               <span key={isMilestone(streak) ? streak : 'streak'} className={isMilestone(streak) ? 'animate-pop' : ''}>
                 <Tag tone="warn">连对 {streak}</Tag>
               </span>
@@ -246,8 +261,8 @@ export const VocabQuiz = () => {
         <div role="radiogroup" aria-label="选项" className="grid w-full max-w-[680px] grid-cols-1 gap-3 sm:grid-cols-2">
           {choice.options.map((o, k) => {
             const isAns = k === choice.answer;
-            const mine = answered?.picked === k;
-            const tone = !answered ? 'idle' : isAns ? 'right' : mine ? 'wrong' : 'dim';
+            const mine = answered ? answered.picked === k : sel === k;
+            const tone = !answered ? (mine ? 'sel' : 'idle') : isAns ? 'right' : mine ? 'wrong' : 'dim';
             return (
               <button
                 key={`${idx}-${k}`}
@@ -255,17 +270,23 @@ export const VocabQuiz = () => {
                 role="radio"
                 aria-checked={mine}
                 disabled={!!answered}
-                onClick={() => pick(k)}
+                onClick={() => tap(k)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || judge === 'pick' || sel === null) return;
+                  e.preventDefault();
+                  confirm();
+                }}
                 className={cx(
                   'press flex min-h-[72px] items-center gap-4 rounded-2xl border-[1.5px] px-5 py-3 text-left transition-[background-color,border-color,opacity] duration-200',
                   tone === 'idle' && 'cursor-pointer border-line bg-surface hover:border-line-strong',
+                  tone === 'sel' && 'cursor-pointer border-accent bg-accent-soft',
                   tone === 'right' && 'border-ok bg-ok-soft text-ok',
                   tone === 'wrong' && 'border-bad bg-bad-soft text-bad',
                   tone === 'dim' && 'border-line bg-surface opacity-45',
                 )}
               >
-                <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-semibold', tone === 'right' ? 'bg-ok text-white' : tone === 'wrong' ? 'bg-bad text-white' : 'bg-surface-2 text-ink-2')}>{k + 1}</span>
-                <span lang={cnToEs ? 'es' : undefined} className={cx('min-w-0 flex-1 text-[20px] leading-snug font-bold', cnToEs && 'font-display', tone === 'idle' || tone === 'dim' ? 'text-ink' : '')}>
+                <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg font-mono text-[13px] font-semibold', tone === 'right' ? 'bg-ok text-white' : tone === 'wrong' ? 'bg-bad text-white' : tone === 'sel' ? 'bg-accent text-white' : 'bg-surface-2 text-ink-2')}>{k + 1}</span>
+                <span lang={cnToEs ? 'es' : undefined} className={cx('min-w-0 flex-1 text-[20px] leading-snug font-bold', cnToEs && 'font-display', tone === 'idle' || tone === 'sel' || tone === 'dim' ? 'text-ink' : '')}>
                   {o}
                 </span>
                 {tone === 'right' && <IconCheck size={20} aria-label="正确答案" />}
@@ -304,6 +325,14 @@ export const VocabQuiz = () => {
           }
         }}
       />
+      )}
+
+      {choice && !answered && judge !== 'pick' && (
+        <div className="flex justify-center pt-6">
+          <Button variant="primary" kbd="Enter" onClick={confirm} disabled={sel === null}>
+            {judge === 'confirm' ? '确认' : idx >= qs.length - 1 ? '看结果' : '下一题'}
+          </Button>
+        </div>
       )}
 
       {answered && v && (

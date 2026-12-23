@@ -7,7 +7,7 @@ import type { Session, Verdict } from '../../lib/db/types';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { Button, Card, cx } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { fmtDuration, RollNumber, useCountUp } from '../common';
 import { ExamReport } from '../grammar/ExamReport';
 import { ListenReport } from '../listen/ListenReport';
 import { ReadReport } from '../read/ReadReport';
@@ -101,7 +101,7 @@ export const Result = ({ id }: { id: string }) => {
               <circle cx="60" cy="60" r="54" fill="none" stroke={pct >= 80 ? 'var(--ok)' : pct >= 60 ? 'var(--accent)' : 'var(--bad)'} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac / Math.max(1, s.total))} transform="rotate(-90 60 60)" />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="tabular font-display text-[52px] leading-none font-bold tracking-[-0.04em]">{Math.round(frac)}</span>
+              <RollNumber text={String(s.right)} className="font-display text-[52px] leading-none font-bold" />
               <span className="flex gap-1 text-[13px] text-ink-3">
                 <span>/</span>
                 <span style={{ viewTransitionName: 'count' }}>{s.total}</span>
@@ -178,6 +178,7 @@ export const Result = ({ id }: { id: string }) => {
                     </span>
                   )}
                   <span className={cx('rounded-md px-2 py-0.5 text-xs font-bold', verdictTag[it.verdict].cls)}>{verdictTag[it.verdict].label}</span>
+                  {s.late && it.note && <p className="basis-full text-[13.5px] leading-relaxed text-ink-2">{it.note}</p>}
                 </li>
               ))}
             </ul>

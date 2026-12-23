@@ -148,6 +148,9 @@ export interface VerbPrefs {
   libraryIds: string[];
 }
 
+/** 选择题何时给出对错：点选项就判 / 确认后判 / 整组做完再看 */
+export type ChoiceJudge = 'pick' | 'confirm' | 'end';
+
 export interface Settings {
   theme: ThemePref;
   sound: boolean;
@@ -155,6 +158,7 @@ export interface Settings {
   /** 朗读声音的 voiceURI，空 = 自动挑 */
   voice: string;
   accentDoubleTap: boolean;
+  choiceJudge: ChoiceJudge;
   currentLibraryId: string;
   newPerDay: number;
   ai: AiSettings;
@@ -336,6 +340,8 @@ export interface Session {
   exam?: ExamResult;
   /** AI 出题时是否开着“先构思再出题”实验（对比用） */
   brainstorm?: boolean;
+  /** 选择题做完才给对错：错题列表里要带解析 */
+  late?: boolean;
   /** DELE 听力：分任务成绩、每道题和录音稿 */
   listen?: ListenResult;
   /** 阅读理解：分任务成绩、每道题和文章 */

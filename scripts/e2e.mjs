@@ -434,6 +434,44 @@ const run = async () => {
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.getByRole('button', { name: '退出', exact: true }).click();
   await page.waitForSelector('text=开始默写');
+
+  log('选择题判定：确认后 / 做完后');
+  await S(() => window.__xiyu.store.updateSettings({ choiceJudge: 'confirm' }));
+  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await page.waitForSelector('[aria-label="选项"]');
+  c = await current();
+  const cardOf = (q) => S((x) => window.__xiyu.store.getCard(`v::${x.libId}::${x.word.entryId}`)?.srs.reps || 0, q);
+  const reps0 = await cardOf(c.q);
+  await page.keyboard.press(String(((c.q.choice.answer + 1) % 4) + 1));
+  await page.keyboard.press(String(c.q.choice.answer + 1));
+  await page.waitForTimeout(200);
+  assert((await page.locator('main').getByText(/^(正确|错误)/).count()) === 0 && (await cardOf(c.q)) === reps0, '确认前不应给对错，也不应记录');
+  await shot('06c-vocab-choice-confirm');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('text=正确');
+  assert((await cardOf(c.q)) === reps0 + 1, '确认后应记录一次');
+  await page.getByRole('button', { name: '退出练习' }).click();
+  await page.getByRole('button', { name: '退出', exact: true }).click();
+  await page.waitForSelector('text=开始默写');
+  await S(() => window.__xiyu.store.updateSettings({ choiceJudge: 'end' }));
+  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await page.waitForSelector('[aria-label="选项"]');
+  for (let i = 0; i < 60 && !(await page.locator('text=本组结果').count()); i++) {
+    const opt = page.locator('[aria-label="选项"] button').first();
+    if (!(await opt.count())) break;
+    await opt.click();
+    assert((await page.locator('main').getByText(/^(正确|错误)/).count()) === 0, '做完前不应给对错');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(330);
+  }
+  await page.waitForSelector('text=本组结果');
+  const lateSession = await S(() => window.__xiyu.store.sessions[0]);
+  assert((await page.locator('.roll').first().getAttribute('aria-label')) === String(lateSession.right), '成绩数字应等于做对的题数');
+  await page.waitForTimeout(1500);
+  await shot('06d-vocab-choice-end-result');
+  await S(() => window.__xiyu.store.updateSettings({ choiceJudge: 'pick' }));
+  await page.goto(`${url}#/vocab`);
+  await page.waitForSelector('text=开始默写');
   await page.getByRole('radio', { name: /^默写/ }).click();
 
   // ---------------------------------------------------------- 变位特训
@@ -1530,7 +1568,7 @@ const run = async () => {
   await page.reload();
   await page.waitForSelector('text=Buen');
   const persisted = await S(() => ({ sessions: window.__xiyu.store.sessions.length, libs: window.__xiyu.store.libraries.length }));
-  assert(persisted.sessions === 12 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
+  assert(persisted.sessions === 13 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
   await page.goto(`${url}#/settings`);
   await page.waitForSelector('#dict-section >> text=重新导入');
   await page.waitForTimeout(600);

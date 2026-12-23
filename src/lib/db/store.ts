@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSpeak: true,
   voice: '',
   accentDoubleTap: false,
+  choiceJudge: 'pick',
   currentLibraryId: 'default',
   newPerDay: 10,
   ai: { baseUrl: '', protocol: 'openai', model: '', apiKey: '', rememberKey: false, authHeader: 'x-api-key' },

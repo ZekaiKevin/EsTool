@@ -114,6 +114,22 @@ export const SettingsPage = () => {
             ) : null}
           </Section>
 
+          <Section title="答题">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[15px] font-medium">选择题判定</span>
+              <Segmented
+                label="选择题判定"
+                value={s.choiceJudge}
+                onChange={(choiceJudge) => store.updateSettings({ choiceJudge })}
+                options={[
+                  { value: 'pick', label: '立即' },
+                  { value: 'confirm', label: '确认后' },
+                  { value: 'end', label: '做完后' },
+                ]}
+              />
+            </div>
+          </Section>
+
           <Section title="输入">
             <Switch checked={s.accentDoubleTap} onChange={(accentDoubleTap) => store.updateSettings({ accentDoubleTap })} label="快速双击转重音" />
           </Section>

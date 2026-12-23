@@ -6,7 +6,7 @@ import type { Session } from '../../lib/db/types';
 import { DIR_LABEL, PASS, avgOf, type TransItem } from '../../lib/translate/model';
 import { Card, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { fmtDuration, RollNumber } from '../common';
 import { Feedback, scoreTone } from './TranslateQuiz';
 import { discardTrans, redoPool, startCourse, startTranslate, transConfigError, useTrans } from './run';
 import { StarSaved } from '../mistakes/Star';
@@ -20,7 +20,6 @@ export const TranslateReport = ({ s }: { s: Session }) => {
     return k >= 0 ? k : null;
   });
   const passed = r.items.filter((x) => x.grade && x.grade.score >= PASS).length;
-  const shown = useCountUp(r.avg);
   const topics = useMemo(() => {
     const m = new Map<string, TransItem[]>();
     for (const x of r.items) m.set(x.s.topic, [...(m.get(x.s.topic) || []), x]);
@@ -73,7 +72,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-6 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em]">{self ? passed : Number.isInteger(r.avg) ? Math.round(shown) : shown.toFixed(1)}</span>
+              <RollNumber text={self ? String(passed) : r.avg.toFixed(1)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {self ? r.items.length : 10}</span>
             </div>
             <span className="text-sm text-hero-ink-2">{self ? '记住了' : `平均分 · 过关 ${passed} / ${r.items.length}`}</span>

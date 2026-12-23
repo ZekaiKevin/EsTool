@@ -10,7 +10,8 @@ import { KEYS, LETTERS, PAPERS, QTYPE_LABEL, plainBody } from '../../lib/read/mo
 import { byType, readScore, type ReadQResult, type ReadResult, type ReadTaskResult } from '../../lib/read/grade';
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { fmtDuration, RollNumber } from '../common';
+import { score3 } from '../../lib/score';
 import { Para, SourceLine, paragraphs } from './parts';
 import { readConfigError, readSessions, startRead } from './run';
 import { StarSaved } from '../mistakes/Star';
@@ -43,7 +44,6 @@ export const ReadReport = ({ s }: { s: Session }) => {
   const history = useDerived(() => readSessions(r.paper).filter((x) => x.compareKey === s.compareKey && x.t <= s.t).reverse(), [s.id]);
   const prev = history.length > 1 ? history[history.length - 2] : null;
   const delta = prev ? score.shown - readScore(prev.read!).shown : null;
-  const shown = useCountUp(score.shown);
   const flagged = useMemo(() => new Set(r.flagged || []), [r.flagged]);
   const [all, setAll] = useState(false);
   const types = byType(r);
@@ -95,7 +95,7 @@ export const ReadReport = ({ s }: { s: Session }) => {
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-7 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2.5">
             <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em] sm:text-[112px]">{fmt(r.unit === '分' ? Math.round(shown * 2) / 2 : Math.round(shown))}</span>
+              <RollNumber text={r.unit === '分' ? score3(score.shown) : fmt(score.shown)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9] sm:text-[112px]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">
                 / {fmt(score.of)}
                 {r.unit === '分' && <span className="ml-1 text-lg">分</span>}

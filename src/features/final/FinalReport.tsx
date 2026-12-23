@@ -2,6 +2,8 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/router';
 import { cx } from '../../components/ui';
+import { RollNumber } from '../common';
+import { score3 } from '../../lib/score';
 import { IconChevronLeft } from '../../components/icons';
 import type { Session } from '../../lib/db/types';
 import { MC_KEYS } from '../../lib/listen/model';
@@ -58,7 +60,7 @@ export const FinalReport = ({ s }: { s: Session }) => {
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-12 gap-y-7 rounded-3xl bg-hero p-8 text-hero-ink">
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2.5">
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em]">{fmtScore(r.score)}</span>
+              <RollNumber text={score3(r.score)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9]" />
               <span className="font-display text-[32px] font-semibold text-hero-ink-2">/ {r.max}</span>
             </div>
             <span className="text-sm text-hero-ink-2">{pending ? `听译还有 ${pending} 题未评分` : !r.ty ? '' : r.ty.some((t) => t.by === 'ai') ? (r.ty.some((t) => t.by === 'self') ? '听译为 AI 批改和自评' : '听译为 AI 批改') : '听译为自评'}</span>
