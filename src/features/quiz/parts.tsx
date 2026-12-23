@@ -78,6 +78,7 @@ export const QuizFrame = ({
   children,
   stage,
   wide,
+  keep,
 }: {
   title: string;
   subtitle: string;
@@ -91,6 +92,8 @@ export const QuizFrame = ({
   /** 舞台布局：答题线固定在屏幕约 47% 高度（手机上更靠上，给键盘留位置），题目在线上方，反馈从线下方展开 */
   stage?: boolean;
   wide?: boolean;
+  /** 退出后能接着做 */
+  keep?: boolean;
 }) => {
   const wrap = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLElement>(null);
@@ -113,7 +116,7 @@ export const QuizFrame = ({
           type="button"
           aria-label="退出练习"
           onClick={async () => {
-            if (answered > 0 && !(await confirmDialog({ title: '退出练习？', body: `已答的 ${answered} 题已保存。`, confirmText: '退出' }))) return;
+            if (answered > 0 && !(await confirmDialog({ title: '退出练习？', body: `已答的 ${answered} 题已保存${keep ? '，可稍后继续' : ''}。`, confirmText: '退出' }))) return;
             navigate(exitTo);
           }}
           className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2"

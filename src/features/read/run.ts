@@ -10,7 +10,7 @@ import { READ_REJECT_LABEL, ReadInvalid, normalizeRead, readObject, type ReadRej
 import { READ_BLIND_SYSTEM, READ_SYSTEM, READ_VERIFY_SYSTEM, blindThreshold, buildReadBlindPrompt, buildReadPrompt, buildReadVerifyPrompt, parseReadBlind, parseReadVerify } from '../../lib/read/prompt';
 import { loadCorpus, markUsed, pickArticle, type Article } from '../../lib/read/corpus';
 import { gradeRead, rKey, type ReadAnswers } from '../../lib/read/grade';
-import { idbDelete, idbGet, idbPut } from '../../lib/listen/storage';
+import { idbGet, runSaver } from '../../lib/listen/storage';
 import { saveReadWrong } from '../mistakes/saved';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, limiter, verifySettingsOf } from '../grammar/engine';
 import { bank } from '../../lib/bank/store';
@@ -48,12 +48,11 @@ let loaded = false;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
+const saver = runSaver(KEY, () => run);
 const emit = () => {
   version++;
   listeners.forEach((l) => l());
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => void (run ? idbPut('runs', KEY, run) : idbDelete('runs', KEY)), 400);
+  saver.touch();
 };
 export const getRead = () => run;
 export const useRead = () => {
@@ -340,7 +339,7 @@ export const submitRead = async (): Promise<string | null> => {
   saveReadWrong(rec);
   run = null;
   emit();
-  await idbDelete('runs', KEY);
+  await saver.save();
   return rec.id;
 };
 

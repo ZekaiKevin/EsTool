@@ -6,7 +6,8 @@ import { getSpanishVoices, speak, subscribeVoices, voiceCount } from '../../app/
 import { voiceLabel } from '../../lib/spanish/speech';
 import { store } from '../../lib/db/store';
 import { brainstormStats } from '../../lib/db/stats';
-import { downloadText } from '../../lib/spanish/libraryFile';
+import { resetEverything } from '../../lib/db/reset';
+import { backupFile } from '../../app/Guard';
 import { Button, Card, InfoTip, Notice, Segmented, Stepper, Switch, confirmDialog, toast } from '../../components/ui';
 import { IconDownload, IconUpload } from '../../components/icons';
 import { PageHeader, SelectBox } from '../common';
@@ -48,13 +49,6 @@ export const SettingsPage = () => {
   const bs = useDerived(() => brainstormStats(store.sessions));
   const fileRef = useRef<HTMLInputElement>(null);
   const stats = useDerived(() => ({ cards: store.cards.size, logs: store.logs.length, ai: store.aiMistakes.size, sessions: store.sessions.length }));
-
-  const exportBackup = () => {
-    const d = new Date();
-    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    downloadText(`西语助手备份-${stamp}.json`, JSON.stringify(store.exportBackup()), 'application/json');
-    toast('已导出', 'ok');
-  };
 
   const importFile = async (f: File | undefined) => {
     if (!f) return;
@@ -213,7 +207,7 @@ export const SettingsPage = () => {
             </p>
             <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
             <div className="flex flex-wrap gap-2.5">
-              <Button variant="secondary" onClick={exportBackup}>
+              <Button variant="secondary" onClick={backupFile}>
                 <IconDownload size={16} /> 导出备份
               </Button>
               <Button variant="secondary" onClick={() => fileRef.current?.click()}>
@@ -225,10 +219,9 @@ export const SettingsPage = () => {
                 variant="danger"
                 size="sm"
                 onClick={async () => {
-                  if (!(await confirmDialog({ title: '清空所有学习数据？', body: '复习进度、错题、练习记录、题库和自定义词库将被删除，此操作无法撤销。', confirmText: '清空', danger: true }))) return;
-                  await store.resetAll();
-                  await bank.clearAll();
-                  toast('已清空', 'ok');
+                  if (!(await confirmDialog({ title: '清空所有数据？', body: '复习进度、错题、练习记录、题库、录音、词典、语料库、导入的词库和设置将被删除，此操作无法撤销。存档文件夹里的文件会保留。', confirmText: '清空', danger: true }))) return;
+                  await resetEverything();
+                  location.reload();
                 }}
               >
                 清空所有数据

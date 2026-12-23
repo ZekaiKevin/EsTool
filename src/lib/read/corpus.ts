@@ -2,6 +2,7 @@
 // 和词典一样单独存一个 IndexedDB 库（xiyu-corpus），不进主库、不进备份、不打包进 HTML。
 // 兼容旧语料（corpus_eee4 / corpus_eee8：一篇长文被切成几段、每段带 Gemini 起的标题）：同一网址的连续几段拼回一篇。
 import type { Band } from './model';
+import { sideDb } from '../db/side';
 
 export interface Article {
   id: string;
@@ -163,52 +164,9 @@ export const excerpt = (text: string, lo: number, hi: number): string | null => 
 
 // ------------------------------------------------------------------ 存放
 
-const DB = 'xiyu-corpus';
-let dbp: Promise<IDBDatabase | null> | null = null;
-const open = () =>
-  (dbp ??= new Promise((resolve) => {
-    try {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const req = indexedDB.open(DB, 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv');
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  }));
-const mem = new Map<string, unknown>();
-const get = async <T>(k: string): Promise<T | undefined> => {
-  const db = await open();
-  if (!db) return mem.get(k) as T | undefined;
-  return new Promise((resolve) => {
-    try {
-      const r = db.transaction('kv', 'readonly').objectStore('kv').get(k);
-      r.onsuccess = () => resolve(r.result as T);
-      r.onerror = () => resolve(undefined);
-    } catch {
-      resolve(undefined);
-    }
-  });
-};
-const put = async (k: string, v: unknown) => {
-  const db = await open();
-  if (!db) return void mem.set(k, v);
-  await new Promise<void>((resolve) => {
-    try {
-      const t = db.transaction('kv', 'readwrite');
-      if (v === undefined) t.objectStore('kv').delete(k);
-      else t.objectStore('kv').put(v, k);
-      t.oncomplete = () => resolve();
-      t.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-};
+const db = sideDb('xiyu-corpus', ['kv']);
+const get = <T>(k: string) => db.get<T>('kv', k);
+const put = (k: string, v: unknown) => (v === undefined ? db.delete('kv', k) : db.put('kv', k, v));
 
 let cache: { articles: Article[]; used: Record<string, number> } | null = null;
 const subs = new Set<() => void>();
@@ -255,8 +213,9 @@ export const importCorpus = async (files: File[]): Promise<string> => {
       added++;
     }
   }
-  await put('articles', c.articles);
+  const saved = await put('articles', c.articles);
   emit();
+  if (!saved) throw new Error('未能保存，存储空间可能不足');
   return `已导入 ${added} 篇${dup ? ` · 跳过重复 ${dup} 篇` : ''}`;
 };
 

@@ -11,7 +11,9 @@ import type { TransDir, TransLevel, TransSentence } from '../translate/model';
 import { loadClip } from '../listen/storage';
 import { canPlayOgg, encodeOggOpus, oggToWav } from '../audio/opus';
 import { backfillEntries } from './backfill';
-import { bankAll, bankDelete, bankGet, bankKeys, bankPut, bankPutMany, clipKeyOf, type BankClip } from './storage';
+import { WriteQueue } from '../db/idb';
+import { clearStorage, reportStorage, storageProblem, storageReason } from '../db/health';
+import { bankAll, bankClear, bankDelete, bankGet, bankKeys, bankPut, clipKeyOf, openBankDb, type BankClip, type BankTable } from './storage';
 import {
   MAX_ATTEMPTS,
   available,
@@ -44,9 +46,14 @@ export const playableOf = async (c: BankClip): Promise<{ data: Uint8Array; type:
   return c.wav ? { data: c.wav, type: 'audio/wav', seconds: c.seconds } : null;
 };
 
+/** 题目没问题，是存不进去 */
+export class BankSaveError extends Error {}
+
 class BankStore {
   entries = new Map<string, BankEntry>();
   loaded = false;
+  /** 写入排队：没写进去的过一会儿再写。没载入前是 null */
+  private queue: WriteQueue<BankTable> | null = null;
   private loading: Promise<void> | null = null;
   private listeners = new Set<Listener>();
   private ver = 0;
@@ -65,12 +72,41 @@ class BankStore {
   load(): Promise<void> {
     if (this.loading) return this.loading;
     this.loading = (async () => {
-      for (const e of await bankAll<BankEntry>('entries').catch(() => [] as BankEntry[])) if (e?.id && e.kind) this.entries.set(e.id, e);
+      let rows: BankEntry[];
+      let db: IDBDatabase | null;
+      try {
+        db = await openBankDb();
+        rows = await bankAll<BankEntry>('entries');
+      } catch (e) {
+        // 读不出来：这次只在内存里用，不补旧题也不写，免得盖掉原来的
+        this.queue = new WriteQueue<BankTable>(null);
+        reportStorage('bank', `题库读取失败（${storageReason(e)}）`);
+        this.loaded = true;
+        this.emit();
+        return;
+      }
+      const early = [...this.entries.values()];
+      for (const e of rows) if (e?.id && e.kind && !this.entries.has(e.id)) this.entries.set(e.id, e);
+      if (db)
+        this.queue = new WriteQueue<BankTable>(db, {
+          onError: (e) => reportStorage('bank', `题库保存失败（${storageReason(e)}）`),
+          onRecover: () => clearStorage('bank'),
+          reopen: () => openBankDb(true),
+        });
       this.loaded = true;
+      early.forEach((e) => this.put(e));
       await this.migrate();
       this.emit();
     })();
     return this.loading;
+  }
+
+  /** 马上把没写完的写进去 */
+  flush(now = false): Promise<boolean> {
+    return this.queue?.flush(now) ?? Promise.resolve(true);
+  }
+  get failing() {
+    return !!this.queue?.failing;
   }
 
   /** 测试用：清空内存（不动存储） */
@@ -78,6 +114,7 @@ class BankStore {
     this.entries.clear();
     this.loaded = false;
     this.loading = null;
+    this.queue = null;
     this.emit();
   }
 
@@ -104,7 +141,8 @@ class BankStore {
     });
     const fresh = list.filter((e) => !this.entries.has(e.id));
     for (const e of fresh) this.put(e);
-    await bankPut('meta', 'backfill', BACKFILL_VERSION);
+    if (this.queue) this.queue.put('meta', BACKFILL_VERSION, 'backfill');
+    else await bankPut('meta', 'backfill', BACKFILL_VERSION);
     if (fresh.length) this.emit();
     // 旧卷子的录音还在浏览器里的（最近 5 套）：转成 Opus 存进题库
     void this.copyOldAudio(fresh.filter((e): e is ListenEntry => e.kind === 'listen'));
@@ -124,7 +162,14 @@ class BankStore {
 
   private put(e: BankEntry) {
     this.entries.set(e.id, e);
-    void bankPut('entries', e.id, e);
+    if (this.queue) this.queue.put('entries', e, e.id);
+    else if (!this.loading || this.loaded) void bankPut('entries', e.id, e);
+  }
+
+  private drop(id: string) {
+    this.entries.delete(id);
+    if (this.queue) this.queue.delete('entries', id);
+    else void bankDelete('entries', id);
   }
 
   get(id: string) {
@@ -247,18 +292,20 @@ class BankStore {
     this.emit();
   }
 
-  /** 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息 */
-  /** 等写进存储才返回：导入后马上刷新也不会丢 */
+  /**
+   * 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息。
+   * 等写进存储才返回，导入后马上刷新也不会丢；写不进去就全部撤回并抛错。
+   */
   async merge(list: BankEntry[]) {
     let added = 0;
     let merged = 0;
-    const rows: [string, BankEntry][] = [];
+    const undo = new Map<string, BankEntry | undefined>();
     for (const e of list) {
       if (!e?.id || !e.kind || !Array.isArray(e.attempts)) continue;
       const prev = this.entries.get(e.id);
+      if (!undo.has(e.id)) undo.set(e.id, prev);
       if (!prev) {
-        this.entries.set(e.id, e);
-        rows.push([e.id, e]);
+        this.put(e);
         added++;
         continue;
       }
@@ -275,19 +322,21 @@ class BankStore {
         if (!next.note) delete next.note;
       }
       if (e.flagged && !prev.flagged) next.flagged = e.flagged;
-      this.entries.set(next.id, next);
-      rows.push([next.id, next]);
+      this.put(next);
       merged++;
     }
+    const saved = await this.flush();
+    if (!saved) for (const [id, prev] of undo) prev ? this.put(prev) : this.drop(id);
     this.emit();
-    await bankPutMany('entries', rows);
+    if (!saved) throw new BankSaveError(storageProblem.get() || '未能保存');
     return { added, merged };
   }
 
   /** 清空所有数据时：题库连同录音一起清掉 */
   async clearAll() {
-    for (const id of await bankKeys('entries')) await bankDelete('entries', id);
-    for (const k of await bankKeys('audio')) await bankDelete('audio', k);
+    this.queue?.clear('entries');
+    await this.flush();
+    await bankClear();
     this.entries.clear();
     this.emit();
   }
@@ -295,12 +344,13 @@ class BankStore {
   async remove(ids: string[]) {
     const gone = new Set<string>();
     for (const id of ids) {
-      if (!this.entries.delete(id)) continue;
+      if (!this.entries.has(id)) continue;
       gone.add(id);
-      await bankDelete('entries', id);
+      this.drop(id);
     }
     if (!gone.size) return;
     this.emit();
+    await this.flush();
     for (const k of await bankKeys('audio')) if (gone.has(k.slice(0, k.lastIndexOf('/')))) await bankDelete('audio', k);
   }
 

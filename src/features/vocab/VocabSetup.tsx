@@ -8,6 +8,7 @@ import { getVocabCategory, POS_LABELS, type PosCategory, type Word } from '../..
 import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { PageHeader, RecentSessions } from '../common';
+import { ResumeStrip } from '../ResumeStrip';
 import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../setupParts';
 import { buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
 import { Pills } from '../listen/ListenStart';
@@ -211,6 +212,7 @@ export const VocabSetup = () => {
   return (
     <div className="flex flex-col gap-7">
       <PageHeader title="单词默写" desc={`${libs.map((x) => x.lib.name).join(' + ')} · ${libs.reduce((n, x) => n + x.words.length, 0).toLocaleString()} 词`} />
+      <ResumeStrip kind="vocab" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-5">
           {all.length > 1 && (

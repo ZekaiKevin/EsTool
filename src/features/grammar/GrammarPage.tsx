@@ -4,6 +4,7 @@ import { useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Segmented } from '../../components/ui';
 import { PageHeader } from '../common';
+import { ResumeStrip } from '../ResumeStrip';
 import { ExamStart } from './ExamStart';
 import { PracticeSetup, prefsOf } from './GrammarSetup';
 import { FinalGrammarStart } from './FinalGrammarStart';
@@ -27,6 +28,7 @@ export const GrammarPage = () => {
     <div className="flex flex-col gap-7">
       <PageHeader title="语法练习" aside={<Segmented label="练习方式" value={g.mode} onChange={setMode} options={MODES} />} />
       <div key={g.mode} className="tab-pane flex flex-col gap-7">
+        {g.mode === 'practice' && <ResumeStrip kind="grammar" />}
         {g.mode === 'exam' ? <ExamStart /> : g.mode === 'final' ? <FinalGrammarStart /> : <PracticeSetup />}
       </div>
     </div>

@@ -14,19 +14,40 @@ import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, cloneCorpus, generateSlots, verify
 import { shuffle } from '../../lib/spanish/text';
 import { store } from '../../lib/db/store';
 import type { AiSettings } from '../../lib/db/types';
-import { newId } from '../../app/session';
+import { newId, type QuizProgress } from '../../app/session';
+import { idbGet, runSaver } from '../../lib/listen/storage';
 import { bank } from '../../lib/bank/store';
 import { DEFAULT_SOURCE, type SourcePref } from '../../lib/bank/model';
 
 export type { GrammarRun };
 
 let run: GrammarRun | null = null;
+/** 做到哪了（存在 IndexedDB 里，刷新或中途退出后接着做） */
+let progress: { id: string; p: QuizProgress } | null = null;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
+const saver = runSaver('grammar', () => (run ? { v: 1, run, progress } : null));
 const emit = () => {
   version++;
   listeners.forEach((l) => l());
+  saver.touch();
+};
+
+export const grammarProgress = () => (run && progress?.id === run.id ? progress.p : null);
+export const setGrammarProgress = (p: QuizProgress) => {
+  if (!run) return;
+  progress = { id: run.id, p };
+  saver.touch();
+};
+
+/** 启动时调用一次：读回没做完的那一组。当时还在出题的，出好几题算几题 */
+export const loadGrammarRun = async () => {
+  const saved = await idbGet<{ v: number; run: GrammarRun; progress: typeof progress }>('runs', 'grammar');
+  if (run || saved?.v !== 1 || !saved.run?.items?.length) return;
+  const r = saved.run;
+  run = r.status === 'generating' ? { ...r, status: 'partial', pending: 0, total: r.items.length, note: '' } : r;
+  progress = saved.progress;
 };
 const patch = (p: Partial<GrammarRun>) => {
   if (!run) return;

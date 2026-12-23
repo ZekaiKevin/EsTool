@@ -1,6 +1,7 @@
 // 自动存档：用户在设置里选一个本地文件夹（Chrome / Edge 的文件系统访问接口），之后数据一有变化就自动写进去：
 //   备份/西语助手备份-YYYY-MM-DD.json   每天一份完整备份（同一天覆盖），保留最近 30 份，可用“导入备份”恢复
-//   练习记录/YYYY-MM.md                  按月的练习记录：每组的成绩、用时、做错的题
+//                                        要写的比文件里的记录还少时（清过数据、换了电脑），原来那份先改名成 …-HHMM.json 留着
+//   练习记录/YYYY-MM.md                  按月的练习记录：每组的成绩、用时、做错的题。只增不减：软件里只留最近 60 组，更早的以文件里的为准
 //   错题本.md                            当前错题本（单词 / 变位 / 语法）
 //   设置.json                            设置和各模块偏好（AI 接口地址和模型、主题、各页的选择……），可用“导入备份”恢复
 //   听力录音/<日期 时间 DELE 级别>/        最近 5 套听力的录音（每段一个 .ogg，Opus 32 kbps；编码不了就存 .wav）和 录音稿.md
@@ -9,7 +10,9 @@
 //   题库/录音/<条目>/<段>.ogg               题库里听力题的录音（每段写一次）
 // API Key 默认不写进存档（文件夹同步到网盘时会跟着上传）；打开“存档里包含 API Key”才写。
 // 文件夹的授权句柄存在 IndexedDB 里；浏览器收回授权后需要用户点一下“继续自动存档”。
+// 写失败（网盘正占着文件、移动硬盘没插）隔一会儿自动重试。
 import { store } from './store';
+import { joinRecords, splitRecords } from './records';
 import type { Session } from './types';
 import { tenseById } from '../spanish/verbs';
 import type { VerbCardMeta, VocabCardMeta } from './types';
@@ -19,14 +22,14 @@ import { encodeOggOpus } from '../audio/opus';
 import type { SavedItem, SavedListen, SavedRead } from './types';
 import { paperTag } from '../../features/mistakes/labels';
 import { bank } from '../bank/store';
-import { BANK_FILES, audioDirOf, bankFile } from '../bank/io';
+import { BANK_FILES, audioDirOf, bankFile, importBankFiles } from '../bank/io';
 
 type Perm = 'granted' | 'denied' | 'prompt';
 interface DirHandle {
   name: string;
   kind: 'directory';
   getDirectoryHandle(name: string, o?: { create?: boolean }): Promise<DirHandle>;
-  getFileHandle(name: string, o?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(d: string | Uint8Array): Promise<void>; close(): Promise<void> }> }>;
+  getFileHandle(name: string, o?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(d: string | Uint8Array): Promise<void>; close(): Promise<void> }>; getFile(): Promise<File> }>;
   removeEntry(name: string): Promise<void>;
   keys(): AsyncIterable<string>;
   queryPermission?(o: { mode: 'readwrite' }): Promise<Perm>;
@@ -40,16 +43,20 @@ export interface ArchiveState {
   folder: string;
   lastWrite: number;
   error: string;
+  /** 连续失败的次数 */
+  fails: number;
   /** 存档里包含 API Key */
   keys: boolean;
 }
 
 const KEEP_BACKUPS = 30;
 const DEBOUNCE_MS = 4000;
+const RETRY_MS = [15_000, 60_000, 300_000];
+const BACKUP_NAME = /^西语助手备份-\d{4}-\d{2}-\d{2}(-\d{4})?\.json$/;
 
 const picker = (): Picker | null => (window as unknown as { showDirectoryPicker?: Picker }).showDirectoryPicker || null;
 
-let state: ArchiveState = { status: picker() ? 'off' : 'unsupported', folder: '', lastWrite: 0, error: '', keys: false };
+let state: ArchiveState = { status: picker() ? 'off' : 'unsupported', folder: '', lastWrite: 0, error: '', fails: 0, keys: false };
 let handle: DirHandle | null = null;
 const subs = new Set<() => void>();
 const set = (p: Partial<ArchiveState>) => {
@@ -106,22 +113,6 @@ const sessionMd = (s: Session) => {
     lines.push('');
   } else if (s.items.length) lines.push('全部正确', '');
   return lines.join('\n');
-};
-
-const recordsByMonth = (): Map<string, string> => {
-  const by = new Map<string, Session[]>();
-  for (const s of store.sessions) {
-    const m = month(s.t);
-    if (!by.has(m)) by.set(m, []);
-    by.get(m)!.push(s);
-  }
-  const out = new Map<string, string>();
-  for (const [m, list] of by) {
-    list.sort((a, b) => b.t - a.t);
-    const [y, mm] = m.split('-');
-    out.set(m, [`# ${y} 年 ${Number(mm)} 月 · 练习记录`, '', `共 ${list.length} 组`, '', ...list.map(sessionMd)].join('\n'));
-  }
-  return out;
 };
 
 const mistakesMd = () => {
@@ -194,19 +185,105 @@ const mistakesMd = () => {
 
 /** 已写过的内容（同样的内容不重写） */
 const written = new Map<string, string>();
+/** 月份 → 那个月的全部记录（文件里原有的 + 这次的） */
+const records = new Map<string, Map<string, string>>();
+/** 当天备份里现在有多少条 */
+let inFile: { name: string; cards: number; logs: number } | null = null;
 
-const writeFile = async (dir: DirHandle, name: string, text: string, key: string) => {
-  if (written.get(key) === text) return false;
+const put = async (dir: DirHandle, name: string, data: string | Uint8Array) => {
   const f = await dir.getFileHandle(name, { create: true });
   const w = await f.createWritable();
-  await w.write(text);
+  await w.write(data);
   await w.close();
+};
+const writeFile = async (dir: DirHandle, name: string, text: string, key: string) => {
+  if (written.get(key) === text) return;
+  await put(dir, name, text);
   written.set(key, text);
-  return true;
+};
+
+const missing = (e: unknown) => (e as Error)?.name === 'NotFoundError';
+/** 文件不存在返回 null；有但读不了（被占用）照常抛错，不当成没有 */
+const readFile = async (dir: DirHandle, name: string): Promise<File | null> => {
+  try {
+    return await (await dir.getFileHandle(name)).getFile();
+  } catch (e) {
+    if (missing(e)) return null;
+    throw e;
+  }
+};
+const subDir = async (dir: DirHandle, name: string): Promise<DirHandle | null> => {
+  try {
+    return await dir.getDirectoryHandle(name);
+  } catch (e) {
+    if (missing(e)) return null;
+    throw e;
+  }
+};
+
+type Backup = ReturnType<typeof store.exportBackup>;
+const parseBackup = (text: string): Backup | null => {
+  try {
+    const d = JSON.parse(text) as Backup;
+    return d?.app === 'xiyu-assistant' && Array.isArray(d.cards) && Array.isArray(d.logs) ? d : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeBackup = async (root: DirHandle) => {
+  // exportedAt 每次都变，比较时留空
+  const backup = { ...store.exportBackup(state.keys), exportedAt: '' };
+  const body = JSON.stringify(backup);
+  if (written.get('backup') === body) return;
+  const dir = await root.getDirectoryHandle('备份', { create: true });
+  const now = new Date();
+  const name = `西语助手备份-${day(now.getTime())}.json`;
+  const cards = backup.cards.length;
+  const logs = backup.logs.length;
+  let old: string | null = null;
+  if (inFile?.name !== name) {
+    old = (await (await readFile(dir, name))?.text()) ?? null;
+    const d = old === null ? null : parseBackup(old);
+    inFile = { name, cards: old === null ? 0 : (d?.cards.length ?? Infinity), logs: old === null ? 0 : (d?.logs.length ?? Infinity) };
+  }
+  // 要写的比文件里的少，或者有记录没读出来：原来那份留着
+  if (cards < inFile.cards || logs < inFile.logs || (old !== null && store.broken.length > 0)) {
+    old ??= (await (await readFile(dir, name))?.text()) ?? null;
+    if (old !== null) await put(dir, name.replace('.json', `-${pad(now.getHours())}${pad(now.getMinutes())}.json`), old);
+  }
+  await put(dir, name, body.replace('"exportedAt":""', `"exportedAt":"${now.toISOString()}"`));
+  written.set('backup', body);
+  inFile = { name, cards, logs };
+  const names: string[] = [];
+  for await (const n of dir.keys()) if (BACKUP_NAME.test(n)) names.push(n);
+  names.sort();
+  for (const n of names.slice(0, Math.max(0, names.length - KEEP_BACKUPS))) await dir.removeEntry(n).catch(() => {});
+};
+
+const writeRecords = async (root: DirHandle) => {
+  const by = new Map<string, Session[]>();
+  for (const s of store.sessions) {
+    const m = month(s.t);
+    if (!by.has(m)) by.set(m, []);
+    by.get(m)!.push(s);
+  }
+  if (!by.size) return;
+  const dir = await root.getDirectoryHandle('练习记录', { create: true });
+  for (const [m, list] of by) {
+    if (!records.has(m)) records.set(m, splitRecords((await (await readFile(dir, `${m}.md`))?.text()) ?? ''));
+    const recs = records.get(m)!;
+    for (const s of list) {
+      const text = sessionMd(s);
+      recs.set(text.split('\n', 1)[0], text);
+    }
+    await writeFile(dir, `${m}.md`, joinRecords(m, recs), `rec:${m}`);
+  }
 };
 
 let running: Promise<void> | null = null;
 let again = false;
+let timer = 0;
 
 // ------------------------------------------------------------------ 听力录音
 
@@ -214,11 +291,10 @@ let again = false;
 const AUDIO_SETS = 5;
 let audioDone: Set<string> | null = null;
 
+/** 录音写过就不再写（换文件夹、清过浏览器数据后会从头检查一遍） */
 const writeBytes = async (dir: DirHandle, name: string, data: Uint8Array) => {
-  const f = await dir.getFileHandle(name, { create: true });
-  const w = await f.createWritable();
-  await w.write(data);
-  await w.close();
+  if ((await readFile(dir, name))?.size) return;
+  await put(dir, name, data);
 };
 
 /** 文件夹名：2026-11-04 1530 DELE B1（只做了部分题型时加上题号）。不用冒号，Windows 不认 */
@@ -312,42 +388,31 @@ const writeBank = async (root: DirHandle) => {
 const writeAll = async () => {
   if (!handle) return;
   const root = handle;
-  // 备份：exportedAt 每次都变，比较时去掉
-  const backup = store.exportBackup(state.keys);
-  const body = JSON.stringify({ ...backup, exportedAt: '' });
-  if (written.get('backup') !== body) {
-    const dir = await root.getDirectoryHandle('备份', { create: true });
-    await writeFile(dir, `西语助手备份-${day(Date.now())}.json`, JSON.stringify(backup), 'backup-file');
-    written.set('backup', body);
-    const names: string[] = [];
-    for await (const n of dir.keys()) if (/^西语助手备份-\d{4}-\d{2}-\d{2}\.json$/.test(n)) names.push(n);
-    names.sort();
-    for (const n of names.slice(0, Math.max(0, names.length - KEEP_BACKUPS))) await dir.removeEntry(n).catch(() => {});
-  }
-  const rec = recordsByMonth();
-  if (rec.size) {
-    const dir = await root.getDirectoryHandle('练习记录', { create: true });
-    for (const [m, text] of rec) await writeFile(dir, `${m}.md`, text, `rec:${m}`);
-  }
+  await writeBackup(root);
+  await writeRecords(root);
   await writeFile(root, '错题本.md', mistakesMd(), 'mistakes');
   const settings = store.exportSettings(state.keys);
   const sBody = JSON.stringify({ ...settings, exportedAt: '' });
   if (written.get('settings') !== sBody) {
-    await writeFile(root, '设置.json', JSON.stringify(settings, null, 2), 'settings-file');
+    await put(root, '设置.json', JSON.stringify(settings, null, 2));
     written.set('settings', sBody);
   }
   await writeAudio(root);
   await writeBank(root);
-  set({ lastWrite: Date.now(), error: '' });
+  set({ status: 'on', lastWrite: Date.now(), error: '', fails: 0 });
 };
 
-/** 立刻写一次（并发时排队，只补写一次） */
-export const flushArchive = async (): Promise<void> => {
-  if (state.status !== 'on') return;
+const active = () => state.status === 'on' || state.status === 'error';
+
+/** 立刻写一次（并发时排队，只补写一次）。写进去了返回 true */
+export const flushArchive = async (): Promise<boolean> => {
+  if (!active()) return false;
   if (running) {
     again = true;
-    return running;
+    await running;
+    return state.status === 'on';
   }
+  clearTimeout(timer);
   running = (async () => {
     try {
       do {
@@ -357,20 +422,27 @@ export const flushArchive = async (): Promise<void> => {
     } catch (e) {
       const name = (e as Error)?.name;
       if (name === 'NotAllowedError' || name === 'SecurityError') set({ status: 'needs-permission' });
-      else if (name === 'NotFoundError') set({ status: 'error', error: '找不到存档文件夹（已被移动或删除）' });
-      else set({ status: 'error', error: (e as Error)?.message || String(e) });
+      else {
+        // 网盘正占着文件、移动硬盘没插：隔一会儿再写
+        const fails = state.fails + 1;
+        set({ status: 'error', fails, error: name === 'NotFoundError' ? '找不到存档文件夹（已被移动或删除）' : `存档失败（${(e as Error)?.message || String(e)}）` });
+        clearTimeout(timer);
+        timer = window.setTimeout(() => void flushArchive(), RETRY_MS[Math.min(fails, RETRY_MS.length) - 1]);
+      }
     } finally {
       running = null;
     }
   })();
-  return running;
+  await running;
+  return (state.status as ArchiveStatus) === 'on';
 };
 
-let timer = 0;
+const idle = (fn: () => void) => (typeof requestIdleCallback === 'function' ? void requestIdleCallback(fn, { timeout: 5000 }) : fn());
 const schedule = () => {
+  // 正在等重试的不提前，免得每答一题都失败一次
   if (state.status !== 'on') return;
   clearTimeout(timer);
-  timer = window.setTimeout(() => void flushArchive(), DEBOUNCE_MS);
+  timer = window.setTimeout(() => idle(() => void flushArchive()), DEBOUNCE_MS);
 };
 
 let wired = false;
@@ -390,7 +462,9 @@ const wire = () => {
 const activate = (h: DirHandle) => {
   handle = h;
   written.clear();
-  set({ status: 'on', folder: h.name, error: '' });
+  records.clear();
+  inFile = null;
+  set({ status: 'on', folder: h.name, error: '', fails: 0 });
   wire();
   void flushArchive();
 };
@@ -423,20 +497,87 @@ export const initArchive = async () => {
   }
 };
 
-/** 选文件夹（要在点击里调用） */
-export const pickArchiveFolder = async (): Promise<boolean> => {
+export interface FoundBackup {
+  /** 备份日期 YYYY-MM-DD */
+  date: string;
+  cards: number;
+  logs: number;
+}
+
+/** 文件夹里的备份有没有本机没有的记录（换电脑、清过浏览器数据后重新选回来）。看最近 3 份，取缺得最多的 */
+const findBackup = async (root: DirHandle): Promise<(FoundBackup & { data: Backup }) | null> => {
+  const dir = await subDir(root, '备份');
+  if (!dir) return null;
+  const names: string[] = [];
+  for await (const n of dir.keys()) if (BACKUP_NAME.test(n)) names.push(n);
+  const have = new Set(store.logs.map((l) => `${l.t}:${l.id}`));
+  let best: (FoundBackup & { data: Backup }) | null = null;
+  let most = 0;
+  for (const n of names.sort().slice(-3)) {
+    const data = parseBackup((await (await readFile(dir, n))?.text()) ?? '');
+    if (!data) continue;
+    const lack = data.cards.filter((c) => !store.cards.has(c?.id)).length + data.logs.filter((l) => !have.has(`${l?.t}:${l?.id}`)).length;
+    if (lack < most || !lack) continue;
+    most = lack;
+    best = { date: n.slice(7, 17), cards: data.cards.length, logs: data.logs.length, data };
+  }
+  return best;
+};
+
+/** 存档里的“题库”文件夹（连录音）导回来 */
+const restoreBank = async (root: DirHandle): Promise<string> => {
+  const dir = await subDir(root, '题库');
+  if (!dir) return '';
+  const files: File[] = [];
+  const add = async (d: DirHandle, path: string, depth: number) => {
+    for await (const n of d.keys()) {
+      if (/\.(json|ogg|wav)$/i.test(n)) {
+        const f = await readFile(d, n);
+        if (f) files.push(Object.defineProperty(f, 'webkitRelativePath', { value: `${path}/${n}` }));
+      } else if (depth) {
+        const sub = await subDir(d, n).catch(() => null);
+        if (sub) await add(sub, `${path}/${n}`, depth - 1);
+      }
+    }
+  };
+  await add(dir, '题库', 2);
+  if (!files.length) return '';
+  await bank.load();
+  return importBankFiles(files);
+};
+
+/**
+ * 选文件夹（要在点击里调用）。文件夹里有本机没有的记录时先问要不要恢复（ask），回答之前什么也不写。
+ * 没选返回 null，用不了就抛错；否则返回给用户看的一句话
+ */
+export const pickArchiveFolder = async (ask: (b: FoundBackup) => Promise<boolean>): Promise<string | null> => {
   const pick = picker();
-  if (!pick) return false;
+  if (!pick) return null;
   try {
     const h = await pick({ id: 'xiyu-archive', mode: 'readwrite', startIn: 'documents' });
+    clearTimeout(timer);
+    if (running) await running;
+    const found = await findBackup(h);
+    let msg = '已开启自动存档';
+    if (found && (await ask(found))) {
+      const done = store.importData(found.data);
+      const fromBank = await restoreBank(h).catch(() => '');
+      await bank.load().then(() => bank.backfill());
+      msg = [done, fromBank && `题库${fromBank}`].filter(Boolean).join('；');
+    }
+    // 换了文件夹：录音从头检查一遍，缺的补写
+    audioDone = new Set();
+    bankAudioDone = new Set();
+    await kv('readwrite', (s) => s.delete('audioDone')).catch(() => {});
+    await kv('readwrite', (s) => s.delete('bankAudioDone')).catch(() => {});
     // 存不进去（极少数情况）也照常存档，只是下次打开要重新选
     await kv('readwrite', (s) => s.put(h, 'dir')).catch(() => {});
     activate(h);
-    return true;
+    return msg;
   } catch (e) {
-    if ((e as Error)?.name === 'AbortError') return false;
-    set({ status: 'error', error: (e as Error)?.message || String(e) });
-    return false;
+    schedule();
+    if ((e as Error)?.name === 'AbortError') return null;
+    throw e;
   }
 };
 
@@ -453,6 +594,7 @@ export const stopArchive = async () => {
   clearTimeout(timer);
   handle = null;
   written.clear();
+  records.clear();
   await kv('readwrite', (s) => s.delete('dir')).catch(() => {});
-  set({ status: picker() ? 'off' : 'unsupported', folder: '', lastWrite: 0, error: '' });
+  set({ status: picker() ? 'off' : 'unsupported', folder: '', lastWrite: 0, error: '', fails: 0 });
 };

@@ -7,6 +7,7 @@ import { lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity }
 import { Button, Card, Notice, SectionTitle, cx, toast, toneBg, toneText } from '../../components/ui';
 import { IconArrowRight, IconFlame } from '../../components/icons';
 import { buildReviewSession } from '../vocab/build';
+import { ResumeStrip } from '../ResumeStrip';
 import { TENSES } from '../../lib/spanish/verbs';
 import { corpusNow, corpusStore } from '../../lib/read/corpus';
 import { bankNow, bankStore } from '../../lib/translate/bank';
@@ -118,8 +119,21 @@ export const Home = () => {
           已迁移旧版数据：错题 {m.vocabMistakes + m.verbMistakes + m.aiMistakes} 题{m.libraries ? `、自定义词库 ${m.libraries} 套` : ''}
         </Notice>
       )}
-      {!store.persistent && <Notice tone="warn">此浏览器无法保存数据（可能处于无痕模式）</Notice>}
-      {store.storageError && <Notice tone="bad">{store.storageError}</Notice>}
+      {!store.persistent && <Notice tone="warn">{store.temporary ? '临时使用中，练习不会保存' : '此浏览器无法保存数据（可能处于无痕模式）'}</Notice>}
+      {store.broken.length > 0 && (
+        <Notice
+          tone="warn"
+          action={
+            <Button size="sm" variant="ghost" onClick={() => store.dropBroken()}>
+              删除
+            </Button>
+          }
+        >
+          {store.broken.length} 条记录已损坏，无法读取
+        </Notice>
+      )}
+
+      <ResumeStrip />
 
       <section aria-labelledby="today-h" className="intro flex flex-wrap gap-5 [animation-delay:60ms]">
         <div className="flex min-w-0 flex-[2_1_440px] flex-col gap-7 rounded-[22px] bg-hero p-7 text-hero-ink sm:p-8">

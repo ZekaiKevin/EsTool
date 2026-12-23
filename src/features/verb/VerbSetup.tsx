@@ -9,6 +9,7 @@ import { normalizeAnswer, stripAccents } from '../../lib/spanish/text';
 import type { VerbPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { PageHeader, RecentSessions } from '../common';
+import { ResumeStrip } from '../ResumeStrip';
 import { CheckChip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
 import { buildVerbSession, trainableVerbs } from './build';
 import { ConjugationTable } from './ConjugationTable';
@@ -201,6 +202,7 @@ export const VerbSetup = () => {
   return (
     <div className="flex flex-col gap-7">
       <PageHeader title="变位特训" />
+      <ResumeStrip kind="verb" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-5">
           <section aria-label="范围" className="intro flex flex-col gap-3">

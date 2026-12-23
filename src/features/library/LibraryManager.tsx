@@ -64,8 +64,20 @@ export const LibraryManager = () => {
         const name = files.length === 1 ? (await promptDialog({ title: '词库名称', defaultValue: lib.name, confirmText: '导入' })) : lib.name;
         if (name === null) continue;
         const { data, examples } = splitExamples(lib.data);
-        const added = store.addLibrary(name || lib.name, data);
-        if (Object.keys(examples).length) store.setExamples(added.id, examples);
+        // 同名的词库已经有了：更新它（学习进度跟着词 id 走），或者另存一套
+        const old = store.libraries.find((l) => !l.builtin && l.name === (name || lib.name));
+        const diff = old && store.libraryDiff(old.id, data);
+        const update =
+          !!diff?.same &&
+          (await confirmDialog({
+            title: `更新词库「${old!.name}」？`,
+            body: `${diff.same.toLocaleString()} 个词保留学习进度${diff.added ? `，新增 ${diff.added.toLocaleString()} 个` : ''}${diff.removed ? `，移除 ${diff.removed.toLocaleString()} 个` : ''}。`,
+            confirmText: '更新',
+            cancelText: '另存一套',
+          }));
+        if (update) store.updateLibrary(old!.id, data);
+        const id = update ? old!.id : store.addLibrary(name || lib.name, data).id;
+        if (Object.keys(examples).length) store.setExamples(id, examples);
         ok.push(name || lib.name);
       } catch (e) {
         bad.push(`${f.name}：${(e as Error).message}`);
@@ -144,7 +156,7 @@ export const LibraryManager = () => {
                   onClick={async () => {
                     const ok = await confirmDialog({
                       title: `删除词库「${x.lib.name}」？`,
-                      body: active ? '将切换回内置词库。此操作无法撤销。' : '此操作无法撤销。',
+                      body: `它的复习进度和错题将一并删除${active ? '，并切换回内置词库' : ''}。此操作无法撤销。`,
                       confirmText: '删除',
                       danger: true,
                     });

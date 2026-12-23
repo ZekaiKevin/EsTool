@@ -1,8 +1,10 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useSyncExternalStore, type ReactNode } from 'react';
 import { useRoute, navigate } from './router';
 import { useApplyTheme, useStoreVersion } from './hooks';
 import { Shell } from './Shell';
 import { store } from '../lib/db/store';
+import { tabState } from './tab';
+import { LoadFailed, StorageBanner, TabTaken } from './Guard';
 import { DialogHost, Toaster, Button } from '../components/ui';
 import { Home } from '../features/home/Home';
 import { VocabSetup } from '../features/vocab/VocabSetup';
@@ -89,16 +91,28 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
-export const App = () => {
+const Main = () => {
   useStoreVersion();
   useApplyTheme(store.settings.theme);
   const route = useRoute();
-  if (!store.ready) return null;
   const focus = FOCUS.some((re) => re.test(route));
   return (
-    <ErrorBoundary>
+    <>
       {focus ? <Page route={route} /> : <Shell route={route}><Page route={route} /></Shell>}
       <LookupLayer route={route} />
+      <StorageBanner />
+    </>
+  );
+};
+
+export const App = () => {
+  useStoreVersion();
+  const tab = useSyncExternalStore(tabState.subscribe, tabState.get);
+  if (tab === 'taken') return <TabTaken />;
+  if (!store.ready && !store.loadError) return null;
+  return (
+    <ErrorBoundary>
+      {store.loadError ? <LoadFailed /> : <Main />}
       <Toaster />
       <DialogHost />
     </ErrorBoundary>

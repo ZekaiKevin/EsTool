@@ -412,7 +412,7 @@ export const Toaster = () => {
 // ---------------------------------------------------------------- 对话框（替代 alert / confirm / prompt）
 
 type DialogReq =
-  | { kind: 'confirm'; title: string; body?: ReactNode; confirmText?: string; danger?: boolean; resolve: (v: boolean) => void }
+  | { kind: 'confirm'; title: string; body?: ReactNode; confirmText?: string; cancelText?: string; danger?: boolean; resolve: (v: boolean) => void }
   | { kind: 'prompt'; title: string; body?: ReactNode; defaultValue?: string; confirmText?: string; resolve: (v: string | null) => void };
 
 let dialogReq: DialogReq | null = null;
@@ -422,7 +422,7 @@ const setDialog = (d: DialogReq | null) => {
   dialogListeners.forEach((l) => l());
 };
 
-export const confirmDialog = (opts: { title: string; body?: ReactNode; confirmText?: string; danger?: boolean }) =>
+export const confirmDialog = (opts: { title: string; body?: ReactNode; confirmText?: string; cancelText?: string; danger?: boolean }) =>
   new Promise<boolean>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve }));
 
 export const promptDialog = (opts: { title: string; body?: ReactNode; defaultValue?: string; confirmText?: string }) =>
@@ -488,7 +488,7 @@ export const DialogHost = () => {
           )}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
             <Button variant="ghost" onClick={() => finish(false)}>
-              取消
+              {(req.kind === 'confirm' && req.cancelText) || '取消'}
             </Button>
             <Button type="submit" variant={req.kind === 'confirm' && req.danger ? 'danger' : 'primary'} autoFocus={req.kind === 'confirm'}>
               {req.confirmText || '确定'}

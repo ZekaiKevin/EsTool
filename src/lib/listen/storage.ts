@@ -2,9 +2,9 @@
 //   runs：做到一半的卷子（键 'current'），刷新后能继续
 //   audio：合成好的音频（键 `${卷子 id}/${段 id}`），交卷后留给复盘重听；只保留最近几套
 // 不能用 IndexedDB 时退回内存（刷新就没了）。
-const DB = 'xiyu-listen';
-const STORES = ['runs', 'audio'] as const;
-type Store = (typeof STORES)[number];
+import { sideDb } from '../db/side';
+
+type Store = 'runs' | 'audio';
 
 /** 合成好的是 WAV；从题库取回来的是 Ogg Opus */
 export interface StoredClip {
@@ -13,60 +13,40 @@ export interface StoredClip {
   seconds: number;
 }
 
-const mem: Record<Store, Map<string, unknown>> = { runs: new Map(), audio: new Map() };
+const db = sideDb<Store>('xiyu-listen', ['runs', 'audio'], { area: 'runs', label: '进行中的练习保存失败' });
 
-let dbp: Promise<IDBDatabase | null> | null = null;
-const open = () => {
-  if (dbp) return dbp;
-  dbp = new Promise((resolve) => {
-    try {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const req = indexedDB.open(DB, 1);
-      req.onupgradeneeded = () => {
-        for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-  return dbp;
+export const idbGet = <T>(store: Store, key: string) => db.get<T>(store, key);
+export const idbPut = (store: Store, key: string, value: unknown) => db.put(store, key, value);
+export const idbDelete = (store: Store, key: string) => db.delete(store, key);
+export const idbKeys = (store: Store) => db.keys(store);
+const savers = new Set<() => Promise<unknown>>();
+/**
+ * 进行中的练习：改了就存。连着改（出题时每段都在更新）最多攒 2 秒，不会一直往后推；页面要关时马上存。
+ * get 返回 null 就把存的删掉
+ */
+export const runSaver = <T>(key: string, get: () => T | null) => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let since = 0;
+  const save = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const v = get();
+    return v ? idbPut('runs', key, v) : idbDelete('runs', key);
+  };
+  savers.add(() => (timer ? save() : Promise.resolve(true)));
+  return {
+    save,
+    touch: () => {
+      if (timer) clearTimeout(timer);
+      else since = Date.now();
+      timer = setTimeout(() => void save(), Math.max(0, Math.min(400, since + 2000 - Date.now())));
+    },
+  };
 };
+export const flushRuns = () => Promise.all([...savers].map((f) => f()));
 
-const tx = async <T>(store: Store, mode: IDBTransactionMode, fn: (os: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> => {
-  const db = await open();
-  if (!db) return undefined;
-  return new Promise((resolve) => {
-    try {
-      const t = db.transaction(store, mode);
-      const r = fn(t.objectStore(store));
-      t.oncomplete = () => resolve(r ? (r.result as T) : undefined);
-      t.onerror = () => resolve(undefined);
-      t.onabort = () => resolve(undefined);
-    } catch {
-      resolve(undefined);
-    }
-  });
-};
-
-export const idbGet = async <T>(store: Store, key: string): Promise<T | undefined> => {
-  if (!(await open())) return mem[store].get(key) as T | undefined;
-  return tx<T>(store, 'readonly', (os) => os.get(key) as IDBRequest<T>);
-};
-export const idbPut = async (store: Store, key: string, value: unknown) => {
-  if (!(await open())) return void mem[store].set(key, value);
-  await tx(store, 'readwrite', (os) => void os.put(value, key));
-};
-export const idbDelete = async (store: Store, key: string) => {
-  if (!(await open())) return void mem[store].delete(key);
-  await tx(store, 'readwrite', (os) => void os.delete(key));
-};
-export const idbKeys = async (store: Store): Promise<string[]> => {
-  if (!(await open())) return [...mem[store].keys()];
-  return ((await tx<IDBValidKey[]>(store, 'readonly', (os) => os.getAllKeys())) || []).map(String);
-};
+/** 清空所有数据时：进行中的卷子和录音一起清掉 */
+export const clearListen = () => db.clear();
 
 export const clipKey = (runId: string, segId: string) => `${runId}/${segId}`;
 export const saveClip = (runId: string, segId: string, clip: StoredClip) => idbPut('audio', clipKey(runId, segId), clip);

@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSettings } from '../../app/hooks';
 import { navigate, withTransition } from '../../app/router';
-import { getActiveSession, setActiveSession, type VocabQ } from '../../app/session';
+import { getActiveSession, getProgress, setActiveSession, setProgress, type VocabQ } from '../../app/session';
 import { sfx, speak, stopSpeaking } from '../../app/feedback';
 import { pickExample } from '../../lib/spanish/examples';
 import { ExampleCard } from './ExampleCard';
@@ -41,20 +41,25 @@ interface Answered {
 export const VocabQuiz = () => {
   const session = getActiveSession();
   const qs = (session?.kind === 'vocab' ? session.questions : []) as VocabQ[];
-  const [idx, setIdx] = useState(0);
+  // 中途退出或刷新过的：从没答的那题接着做
+  const [saved] = useState(getProgress);
+  const [idx, setIdx] = useState(saved?.verdicts.length ?? 0);
   const [value, setValue] = useState('');
   const [answered, setAnswered] = useState<Answered | null>(null);
-  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
-  const [items, setItems] = useState<Session['items']>([]);
-  const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(0);
+  const [verdicts, setVerdicts] = useState<Verdict[]>(saved?.verdicts ?? []);
+  const [items, setItems] = useState<Session['items']>(saved?.items ?? []);
+  const [streak, setStreak] = useState(saved?.streak ?? 0);
+  const [best, setBest] = useState(saved?.best ?? 0);
   const [removed, setRemoved] = useState(false);
   /** 选中但还没判的选项（选择题判定不是“立即”时） */
   const [sel, setSel] = useState<number | null>(null);
   const judge = useSettings().choiceJudge;
   const [showTable, setShowTable] = useState(false);
-  const startedAt = useRef(Date.now());
+  const startedAt = useRef(Date.now() - (saved?.ms ?? 0));
   const inputRef = useRef<AnswerInputHandle>(null);
+  useEffect(() => {
+    if (verdicts.length) setProgress({ verdicts, items, streak, best, ms: Date.now() - startedAt.current });
+  }, [verdicts, items, streak, best]);
 
   const q = qs[idx];
   const verbObj = useMemo(() => {
@@ -187,6 +192,11 @@ export const VocabQuiz = () => {
     }, 'card');
   };
   const next = () => answered && advance(items, verdicts, best);
+  // 上次停在最后一题答完、还没看结果
+  useEffect(() => {
+    if (session && qs.length && idx >= qs.length) finish(items, verdicts, best);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const removeFromBook = () => {
     if (!inBook || removed) return;
@@ -223,6 +233,7 @@ export const VocabQuiz = () => {
       title={session.title}
       subtitle={session.subtitle}
       exitTo={session.home}
+      keep
       answered={verdicts.length}
       progress={<QuizProgress segs={segs} done={verdicts.length} total={qs.length} />}
       position={<Counter current={idx + 1} total={qs.length} />}

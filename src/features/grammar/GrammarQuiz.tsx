@@ -16,7 +16,7 @@ import type { Session, Verdict } from '../../lib/db/types';
 import { Button, IconButton, Kbd, Notice, Tag, cx, toast } from '../../components/ui';
 import { IconBulb, IconStop } from '../../components/icons';
 import { Counter, isMilestone, QuizFrame, QuizProgress, useQuizKeys, type Seg } from '../quiz/parts';
-import { cancelGrammarRun, clearGrammarRun, startGrammarRun, useGrammarRun } from './run';
+import { cancelGrammarRun, clearGrammarRun, grammarProgress, setGrammarProgress, startGrammarRun, useGrammarRun } from './run';
 import { Coach } from './Coach';
 import { GapInput, type GapInputHandle } from './GapInput';
 import { StarAi } from '../mistakes/Star';
@@ -116,7 +116,9 @@ const tokenize = (text: string) => {
 
 export const GrammarQuiz = () => {
   const run = useGrammarRun();
-  const [idx, setIdx] = useState(0);
+  // 中途退出或刷新过的：从没答的那题接着做
+  const [saved] = useState(grammarProgress);
+  const [idx, setIdx] = useState(saved?.verdicts.length ?? 0);
   const [inputs, setInputs] = useState<string[]>([]);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [hint, setHint] = useState(false);
@@ -124,11 +126,14 @@ export const GrammarQuiz = () => {
   const [choice, setChoice] = useState<string | null>(null);
   const judge = useSettings().choiceJudge;
   const [answered, setAnswered] = useState<Answered | null>(null);
-  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
-  const [log, setLog] = useState<Session['items']>([]);
-  const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(0);
-  const startedAt = useRef(Date.now());
+  const [verdicts, setVerdicts] = useState<Verdict[]>(saved?.verdicts ?? []);
+  const [log, setLog] = useState<Session['items']>(saved?.items ?? []);
+  const [streak, setStreak] = useState(saved?.streak ?? 0);
+  const [best, setBest] = useState(saved?.best ?? 0);
+  const startedAt = useRef(Date.now() - (saved?.ms ?? 0));
+  useEffect(() => {
+    if (verdicts.length) setGrammarProgress({ verdicts, items: log, streak, best, ms: Date.now() - startedAt.current });
+  }, [verdicts, log, streak, best]);
   /** 这一题出现的时间（记用时） */
   const shownAt = useRef(Date.now());
   const gapRefs = useRef<(GapInputHandle | null)[]>([]);
@@ -457,6 +462,7 @@ export const GrammarQuiz = () => {
       title={run.title}
       subtitle={run.subtitle}
       exitTo="/grammar"
+      keep
       answered={verdicts.length}
       progress={<QuizProgress segs={segs} done={verdicts.length} total={total} ready={run.items.length} />}
       position={<Counter current={Math.min(idx + 1, total)} total={total} />}

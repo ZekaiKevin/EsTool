@@ -4,32 +4,11 @@ import { DIR_LABEL, sentenceId, type TransDir, type TransLevel, type TransSenten
 import { parseGenObject, countEs } from './prompt';
 import { corpusNow, loadCorpus, type Article } from '../read/corpus';
 import type { TextSource } from '../read/model';
+import { sideDb } from '../db/side';
 
-const DB = 'xiyu-trans';
-const db = () =>
-  new Promise<IDBDatabase>((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-const get = async <T,>(k: string): Promise<T | undefined> => {
-  const d = await db();
-  return new Promise((res, rej) => {
-    const q = d.transaction('kv').objectStore('kv').get(k);
-    q.onsuccess = () => res(q.result as T);
-    q.onerror = () => rej(q.error);
-  });
-};
-const put = async (k: string, v: unknown) => {
-  const d = await db();
-  return new Promise<void>((res, rej) => {
-    const t = d.transaction('kv', 'readwrite');
-    t.objectStore('kv').put(v, k);
-    t.oncomplete = () => res();
-    t.onerror = () => rej(t.error);
-  });
-};
+const db = sideDb('xiyu-trans', ['kv']);
+const get = <T,>(k: string) => db.get<T>('kv', k);
+const put = (k: string, v: unknown) => db.put('kv', k, v);
 
 let cache: { sentences: TransSentence[]; used: Record<string, number> } | null = null;
 let ver = 0;
@@ -90,8 +69,9 @@ export const importBank = async (files: File[]): Promise<string> => {
     }
   }
   if (!added && !dup) throw new Error(bad ? `${bad} 句格式错误` : '文件中没有句子');
-  await put('sentences', c.sentences);
+  const saved = await put('sentences', c.sentences);
   emit();
+  if (!saved) throw new Error('未能保存，存储空间可能不足');
   return `已导入 ${added} 句${dup ? `，跳过重复 ${dup} 句` : ''}${bad ? `，格式错误 ${bad} 句` : ''}`;
 };
 

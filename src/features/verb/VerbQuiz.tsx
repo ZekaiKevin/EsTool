@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { navigate, withTransition } from '../../app/router';
-import { getActiveSession, setActiveSession, type VerbQ } from '../../app/session';
+import { getActiveSession, getProgress, setActiveSession, setProgress, type VerbQ } from '../../app/session';
 import { sfx, speak } from '../../app/feedback';
 import { store, verbCardId } from '../../lib/db/store';
 import { alternatives, diagnoseVerbAnswer, tenseById, STEM_CHANGE_FAMILIES, type Diagnosis } from '../../lib/spanish/verbs';
@@ -22,15 +22,20 @@ interface Answered {
 export const VerbQuiz = () => {
   const session = getActiveSession();
   const qs = (session?.kind === 'verb' ? session.questions : []) as VerbQ[];
-  const [idx, setIdx] = useState(0);
+  // 中途退出或刷新过的：从没答的那题接着做
+  const [saved] = useState(getProgress);
+  const [idx, setIdx] = useState(saved?.verdicts.length ?? 0);
   const [value, setValue] = useState('');
   const [answered, setAnswered] = useState<Answered | null>(null);
-  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
-  const [items, setItems] = useState<Session['items']>([]);
-  const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(0);
+  const [verdicts, setVerdicts] = useState<Verdict[]>(saved?.verdicts ?? []);
+  const [items, setItems] = useState<Session['items']>(saved?.items ?? []);
+  const [streak, setStreak] = useState(saved?.streak ?? 0);
+  const [best, setBest] = useState(saved?.best ?? 0);
   const [removed, setRemoved] = useState(false);
-  const startedAt = useRef(Date.now());
+  const startedAt = useRef(Date.now() - (saved?.ms ?? 0));
+  useEffect(() => {
+    if (verdicts.length) setProgress({ verdicts, items, streak, best, ms: Date.now() - startedAt.current });
+  }, [verdicts, items, streak, best]);
 
   const q = qs[idx];
   const tense = q ? tenseById(q.typeId)! : null;
@@ -69,17 +74,8 @@ export const VerbQuiz = () => {
     sfx.right();
   };
 
-  const next = () => {
-    if (!session || !answered) return;
-    if (idx < qs.length - 1) {
-      withTransition(() => {
-        setIdx(idx + 1);
-        setValue('');
-        setAnswered(null);
-        setRemoved(false);
-      }, 'card');
-      return;
-    }
+  const finish = () => {
+    if (!session) return;
     const rec: Session = {
       id: session.id,
       t: Date.now(),
@@ -99,6 +95,21 @@ export const VerbQuiz = () => {
     // 会话在新页面提交时才清掉：转场拍到的旧画面仍是答题页，进度条才能变成结果环
     navigate(`/result/${rec.id}`, { replace: true, onCommit: () => setActiveSession(null) });
   };
+  const next = () => {
+    if (!session || !answered) return;
+    if (idx >= qs.length - 1) return finish();
+    withTransition(() => {
+      setIdx(idx + 1);
+      setValue('');
+      setAnswered(null);
+      setRemoved(false);
+    }, 'card');
+  };
+  // 上次停在最后一题答完、还没看结果
+  useEffect(() => {
+    if (session && qs.length && idx >= qs.length) finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const removeFromBook = () => {
     if (!inBook || removed) return;
@@ -125,6 +136,7 @@ export const VerbQuiz = () => {
       title={session.title}
       subtitle={session.subtitle}
       exitTo={session.home}
+      keep
       answered={verdicts.length}
       progress={<QuizProgress segs={segs} done={verdicts.length} total={qs.length} />}
       position={<Counter current={idx + 1} total={qs.length} />}

@@ -184,6 +184,24 @@ const sse = (text, chunk = 37) => {
 };
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 
+/** 内存里的假文件夹，代替用户选的文件夹 */
+const FAKE_FOLDER = () => {
+  const mkDir = (name) => {
+    const files = new Map();
+    const dirs = new Map();
+    return {
+      name, kind: 'directory', files, dirs,
+      async getDirectoryHandle(n, o) { if (!dirs.has(n)) { if (!o?.create) throw new DOMException('', 'NotFoundError'); dirs.set(n, mkDir(n)); } return dirs.get(n); },
+      async getFileHandle(n, o) { if (!files.has(n) && !o?.create) throw new DOMException('', 'NotFoundError'); return { async getFile() { return new File([files.get(n)], n); }, async createWritable() { const parts = []; return { async write(d) { parts.push(d); }, async close() { files.set(n, parts.every((x) => typeof x === 'string') ? parts.join('') : parts[0]); } }; } }; },
+      async removeEntry(n) { files.delete(n); },
+      async *keys() { yield* dirs.keys(); yield* files.keys(); },
+      async queryPermission() { return 'granted'; },
+    };
+  };
+  window.__archiveRoot = mkDir('西语助手存档');
+  window.showDirectoryPicker = async () => window.__archiveRoot;
+};
+
 const run = async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1, colorScheme: 'light', acceptDownloads: true });
@@ -1490,22 +1508,7 @@ const run = async () => {
 
   log('自动存档：选文件夹（用浏览器私有存储代替），自动写入备份、按月练习记录、错题本');
   // 本地打开的页面用不了浏览器私有存储，这里用内存里的假文件夹代替用户选的文件夹
-  await page.addInitScript(() => {
-    const mkDir = (name) => {
-      const files = new Map();
-      const dirs = new Map();
-      return {
-        name, kind: 'directory', files, dirs,
-        async getDirectoryHandle(n) { if (!dirs.has(n)) dirs.set(n, mkDir(n)); return dirs.get(n); },
-        async getFileHandle(n) { return { async createWritable() { const parts = []; return { async write(d) { parts.push(d); }, async close() { files.set(n, parts.every((x) => typeof x === 'string') ? parts.join('') : parts[0]); } }; } }; },
-        async removeEntry(n) { files.delete(n); },
-        async *keys() { yield* dirs.keys(); yield* files.keys(); },
-        async queryPermission() { return 'granted'; },
-      };
-    };
-    window.__archiveRoot = mkDir('西语助手存档');
-    window.showDirectoryPicker = async () => window.__archiveRoot;
-  });
+  await page.addInitScript(FAKE_FOLDER);
   await page.goto(`${url}#/settings`);
   await page.reload();
   await page.getByRole('button', { name: '选择存档文件夹' }).click();
@@ -1562,6 +1565,44 @@ const run = async () => {
   await page.waitForSelector('text=已导入设置');
   assert((await S(() => window.__xiyu.store.settings.listen.level)) === 'A2', '导入 设置.json 后偏好没恢复');
   log(`  存档：${arch.root.join('、')}；记录 ${arch.recNames.join('、')}`);
+
+  log('清过浏览器数据后重选原来的存档文件夹：先问要不要恢复，回答之前不写文件');
+  {
+    const saved = await S(() => { const f = (d) => ({ files: [...d.files].filter(([, v]) => typeof v === 'string'), dirs: [...d.dirs].map(([n, x]) => [n, f(x)]) }); return f(window.__archiveRoot); });
+    const mine = await S(() => ({ cards: window.__xiyu.store.cards.size, logs: window.__xiyu.store.logs.length, sessions: window.__xiyu.store.sessions.length, bank: window.__xiyu.bank.entries.size }));
+    const ctx3 = await browser.newContext();
+    const p3 = await ctx3.newPage();
+    p3.on('pageerror', (e) => errors.push(`pageerror（恢复备份）: ${e.message}`));
+    await p3.addInitScript(FAKE_FOLDER);
+    await p3.goto(`${url}#/settings`);
+    await p3.waitForSelector('[data-testid=auto-archive]');
+    await p3.evaluate((x) => { const load = (d, s) => { for (const [n, v] of s.files) d.files.set(n, v); for (const [n, c] of s.dirs) { d.getDirectoryHandle(n, { create: true }); load(d.dirs.get(n), c); } }; load(window.__archiveRoot, x); }, saved);
+    const files = () => p3.evaluate(() => JSON.stringify([...window.__archiveRoot.dirs.get('备份').files, ...window.__archiveRoot.files]));
+    const before = await files();
+    await p3.getByRole('button', { name: '选择存档文件夹' }).click();
+    await p3.waitForSelector('dialog[open] >> text=恢复文件夹里的备份？');
+    await p3.waitForTimeout(600);
+    assert((await files()) === before, '还没回答就写了存档');
+    await p3.getByRole('button', { name: '恢复', exact: true }).click();
+    await p3.waitForFunction(() => /已导入备份/.test(document.body.innerText), null, { timeout: 20000 });
+    const back = await p3.evaluate(() => ({ cards: window.__xiyu.store.cards.size, logs: window.__xiyu.store.logs.length, sessions: window.__xiyu.store.sessions.length, bank: window.__xiyu.bank.entries.size }));
+    assert(JSON.stringify(back) === JSON.stringify(mine), `恢复得不全：原来 ${JSON.stringify(mine)}，恢复后 ${JSON.stringify(back)}`);
+    log(`  恢复了 ${back.cards} 张卡片、${back.logs} 条日志、${back.sessions} 组练习、${back.bank} 题`);
+    await ctx3.close();
+  }
+
+  log('同时开两个标签页：后开的只提示，点“在此打开”接管');
+  {
+    const p4 = await ctx.newPage();
+    await p4.goto(url);
+    await p4.waitForSelector('text=已在另一个标签页打开');
+    await p4.getByRole('button', { name: '在此打开' }).click();
+    await p4.waitForFunction(() => window.__xiyu?.store.ready);
+    await page.waitForSelector('text=已在另一个标签页打开');
+    assert((await p4.evaluate(() => window.__xiyu.store.sessions.length)) === 13, '接管后数据不全');
+    await p4.close();
+    await page.waitForFunction(() => window.__xiyu?.store.ready);
+  }
 
   log('刷新后数据仍在（IndexedDB 持久化）');
   await page.goto(`${url}#/`);

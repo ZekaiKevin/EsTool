@@ -2,7 +2,7 @@
 //   单项选择：和专项练习同一套单题流水线（engine.ts）；出题方式不是“AI 出题”时先从题库挑
 //   短文：每篇一次请求；开启审题时整篇盲做一遍，有空没通过就整篇重出（最多 3 次）；
 //         3 次都有分歧时用分歧最少的一篇，分歧的空两种答案都给分（disputed）
-// 一次只有一套卷子；离开作答页不会丢，回到“模拟考试”可以继续。
+// 一次只有一套卷子；存在 IndexedDB 里（runs 表，键 exam），离开作答页或刷新都不会丢，回到“模拟考试”可以继续。
 import { useSyncExternalStore } from 'react';
 import { explainAiError, streamChat } from '../../lib/ai/client';
 import { JsonObjectStream, splitThinking } from '../../lib/ai/questions';
@@ -18,6 +18,7 @@ import { skillName } from '../../lib/ai/skills';
 import { store } from '../../lib/db/store';
 import type { AiSettings, Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
+import { idbGet, runSaver } from '../../lib/listen/storage';
 import { bank } from '../../lib/bank/store';
 import { DEFAULT_SOURCE, bankId, byPriority, type SourcePref } from '../../lib/bank/model';
 import { shuffle } from '../../lib/spanish/text';
@@ -59,9 +60,11 @@ let exam: ExamRun | null = null;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
+const saver = runSaver('exam', () => exam);
 const emit = () => {
   version++;
   listeners.forEach((l) => l());
+  saver.touch();
 };
 
 export const useExam = () => {
@@ -100,6 +103,19 @@ const overallStatus = (sections: ExamSection[]): ExamRun['status'] => {
   if (sections.every((s) => s.status === 'error')) return 'error';
   if (sections.some((s) => s.status !== 'done')) return 'partial';
   return 'ready';
+};
+
+/** 启动时调用一次：读回没做完的卷子。当时还在出题的部分，出好多少算多少 */
+export const loadExam = async () => {
+  const saved = await idbGet<ExamRun>('runs', 'exam');
+  if (exam || !saved?.sections?.length || !saved.answers) return;
+  const sections = saved.sections.map((s): ExamSection => {
+    if (s.status !== 'generating') return s;
+    const [n, all] = s.spec.kind === 'items' ? [s.items.length, s.spec.count] : [s.passages.filter(Boolean).length, s.passages.length];
+    return { ...s, pending: 0, status: n >= all ? 'done' : n ? 'partial' : 'error', note: n >= all ? '' : '生成中断' };
+  });
+  if (sections.every((s) => s.status === 'error')) return;
+  exam = { ...saved, sections, status: overallStatus(sections) };
 };
 
 /** 从模型输出里找出那篇短文的 JSON（可能带思考过程、代码块） */

@@ -11,7 +11,7 @@ import { LISTEN_REJECT_LABEL, TaskInvalid, normalizeTask, taskObject, type Liste
 import { LISTEN_SYSTEM, LISTEN_VERIFY_SYSTEM, buildListenPrompt, buildListenVerifyPrompt, parseListenVerify, type ListenVerdict } from '../../lib/listen/prompt';
 import { planTask, ttsRequestFor, voiceCaster } from '../../lib/listen/plan';
 import { gradeListen, qKey, type ListenAnswers, type ListenResult } from '../../lib/listen/grade';
-import { idbDelete, idbGet, idbPut, loadClip, pruneAudio, saveClip } from '../../lib/listen/storage';
+import { idbGet, loadClip, pruneAudio, runSaver, saveClip } from '../../lib/listen/storage';
 import { saveListenWrong, savedClipKeys } from '../mistakes/saved';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, limiter, verifySettingsOf } from '../grammar/engine';
 import { bank, playableOf } from '../../lib/bank/store';
@@ -70,12 +70,11 @@ let loaded = false;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
+const saver = runSaver('current', () => run);
 const emit = () => {
   version++;
   listeners.forEach((l) => l());
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => void (run ? idbPut('runs', 'current', run) : idbDelete('runs', 'current')), 400);
+  saver.touch();
 };
 export const useListen = () => {
   useSyncExternalStore(
@@ -436,7 +435,7 @@ export const submitListen = async (): Promise<string | null> => {
   saveListenWrong(rec);
   run = null;
   emit();
-  await idbDelete('runs', 'current');
+  await saver.save();
   await pruneAudio(listenSessions().slice(0, KEEP_AUDIO).map((s) => s.id), savedClipKeys());
   return rec.id;
 };

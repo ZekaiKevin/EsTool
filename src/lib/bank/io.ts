@@ -2,7 +2,7 @@
 //   存档文件夹里的 题库/语法.json、听力.json、阅读.json、翻译.json、期末听力.json、期末语法.json，录音在 题库/录音/<条目>/<段>.ogg
 //   设置页“导出题库”下载一个 JSON（不含录音）
 // 导入时认这两种：选 JSON 文件，或者选整个“题库”文件夹（连录音一起）。
-import { bank } from './store';
+import { bank, BankSaveError } from './store';
 import type { BankClip } from './storage';
 import type { BankEntry, BankKind } from './model';
 import { clipsOf, normalizeFinalContent, type FinalContent } from '../final/model';
@@ -95,7 +95,8 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
       const r = await bank.merge(entries.map((e) => (e.kind === 'listen' || e.kind === 'final' ? { ...e, audio: {} } : e)));
       added += r.added;
       merged += r.merged;
-    } catch {
+    } catch (e) {
+      if (e instanceof BankSaveError) throw e;
       bad++;
     }
   }
