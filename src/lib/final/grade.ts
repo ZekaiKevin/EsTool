@@ -77,7 +77,7 @@ export const gradeFinal = (o: { entryId: string; set: number; mode: FinalMode; p
   }
   if (o.parts.includes('dc')) {
     const user = o.answers.dc.trim();
-    res.dc = { no: dcNo(c), title: c.dc.title, text: c.dc.text, zh: c.dc.zh, rule: c.dc.rule, user, res: gradeDictado(c.dc.text, user, c.dc.deduct) };
+    res.dc = { no: dcNo(c), title: c.dc.title, text: c.dc.text, zh: c.dc.zh, rule: c.dc.rule, user, res: gradeDictado(c.dc.text, user, c.dc.deduct, c.dc.rule) };
   }
   res.score = totalOf(res);
   return res;
@@ -85,7 +85,7 @@ export const gradeFinal = (o: { entryId: string; set: number; mode: FinalMode; p
 
 /** 填上一句听译的分（AI 或自评），返回新的成绩 */
 export const withTyScore = (r: FinalResult, n: number, score: number, by: 'ai' | 'self', comment?: string): FinalResult => {
-  const s = Math.max(0, Math.min(TY_POINTS, Math.round(score * 2) / 2));
+  const s = Math.max(0, Math.min(TY_POINTS, Math.round(score * 4) / 4));
   const ty = (r.ty || []).map((t) => (t.n === n ? { ...t, score: s, by, ...(comment != null ? { comment } : {}) } : t));
   const next = { ...r, ty };
   return { ...next, score: totalOf(next) };

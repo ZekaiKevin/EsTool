@@ -3,10 +3,13 @@ import { shuffle } from '../../lib/spanish/text';
 import { getVocabCategory, type Word } from '../../lib/spanish/vocab';
 import { store, vocabCardId, type ParsedLibrary } from '../../lib/db/store';
 import { pickMistakes } from '../../lib/db/mistakes';
-import type { VocabMode, VocabPrefs } from '../../lib/db/types';
+import type { Session, VocabMode, VocabPrefs } from '../../lib/db/types';
 import { buildChoice } from '../../lib/spanish/choice';
 import type { TodayQueue } from '../../lib/db/stats';
-import { newId, type ActiveSession, type VocabQ } from '../../app/session';
+import { missedRefs, newId, type ActiveSession, type VocabQ } from '../../app/session';
+
+/** 今日复习一组最多几个词 */
+export const REVIEW_MAX = 60;
 
 const pickDir = (d: VocabPrefs['direction']): VocabQ['dir'] => (d === 'mixed' ? (Math.random() > 0.5 ? 'cn_to_es' : 'es_to_cn') : d);
 
@@ -95,8 +98,24 @@ export const buildVocabSession = (prefs: VocabPrefs, libs: LibRange[]): ActiveSe
   };
 };
 
+/** 成绩页“重练”：只练这一组没做对的词，方向和原来一样。以前的记录没存是哪个词，返回 null */
+export const buildVocabRetry = (s: Session): ActiveSession | null => {
+  const wanted = new Set(missedRefs(s.items));
+  const asked = new Map(s.items.map((it) => [it.ref, it.prompt]));
+  const questions = store.libraries.flatMap((l) => {
+    const p = store.parsedLibrary(l);
+    return p.words.flatMap((w) => {
+      const id = vocabCardId(l.id, w.entryId);
+      if (!wanted.delete(id)) return [];
+      return [toQ(w, p, asked.get(id) === w.es ? 'es_to_cn' : 'cn_to_es', store.settings.vocab.mode)];
+    });
+  });
+  if (!questions.length) return null;
+  return { id: newId(), kind: 'vocab', title: '单词默写 · 错题重练', subtitle: `${questions.length} 题`, compareKey: `retry:${s.id}`, questions: shuffle(questions), fromMistakes: true, home: '/vocab' };
+};
+
 /** 多本词库一起复习：各本的到期词合在一起，新词总数仍按每天新词上限 */
-export const buildMultiReviewSession = (entries: { queue: TodayQueue; p: ParsedLibrary }[], dir: VocabPrefs['direction'] = 'cn_to_es', max = 60, mode: VocabMode = 'type'): ActiveSession | string => {
+export const buildMultiReviewSession = (entries: { queue: TodayQueue; p: ParsedLibrary }[], dir: VocabPrefs['direction'] = 'cn_to_es', max = REVIEW_MAX, mode: VocabMode = 'type'): ActiveSession | string => {
   if (entries.length === 1) return buildReviewSession(entries[0].queue, entries[0].p, dir, max, mode);
   const due = entries.flatMap(({ queue, p }) => queue.due.map((d) => ({ d, p }))).sort((a, b) => a.d.card.srs.due - b.d.card.srs.due).slice(0, max);
   const freshCap = Math.max(0, Math.min(max - due.length, newWordsLeftToday()));
@@ -123,7 +142,7 @@ export const newWordsLeftToday = () => {
 };
 
 /** 今日复习：到期的旧词在前（按到期先后），新词在后（按课文顺序）。 */
-export const buildReviewSession = (queue: TodayQueue, p: ParsedLibrary, dir: VocabPrefs['direction'] = 'cn_to_es', max = 60, mode: VocabMode = 'type'): ActiveSession | string => {
+export const buildReviewSession = (queue: TodayQueue, p: ParsedLibrary, dir: VocabPrefs['direction'] = 'cn_to_es', max = REVIEW_MAX, mode: VocabMode = 'type'): ActiveSession | string => {
   const due = queue.due.slice(0, max).map((d) => toQ(d.word, p, pickDir(dir), mode));
   const fresh = queue.fresh.slice(0, Math.max(0, max - due.length)).map((w) => toQ(w, p, pickDir(dir), mode));
   const questions = [...shuffle(due), ...fresh];

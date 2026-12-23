@@ -3,12 +3,12 @@ import { useMemo, useState } from 'react';
 import { navigate } from '../../app/router';
 import { store } from '../../lib/db/store';
 import type { Session } from '../../lib/db/types';
-import { DIR_LABEL, PASS, avgOf, type TransItem } from '../../lib/translate/model';
+import { DIR_LABEL, PASS, avgOf, passes, toggleOverride, type TransItem } from '../../lib/translate/model';
 import { Card, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, RollNumber } from '../common';
 import { Feedback, scoreTone } from './TranslateQuiz';
-import { discardTrans, redoPool, startCourse, startTranslate, transConfigError, useTrans } from './run';
+import { amendTrans, discardTrans, redoPool, startCourse, startTranslate, transConfigError, useTrans } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedTrans, transSavedId } from '../mistakes/saved';
 
@@ -19,7 +19,8 @@ export const TranslateReport = ({ s }: { s: Session }) => {
     const k = r.items.findIndex((x) => !x.grade || x.grade.score < PASS);
     return k >= 0 ? k : null;
   });
-  const passed = r.items.filter((x) => x.grade && x.grade.score >= PASS).length;
+  const counted = r.items.filter((x) => !x.flagged);
+  const passed = counted.filter(passes).length;
   const topics = useMemo(() => {
     const m = new Map<string, TransItem[]>();
     for (const x of r.items) m.set(x.s.topic, [...(m.get(x.s.topic) || []), x]);
@@ -48,10 +49,9 @@ export const TranslateReport = ({ s }: { s: Session }) => {
     navigate('/translate/quiz');
   };
   const flag = (k: number) => {
-    const items = r.items.map((x, i) => (i === k ? { ...x, flagged: !x.flagged } : x));
-    const avg = avgOf(items);
-    store.patchSession(s.id, { translate: { ...r, items, avg }, subtitle: course ? s.subtitle : `${r.level === 8 ? '专八' : '专四'} · 平均 ${avg} 分` });
-    toast(items[k].flagged ? '已报告，不计分' : '已撤销报告', 'ok');
+    const flagged = !r.items[k].flagged;
+    amendTrans(s, k, { flagged });
+    toast(flagged ? '已报告，不计分' : '已撤销报告', 'ok');
   };
 
   return (
@@ -73,9 +73,9 @@ export const TranslateReport = ({ s }: { s: Session }) => {
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
               <RollNumber text={self ? String(passed) : r.avg.toFixed(1)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9]" />
-              <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {self ? r.items.length : 10}</span>
+              <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {self ? counted.length : 10}</span>
             </div>
-            <span className="text-sm text-hero-ink-2">{self ? '记住了' : `平均分 · 过关 ${passed} / ${r.items.length}`}</span>
+            <span className="text-sm text-hero-ink-2">{self ? '记住了' : `平均分 · 过关 ${passed} / ${counted.length}`}</span>
           </div>
           <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
             {missed.length > 0 && (
@@ -132,6 +132,11 @@ export const TranslateReport = ({ s }: { s: Session }) => {
                       {x.grade && (
                         <div className="-ml-2 flex flex-wrap items-center gap-1">
                           <StarSaved id={transSavedId(x.s.id)} make={() => makeSavedTrans(x)} />
+                          {!x.flagged && !x.grade.self && (x.grade.was != null || !passes(x)) && (
+                            <button type="button" onClick={() => amendTrans(s, k, { grade: toggleOverride(x.grade!) })} className="press min-h-9 w-fit cursor-pointer rounded-lg px-2 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-ink">
+                              {x.grade.was != null ? '撤销改判' : '算我对'}
+                            </button>
+                          )}
                           <button type="button" onClick={() => flag(k)} className="press min-h-9 w-fit cursor-pointer rounded-lg px-2 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-ink">
                             {x.flagged ? '撤销报告' : '报告问题'}
                           </button>

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { navigate, withTransition } from '../../app/router';
 import { sfx } from '../../app/feedback';
 import { Button, Notice, confirmDialog, cx } from '../../components/ui';
+import { useHeaderHeight } from '../common';
 import { IconX } from '../../components/icons';
 import { LETTERS, MC_KEYS, type ListenQ } from '../../lib/listen/model';
 import { setLookupBlocked } from '../dict/LookupLayer';
@@ -59,6 +60,7 @@ export const ListenExam = () => {
 };
 
 const ExamBody = ({ r }: { r: ListenRun }) => {
+  const { wrap, head } = useHeaderHeight();
   const clock = useClock(r.startedAt);
   const ti = Math.min(r.current, r.tasks.length - 1);
   const t = r.tasks[ti];
@@ -111,8 +113,8 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
     const unitNo = spec.play === 'each' ? `${p.phase === 'idle' ? 1 : p.unit + 1}` : '';
     const stepIdx = PHASES.indexOf(p.phase as (typeof PHASES)[number]);
     return (
-      <section aria-label="播放" aria-live="polite" className="intro sticky top-[86px] z-10 flex flex-col gap-4 rounded-[22px] bg-hero px-6 py-5 text-hero-ink shadow-[0_14px_36px_rgb(21_23_28/0.16)]">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <section aria-label="播放" aria-live="polite" className="intro sticky top-[calc(var(--hdr)+10px)] z-10 flex flex-col gap-2.5 rounded-[18px] bg-hero px-4 py-3 text-hero-ink sm:gap-4 sm:rounded-[22px] sm:px-6 sm:py-5 short:static shadow-[0_14px_36px_rgb(21_23_28/0.16)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
           <div className="flex items-baseline gap-2">
             <span lang="es" className="font-display text-[15px] font-semibold text-hero-ink-2">
               Tarea {spec.no.slice(1)}
@@ -120,18 +122,18 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
             </span>
             {unitNo && (
               <>
-                <span className="tabular font-display text-[40px] leading-none font-bold tracking-[-0.03em]">{unitNo}</span>
-                <span className="font-display text-lg font-semibold text-hero-ink-2">/ {units.length}</span>
+                <span className="tabular font-display text-[24px] leading-none font-bold tracking-[-0.03em] sm:text-[40px]">{unitNo}</span>
+                <span className="font-display text-[15px] font-semibold text-hero-ink-2 sm:text-lg">/ {units.length}</span>
               </>
             )}
           </div>
-          <Wave on={p.playing} className="min-w-0 flex-[1_1_200px]" />
-          <div className="flex flex-col items-end gap-0.5">
+          <Wave on={p.playing} className="min-w-0 flex-[1_1_200px] max-sm:hidden" />
+          <div className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0.5">
             <span className="text-[13px] text-hero-ink-2">
               {PHASE_NAME[p.phase]}
               {p.playing && p.slow ? ' · 0.85×' : ''}
             </span>
-            <span className="tabular font-mono text-[22px] font-semibold">{p.running ? fmtLeft(p.left) : '—'}</span>
+            <span className="tabular font-mono text-[17px] font-semibold sm:text-[22px]">{p.running ? fmtLeft(p.left) : '—'}</span>
           </div>
         </div>
         <ol aria-label="播放流程" className="grid grid-cols-5 gap-1.5">
@@ -143,7 +145,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
                 <span className="h-1.5 overflow-hidden rounded-full bg-hero-track">
                   <span className={cx('block h-full rounded-full transition-[width] duration-200 ease-linear', ph === 'play1' || ph === 'play2' ? 'bg-hero-accent' : 'bg-hero-ink-2')} style={{ width: `${w}%` }} />
                 </span>
-                <span className={cx('text-xs', cur ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>{PHASE_NAME[ph]}</span>
+                <span className={cx('text-xs max-sm:sr-only', cur ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>{PHASE_NAME[ph]}</span>
               </li>
             );
           })}
@@ -259,16 +261,17 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
     );
   };
 
+  const names = [c?.pair?.[0].name, c?.pair?.[1].name, 'Ninguno'];
   const speakerBlock = () => (
     <section aria-label={`Tarea ${spec.no.slice(1)}`} className="overflow-hidden rounded-[20px] border border-line bg-surface">
-      <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,64px)] items-center gap-2 border-b border-line bg-surface-2/50 px-4 py-3 text-center text-xs font-bold text-ink-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,96px)] sm:px-6">
-        <span className="text-left">
+      <div className="grid grid-cols-3 items-center gap-2 border-b border-line bg-surface-2/50 px-4 py-3 text-center text-xs font-bold text-ink-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,96px)] sm:px-6">
+        <span className="text-left max-sm:hidden">
           {starts[ti]}–{starts[ti] + spec.questions - 1}
         </span>
         {[
-          ['A', c!.pair?.[0].name, '男'],
-          ['B', c!.pair?.[1].name, '女'],
-          ['C', 'Ninguno', '都不是'],
+          ['A', names[0], '男'],
+          ['B', names[1], '女'],
+          ['C', names[2], '都不是'],
         ].map(([k, n, zh]) => (
           <span key={k} className="flex flex-col gap-0.5">
             <span lang="es">
@@ -279,8 +282,8 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
         ))}
       </div>
       {c!.qs.map((q, qi) => (
-        <div key={q.id} role="radiogroup" aria-label={`第 ${starts[ti] + qi} 句`} className="grid grid-cols-[minmax(0,1fr)_repeat(3,64px)] items-center gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,96px)] sm:px-6">
-          <span className="flex items-baseline gap-2.5">
+        <div key={q.id} role="radiogroup" aria-label={`第 ${starts[ti] + qi} 句`} className="grid grid-cols-3 items-center gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,96px)] sm:px-6">
+          <span className="col-span-3 flex items-baseline gap-2.5 sm:col-span-1">
             <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{starts[ti] + qi}</span>
             <span lang="es" className="font-display text-[17px] leading-snug">
               {q.stem}
@@ -296,9 +299,12 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
                 aria-checked={on}
                 aria-label={`${starts[ti] + qi} · ${k}`}
                 onClick={() => pick(qi, kk)}
-                className={cx('press mx-auto grid h-11 w-full max-w-16 cursor-pointer place-items-center rounded-xl border-[1.5px] font-mono text-sm font-semibold', on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:border-line-strong')}
+                className={cx('press mx-auto flex h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] px-1 font-mono text-sm font-semibold sm:max-w-16', on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:border-line-strong')}
               >
                 {k}
+                <span lang="es" className="truncate font-sans text-xs font-medium sm:hidden">
+                  {names[kk]}
+                </span>
               </button>
             );
           })}
@@ -394,8 +400,8 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
     );
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
+    <div ref={wrap} className="flex min-h-dvh flex-col">
+      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
         <button type="button" aria-label="离开" onClick={() => void leave()} className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2">
           <IconX />
         </button>

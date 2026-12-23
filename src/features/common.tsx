@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../app/router';
 import { useDerived } from '../app/hooks';
 import { store } from '../lib/db/store';
@@ -20,6 +20,24 @@ export const PageHeader = ({ title, desc, tip, aside }: { title: string; desc?: 
     {aside}
   </header>
 );
+
+/** 顶栏实际多高，写进外层的 --hdr：手机上会折成两三行，下面跟着吸顶的条靠它定位 */
+export const useHeaderHeight = () => {
+  const wrap = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const h = head.current;
+    const w = wrap.current;
+    if (!h || !w) return;
+    const set = () => w.style.setProperty('--hdr', `${h.offsetHeight}px`);
+    set();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(set);
+    ro.observe(h);
+    return () => ro.disconnect();
+  }, []);
+  return { wrap, head };
+};
 
 export const Field = ({ label, hint, tip, children }: { label: string; hint?: ReactNode; tip?: ReactNode; children: ReactNode }) => (
   <div className="flex flex-col gap-3">

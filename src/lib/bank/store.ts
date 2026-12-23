@@ -293,6 +293,15 @@ class BankStore {
     };
   }
 
+  /** 改某一次作答的结果（run = 那次练习的 id）；a 为 null 就不算这次 */
+  amend(id: string, run: string, a: BankAttempt | null) {
+    const e = this.entries.get(id);
+    if (!e) return;
+    const rest = e.attempts.filter((x) => x.run !== run);
+    this.put({ ...e, attempts: a ? [...rest, a].sort((x, y) => x.t - y.t) : rest } as BankEntry);
+    this.emit();
+  }
+
   /** 听力：记下用到这一部分的卷子（复盘时按卷子找录音） */
   addRun(id: string, run: string) {
     const e = this.entries.get(id);

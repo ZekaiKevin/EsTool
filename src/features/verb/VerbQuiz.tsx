@@ -54,7 +54,7 @@ export const VerbQuiz = () => {
     const verdict: Verdict = diag.isCorrect ? 'right' : diag.isFuzzy ? 'accent' : 'wrong';
     const before = store.getCard(cardId);
     store.recordVerb(q.libId, q.verbObj.verb, q.typeId, q.pIndex, verdict, user);
-    const item = { prompt: `${q.verbObj.verb} · ${tense.fullLabel}${q.pronoun ? ` · ${q.pronoun}` : ''}`, answer: q.correct, user, verdict, tag: tense.label, note: diag.msg };
+    const item = { prompt: `${q.verbObj.verb} · ${tense.fullLabel}${q.pronoun ? ` · ${q.pronoun}` : ''}`, answer: q.correct, user, verdict, tag: tense.label, note: diag.msg, ref: cardId };
     judgeTransition(() => {
       setAnswered({ verdict, first: verdict, diag, user, before });
       setVerdicts((v) => [...v, verdict]);

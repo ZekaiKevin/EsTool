@@ -118,6 +118,22 @@ test('听写：漏词、多词、数字、大小写、分段', () => {
   assert.equal(lose(REF.replace('por el contrario,', 'por el contrario.')), 0.25, '标点写错一处只扣一次');
 });
 
+test('听写：数字整个算一处；写错的数按写错词扣；细则里的例外照办', () => {
+  const score = (ref: string, user: string, rule = '') => 10 - gradeDictado(ref, user, {}, rule).score;
+  assert.equal(score('Tenía cincuenta y seis años.', 'Tenía 56 años.'), 0.5);
+  assert.equal(score('Había doscientas cincuenta personas.', 'Había 250 personas.'), 0.5);
+  assert.equal(score('Doce amigos y una amiga.', '12 amigos y 1 amiga.'), 1, '两处');
+  assert.equal(score('Llegó a las doce y cuarto.', 'Llegó a las 12:15.'), 0.5);
+  assert.equal(score('Eran las cuatro y diez.', 'Eran las 4:10.'), 0.5);
+  assert.equal(score('Tenía treinta años.', 'Tenía 13 años.'), 0.5, '数不对：只按写错一个词扣');
+  assert.equal(score('Pagó ocho mil euros.', 'Pagó 8000 euros.', '写阿拉伯数字每处扣 0.25。'), 0.25);
+  assert.equal(score('Pagó ocho mil euros.', 'Pagó 8000 euros.', '写成阿拉伯数字每处按拼写扣 0.5。'), 0.5);
+  assert.equal(score('El rey se rio mucho.', 'El rey se rió mucho.'), 0.25);
+  assert.equal(score('El rey se rio mucho.', 'El rey se rió mucho.', 'se rio 按现行正字法不加重音，写成 rió 不扣分。'), 0);
+  const m = gradeDictado('Tenía cincuenta y seis años.', 'Tenía 56 años.').marks.find((x) => x.user === '56');
+  assert.deepEqual([m?.t, m?.ref], ['word', 'cincuenta y seis']);
+});
+
 test('听写：同一个词的同一种错误只扣一次', () => {
   const ref = 'Él había llegado. Ella había salido. Nadie había visto nada.';
   const user = 'Él habia llegado. Ella habia salido. Nadie habia visto nada.';
@@ -152,11 +168,11 @@ test('判分：各部分合计；听译空着 0 分，写了的等批改', () =>
   assert.equal(only.mc, undefined);
 });
 
-test('听译批改结果：分数限制在 0–2，按 0.5 取整', () => {
+test('听译批改结果：分数限制在 0–2，按 0.25 取整', () => {
   assert.deepEqual(parseTy({ score: 2, comment: ' 好 ' }), { score: 2, comment: '好' });
   assert.deepEqual(parseTy({ score: '1/2' }), { score: 1, comment: '' });
   assert.equal(parseTy({ score: 60 }), null, '用了百分制：重新批，不能当满分');
-  assert.deepEqual(parseTy({ score: 1.3 }), { score: 1.5, comment: '' });
+  assert.deepEqual(parseTy({ score: 1.3 }), { score: 1.25, comment: '' });
   assert.equal(parseTy({ comment: 'x' }), null);
 });
 

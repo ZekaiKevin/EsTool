@@ -1,24 +1,36 @@
-// 设置页 · 题库：数量、导出（JSON，不含录音）、导入（JSON 文件，或存档里的整个“题库”文件夹，连录音一起）。
-import { useEffect, useRef, useState } from 'react';
-import { Button, toast } from '../../components/ui';
-import { IconDownload, IconUpload } from '../../components/icons';
+// 设置页 · 题库：数量、导出（JSON，不含录音）、导入（JSON 文件，或存档里的整个“题库”文件夹，连录音一起；翻译句子的单独格式也认）。
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Button, confirmDialog, toast } from '../../components/ui';
+import { IconDownload, IconTrash, IconUpload } from '../../components/icons';
 import { bank } from '../../lib/bank/store';
 import { downloadBank, importBankFiles } from '../../lib/bank/io';
+import { bankNow, bankStore, clearBank, loadBank } from '../../lib/translate/bank';
 import { useBank } from './SourceCard';
 
 export const BankSettings = () => {
   useBank();
+  useSyncExternalStore(bankStore.subscribe, bankStore.version);
   const fileRef = useRef<HTMLInputElement>(null);
   const dirRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     void bank.load();
+    void loadBank();
     // React 不认 webkitdirectory 这个属性，直接设
     dirRef.current?.setAttribute('webkitdirectory', '');
   }, []);
   const all = [...bank.entries.values()];
   const n = (k: string[]) => all.filter((e) => k.includes(e.kind)).length;
   const clips = [...bank.list('listen'), ...bank.list('final')].reduce((k, e) => k + Object.keys(e.audio).length, 0);
+
+  /** 单独导入的翻译句子：另存了一份，删的时候两边一起 */
+  const imported = bankNow()?.sentences.length || 0;
+  const removeImported = async () => {
+    if (!(await confirmDialog({ title: `删除导入的 ${imported} 句翻译？`, body: '翻译成绩会保留。', confirmText: '删除', danger: true }))) return;
+    await clearBank();
+    await bank.remove(bank.list('trans').filter((e) => e.source === 'import' && !e.attempts.length).map((e) => e.id));
+    toast('已删除', 'ok');
+  };
 
   const onFiles = async (list: FileList | null, input: HTMLInputElement | null) => {
     const files = [...(list || [])];
@@ -68,6 +80,11 @@ export const BankSettings = () => {
         <Button variant="ghost" disabled={busy} onClick={() => dirRef.current?.click()}>
           导入存档文件夹
         </Button>
+        {imported > 0 && (
+          <Button variant="ghost" disabled={busy} onClick={() => void removeImported()}>
+            <IconTrash size={16} /> 删除导入的翻译
+          </Button>
+        )}
       </div>
     </>
   );

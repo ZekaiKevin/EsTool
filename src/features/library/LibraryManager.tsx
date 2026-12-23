@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useDerived, useSettings } from '../../app/hooks';
+import { getActiveSession, setActiveSession } from '../../app/session';
 import { store } from '../../lib/db/store';
 import { parseLibraryFile, exportLibraryFile, downloadText, splitExamples } from '../../lib/spanish/libraryFile';
 import { isExamplesFile } from '../../lib/spanish/examples';
@@ -160,7 +161,10 @@ export const LibraryManager = () => {
                       confirmText: '删除',
                       danger: true,
                     });
-                    if (ok) store.deleteLibrary(x.lib.id);
+                    if (!ok) return;
+                    // 没做完的那组用到这本词库：一起放弃
+                    if (getActiveSession()?.questions.some((q) => q.libId === x.lib.id)) setActiveSession(null);
+                    store.deleteLibrary(x.lib.id);
                   }}
                   className="press grid size-10 cursor-pointer place-items-center rounded-[10px] text-ink-3 hover:bg-surface-2 hover:text-bad disabled:cursor-not-allowed disabled:opacity-30"
                 >
@@ -204,7 +208,7 @@ export const LibraryManager = () => {
             <li>
               <code>pos</code>：m、f、m.pl、f.pl、s、adj、adv、tr、intr、prnl、v.cop、v.imp、pron、prep、conj、interj、num、art、pp、np（专有名词）、perif（动词短语）、loc、loc.adv、loc.prep、loc.conj。
             </li>
-            <li>变位：命令式 5 个（tú, usted, nosotros, vosotros, ustedes），其余 6 个；不存在的形式写 null。没写的将来时、复合时态自动推导。</li>
+            <li>变位：命令式 5 个（tú, usted, nosotros, vosotros, ustedes），其余 6 个；不存在的形式写 null。没写的将来时、副动词、过去分词、复合时态自动推导；特殊的和 <code>forms</code> 并列写 <code>gerund</code>、<code>participle</code>。</li>
           </ul>
           <p>旧格式的 .js / .txt 也能导入，会自动转换。</p>
           <p>

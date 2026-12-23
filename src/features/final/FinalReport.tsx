@@ -230,6 +230,12 @@ const McSection = ({ r }: { r: FinalResult }) => {
 
 // ------------------------------------------------------------------ 听译
 
+/** 自评能选的分：细则分到 0.25 / 0.5 就给到那一档 */
+const selfSteps = (rule: string) => {
+  const step = /\.[27]5/.test(rule) ? 0.25 : /\.5/.test(rule) ? 0.5 : 1;
+  return Array.from({ length: 2 / step + 1 }, (_, i) => i * step);
+};
+
 const TySection = ({ s, r }: { s: Session; r: FinalResult }) => {
   const ty = r.ty!;
   const ai = canAiGrade();
@@ -299,9 +305,9 @@ const TySection = ({ s, r }: { s: Session; r: FinalResult }) => {
               )}
               {showPills && (
                 <div role="radiogroup" aria-label={`第 ${t.n} 题自评`} className="flex items-center gap-2.5">
-                  <span className="text-sm font-bold">自评</span>
-                  <div className="flex rounded-xl bg-surface-2 p-1">
-                    {[0, 1, 2].map((v) => {
+                  <span className="shrink-0 text-sm font-bold">自评</span>
+                  <div className="flex flex-wrap rounded-xl bg-surface-2 p-1">
+                    {selfSteps(t.rule).map((v) => {
                       const on = t.score === v && t.by === 'self';
                       return (
                         <button
@@ -313,7 +319,7 @@ const TySection = ({ s, r }: { s: Session; r: FinalResult }) => {
                             selfGradeTy(s.id, t.n, v);
                             setEdit((x) => ({ ...x, [t.n]: false }));
                           }}
-                          className={cx('press min-h-9 min-w-12 cursor-pointer rounded-[9px] px-3 font-mono text-sm', on ? 'bg-surface font-bold text-ink shadow-[0_1px_2px_rgb(21_23_28/0.08)]' : 'text-ink-2 hover:text-ink')}
+                          className={cx('press min-h-9 min-w-9 cursor-pointer rounded-[9px] px-2 font-mono text-sm sm:min-w-12 sm:px-3', on ? 'bg-surface font-bold text-ink shadow-[0_1px_2px_rgb(21_23_28/0.08)]' : 'text-ink-2 hover:text-ink')}
                         >
                           {v}
                         </button>
@@ -333,7 +339,7 @@ const TySection = ({ s, r }: { s: Session; r: FinalResult }) => {
 
 // ------------------------------------------------------------------ 听写
 
-const KIND_STYLE: Record<string, string> = { spell: 'text-bad decoration-bad', missing: 'text-bad decoration-bad', extra: 'text-bad decoration-bad', accent: 'text-warn decoration-warn', case: 'text-accent-strong decoration-accent', punct: 'text-accent-strong decoration-accent', para: 'text-accent-strong decoration-accent' };
+const KIND_STYLE: Record<string, string> = { num: 'text-bad decoration-bad', spell: 'text-bad decoration-bad', missing: 'text-bad decoration-bad', extra: 'text-bad decoration-bad', accent: 'text-warn decoration-warn', case: 'text-accent-strong decoration-accent', punct: 'text-accent-strong decoration-accent', para: 'text-accent-strong decoration-accent' };
 
 const MarkView = ({ m }: { m: DcMark }) => {
   const kind = m.errs[0]?.kind || 'spell';

@@ -1,9 +1,10 @@
 // 练习页共用部件：专注模式外框、答案输入框（重音死键 / 双击 / 撤销）、逐字母对比、快捷键提示。
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { AccentInput, SPECIAL_CHARS } from '../../lib/spanish/accent';
 import { diffChars } from '../../lib/spanish/text';
 import { store } from '../../lib/db/store';
 import { cx, Kbd, confirmDialog } from '../../components/ui';
+import { useHeaderHeight } from '../common';
 import { IconX, IconSpeaker, IconSpeakerOff } from '../../components/icons';
 import { navigate, withTransition } from '../../app/router';
 import { useSettings } from '../../app/hooks';
@@ -95,20 +96,8 @@ export const QuizFrame = ({
   /** 退出后能接着做 */
   keep?: boolean;
 }) => {
-  const wrap = useRef<HTMLDivElement>(null);
-  const head = useRef<HTMLElement>(null);
-  // 顶栏在手机上会折成两行：量出实际高度，答题线的位置才算得准
-  useLayoutEffect(() => {
-    const h = head.current;
-    const w = wrap.current;
-    if (!h || !w) return;
-    const set = () => w.style.setProperty('--hdr', `${h.offsetHeight}px`);
-    set();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(set);
-    ro.observe(h);
-    return () => ro.disconnect();
-  }, []);
+  // 答题线的位置按顶栏的实际高度算
+  const { wrap, head } = useHeaderHeight();
   return (
     <div ref={wrap} className="flex min-h-dvh flex-col">
       <header ref={head} className="sticky top-0 z-20 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 backdrop-blur-md sm:px-8">

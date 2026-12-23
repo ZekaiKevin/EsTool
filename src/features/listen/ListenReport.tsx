@@ -228,8 +228,8 @@ export const ListenReport = ({ s }: { s: Session }) => {
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2 text-sm">
-                    <span className="flex items-baseline gap-2 rounded-lg bg-bad-soft px-2.5 py-1.5">
-                      <span className="text-xs font-bold text-bad">你选</span>
+                    <span className={cx('flex items-baseline gap-2 rounded-lg px-2.5 py-1.5', q.right ? 'bg-ok-soft' : 'bg-bad-soft')}>
+                      <span className={cx('text-xs font-bold', q.right ? 'text-ok' : 'text-bad')}>你选</span>
                       <span lang="es" className={cx('font-display', q.user != null && !q.right && 'line-through decoration-bad/60')}>
                         {q.user == null ? '未答' : choiceLabel(t, q, q.user, t.pair)}
                       </span>

@@ -1,5 +1,5 @@
 // 句子翻译 · 开始：方向、难度、考点、句数；右侧往次平均分、重练没过关的句子、开始按钮。
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -10,12 +10,12 @@ import { Pills } from '../listen/ListenStart';
 import { Spark } from '../read/ReadStart';
 import { MobileStartBar } from '../PartsCard';
 import { TOPICS, type TransLevel } from '../../lib/translate/model';
-import { bankStats, bankStore, loadBank } from '../../lib/translate/bank';
+import { loadBank } from '../../lib/translate/bank';
 import { loadCorpus } from '../../lib/read/corpus';
 import { discardTrans, loadTrans, pickTransFromBank, redoPool, startTranslate, syncImportedSentences, transConfigError, transSessions, useTrans } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import type { TransDir } from '../../lib/translate/model';
-import { bank as qbank } from '../../lib/bank/store';
+import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
 
 const fmtDate = (t: number) => {
@@ -29,7 +29,6 @@ export const TranslateStart = () => {
   // 另一个分页的练习不在这里“继续”，开始新的时一样要确认
   const running = !!active && !active.course ? active : null;
   const aside = useRef<HTMLElement>(null);
-  useSyncExternalStore(bankStore.subscribe, bankStore.version);
   useEffect(() => {
     void loadTrans();
     void loadBank().then(syncImportedSentences);
@@ -39,12 +38,13 @@ export const TranslateStart = () => {
   const set = (patch: Partial<typeof p>) => store.updateSettings({ translate: patch });
   const history = useDerived(() => transSessions(), []);
   const redo = useDerived(() => redoPool(), []);
-  const bank = bankStats();
+  const inBank = bank.list('trans');
+  const undone = inBank.filter((e) => !e.attempts.length).length;
   const configErr = transConfigError();
   const src = sourceOf(p.src);
   const take = pickTransFromBank(p, src).length;
   const dirs: TransDir[] = p.dir === 'mix' ? ['zh-es', 'es-zh'] : [p.dir];
-  const pool = src.mode === 'ai' ? 0 : dirs.reduce((k, d) => k + qbank.transPool({ dir: d, level: p.level, topics: p.topics }, src.scope).length, 0);
+  const pool = src.mode === 'ai' ? 0 : dirs.reduce((k, d) => k + bank.transPool({ dir: d, level: p.level, topics: p.topics }, src.scope).length, 0);
   const line = sourceLine(src.mode, pool, take, p.count);
   const n = src.mode === 'bank' ? take : p.count;
   const empty = src.mode === 'bank' && !take;
@@ -169,7 +169,7 @@ export const TranslateStart = () => {
             onClick={() => navigate('/settings')}
             className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hero-track px-3.5 text-left text-[13px] text-hero-ink-2 hover:text-hero-ink"
           >
-            <span className="flex-1">{bank?.total ? `翻译题库 ${bank.total} 句 · 未做 ${bank.unused} 句` : '未导入翻译题库'}</span>
+            <span className="flex-1">{inBank.length ? `题库 ${inBank.length} 句 · 未做 ${undone} 句` : '未导入翻译题库'}</span>
             <IconChevronRight size={15} />
           </button>
           {redo.length > 0 && !running && (

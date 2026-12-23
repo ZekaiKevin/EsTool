@@ -108,6 +108,7 @@ export const VocabQuiz = () => {
       verdict,
       tag: POS_LABELS[getVocabCategory(q.word.type)],
       note: displayPos(q.word.type),
+      ref: cardId,
     };
     // 判定转场：答错时正确答案换上答题线，写的字退到线下
     judgeTransition(() => {
@@ -141,6 +142,7 @@ export const VocabQuiz = () => {
       verdict,
       tag: POS_LABELS[getVocabCategory(q.word.type)],
       note: displayPos(q.word.type),
+      ref: cardId,
     };
     const list = [...items, item];
     const vs = [...verdicts, verdict];

@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { BankSettings as QuestionBankSettings } from '../bank/BankSettings';
+import { BankSettings } from '../bank/BankSettings';
 import { bank } from '../../lib/bank/store';
 import { useDerived, useSettings } from '../../app/hooks';
 import { getSpanishVoices, speak, subscribeVoices, voiceCount } from '../../app/feedback';
@@ -15,7 +15,6 @@ import { PageHeader, SelectBox } from '../common';
 import { AiSettingsForm } from './AiSettingsForm';
 import { DictSettings } from '../dict/DictSettings';
 import { CorpusSettings } from '../read/CorpusSettings';
-import { BankSettings } from '../translate/BankSettings';
 import { AutoArchive } from './AutoArchive';
 import { TtsSettingsForm } from './TtsSettingsForm';
 
@@ -158,10 +157,6 @@ export const SettingsPage = () => {
           </Section>
 
           <Section id="bank-section" title="题库" tip="不进每天的备份">
-            <QuestionBankSettings />
-          </Section>
-
-          <Section id="trans-bank-section" title="翻译题库">
             <BankSettings />
           </Section>
 

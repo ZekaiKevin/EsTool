@@ -10,7 +10,7 @@ import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { PageHeader, RecentSessions } from '../common';
 import { ResumeStrip } from '../ResumeStrip';
 import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../setupParts';
-import { buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
+import { REVIEW_MAX, buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
 import { Pills } from '../listen/ListenStart';
 import type { ParsedLibrary } from '../../lib/db/store';
 
@@ -134,7 +134,10 @@ export const VocabSetup = () => {
 
   const chosen = p.multiLib ? p.libIds.filter((id) => all.some((x) => x.lib.id === id)) : [];
   const libs = chosen.length ? all.filter((x) => chosen.includes(x.lib.id)) : [lib];
-  const libKey = libs.map((x) => x.lib.id).join('+');
+  /** 错题范围：没有多选词库时和错题本一致，所有词库的都算 */
+  const bookLibs = p.multiLib ? libs : all;
+  const idsOf = (list: ParsedLibrary[]) => list.map((x) => x.lib.id).join('+');
+  const libKey = `${idsOf(libs)}|${idsOf(bookLibs)}`;
   const multi = libs.length > 1;
 
   /** 每本词库的课次范围（超出这本词库的课号收回来） */
@@ -161,12 +164,12 @@ export const VocabSetup = () => {
   const freshAll = queues.reduce((n, q) => n + q.queue.fresh.length, 0);
   const fresh = multi ? Math.min(freshAll, newWordsLeftToday()) : freshAll;
   const reviewTotal = due + fresh;
-  const mistakeWords = useDerived(() => libs.reduce((n, x) => n + x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0).length, 0), [libKey]);
+  const mistakeWords = useDerived(() => bookLibs.reduce((n, x) => n + x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0).length, 0), [libKey]);
   const pending = anchor !== null;
 
   // 当前范围内的词
   const inRange = useMemo<Word[]>(() => {
-    if (p.scope === 'mistakes') return libs.flatMap((x) => x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0));
+    if (p.scope === 'mistakes') return bookLibs.flatMap((x) => x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0));
     if (p.scope === 'review') return queues.flatMap((q) => [...q.queue.due.map((d) => d.word), ...q.queue.fresh]);
     return libs.flatMap((x) => {
       const [f, t] = rangeOf(x);
@@ -200,7 +203,7 @@ export const VocabSetup = () => {
 
   const start = () => {
     if (disabledReason) return toast(disabledReason);
-    const sess = p.scope === 'review' ? buildMultiReviewSession(queues, p.direction, 60, mode) : buildVocabSession({ ...p, mode }, libs.map((x) => ({ p: x, from: rangeOf(x)[0], to: rangeOf(x)[1] })));
+    const sess = p.scope === 'review' ? buildMultiReviewSession(queues, p.direction, REVIEW_MAX, mode) : buildVocabSession({ ...p, mode }, (p.scope === 'mistakes' ? bookLibs : libs).map((x) => ({ p: x, from: rangeOf(x)[0], to: rangeOf(x)[1] })));
     if (typeof sess === 'string') return toast(sess);
     setActiveSession(sess);
     navigate('/vocab/quiz');

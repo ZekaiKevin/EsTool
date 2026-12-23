@@ -183,7 +183,7 @@ export const GrammarQuiz = () => {
     store.recordAi(item, verdict, answerText(item, answer), run.fromMistakes);
     bank.record(bankId.grammar(item.id), { t: Date.now(), right: verdict === 'right' ? 1 : 0, total: 1, input: answerText(item, answer), ms: Date.now() - shownAt.current, run: run.id });
     const vs = [...verdicts, verdict];
-    const list = [...log, { prompt: item.text, answer: answerSummary(item), user: answerText(item, answer), verdict, tag: skillName(item.skill), note: item.expl }];
+    const list = [...log, { prompt: item.text, answer: answerSummary(item), user: answerText(item, answer), verdict, tag: skillName(item.skill), note: item.expl, ref: item.id }];
     streakBefore.current = streak;
     const s = verdict === 'right' ? streak + 1 : 0;
     setVerdicts(vs);

@@ -320,6 +320,8 @@ export interface SessionItem {
   verdict: Verdict;
   tag: string;
   note?: string;
+  /** 是哪一题：单词 / 变位的卡片 id，语法题的题目 id。成绩页“重练”用 */
+  ref?: string;
 }
 
 export interface Session {

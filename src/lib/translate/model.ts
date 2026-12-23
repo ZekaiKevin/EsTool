@@ -50,6 +50,8 @@ export interface TransGrade {
   variants?: { yours: string; book: string }[];
   /** 课内翻译“自己对照”：自己判的，不是 AI 打的分 */
   self?: boolean;
+  /** 点了“算我对”：AI 原来给的分 */
+  was?: number;
 }
 
 export interface TransItem {
@@ -74,6 +76,14 @@ export type CourseGrade = 'ai' | 'self';
 
 /** 7 分及以上算过关 */
 export const PASS = 7;
+
+export const passes = (x: Pick<TransItem, 'grade'>) => !!x.grade && x.grade.score >= PASS;
+
+/** 算我对：分数改成过关线，再点一次改回去 */
+export const toggleOverride = (g: TransGrade): TransGrade => {
+  const { was, ...rest } = g;
+  return was == null ? { ...rest, score: PASS, was: g.score } : { ...rest, score: was };
+};
 
 export const avgOf = (items: TransItem[]) => {
   const xs = items.filter((x) => x.grade && !x.flagged).map((x) => x.grade!.score);

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/router';
 import { sfx } from '../../app/feedback';
 import { Notice, confirmDialog, cx } from '../../components/ui';
+import { useHeaderHeight } from '../common';
 import { IconX } from '../../components/icons';
 import { MC_KEYS } from '../../lib/listen/model';
 import { clipsOf, dcNo, partSpec, pointsOf, type FinalPart } from '../../lib/final/model';
@@ -59,6 +60,7 @@ export const FinalExam = () => {
 
 const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
   const c = e.content;
+  const { wrap, head } = useHeaderHeight();
   const clock = useClock(r.startedAt);
   const part = r.parts[r.part];
   const exam = r.mode === 'exam';
@@ -148,7 +150,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
   const unitLabel = (): ReactNode => {
     if (part === 'mc') return <Big pre="Audio" n={p.unit + 1} of={c.mc.segments.length} />;
     if (part === 'ty') return <Big pre="Frase" n={p.unit + 1} of={c.ty.length} tag="中文" />;
-    if (p.unit === 0 || p.unit > c.dc.chunks.length) return <span className="text-[26px] font-bold">{p.unit === 0 ? '通读' : '再通读'}</span>;
+    if (p.unit === 0 || p.unit > c.dc.chunks.length) return <span className="text-lg font-bold sm:text-[26px]">{p.unit === 0 ? '通读' : '再通读'}</span>;
     return <Big pre="第" n={p.unit} of={c.dc.chunks.length} unit="段" />;
   };
   const flow = () => {
@@ -172,7 +174,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
                   <span className="block h-full rounded-full bg-hero-accent transition-[width] duration-200 ease-linear" style={{ width: `${bar(k)}%` }} />
                 </span>
               )}
-              <span className={cx('text-xs', k === stage && p.running ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>{name}</span>
+              <span className={cx('text-xs max-sm:sr-only', k === stage && p.running ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>{name}</span>
             </div>
           ))}
         </div>
@@ -190,7 +192,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
               <span className="h-1.5 overflow-hidden rounded-full bg-hero-track">
                 <span className={cx('block h-full rounded-full transition-[width] duration-200 ease-linear', ph === 'play1' || ph === 'play2' ? 'bg-hero-accent' : 'bg-hero-ink-2')} style={{ width: `${w}%` }} />
               </span>
-              <span className={cx('text-xs', cur ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>{PHASE_LABEL[ph]}</span>
+              <span className={cx('text-xs max-sm:sr-only', cur ? 'font-bold text-hero-ink' : 'text-hero-ink-2')}>{PHASE_LABEL[ph]}</span>
             </li>
           );
         })}
@@ -277,16 +279,16 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
     );
   };
   const playerCard = (
-    <section aria-label="播放" aria-live="polite" className="intro sticky top-[86px] z-10 flex flex-col gap-4 rounded-[22px] bg-hero px-6 py-5 text-hero-ink shadow-[0_14px_36px_rgb(21_23_28/0.16)]">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="flex min-w-[150px] items-baseline gap-2">{unitLabel()}</div>
-        <Wave on={p.playing} className="min-w-0 flex-[1_1_200px]" />
-        <div className="flex flex-col items-end gap-0.5">
+    <section aria-label="播放" aria-live="polite" className="intro sticky top-[calc(var(--hdr)+10px)] z-10 flex flex-col gap-2.5 rounded-[18px] bg-hero px-4 py-3 text-hero-ink sm:gap-4 sm:rounded-[22px] sm:px-6 sm:py-5 short:static shadow-[0_14px_36px_rgb(21_23_28/0.16)]">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <div className="flex items-baseline gap-2 sm:min-w-[150px]">{unitLabel()}</div>
+        <Wave on={p.playing} className="min-w-0 flex-[1_1_200px] max-sm:hidden" />
+        <div className="flex items-baseline gap-2 sm:flex-col sm:items-end sm:gap-0.5">
           <span className="text-[13px] text-hero-ink-2">
             {p.paused ? '已暂停' : PHASE_LABEL[p.phase]}
             {p.playing && p.slow ? ' · 0.85×' : ''}
           </span>
-          <span className="tabular font-mono text-[22px] font-semibold">{p.running && !p.paused ? fmtLeft(p.left) : '—'}</span>
+          <span className="tabular font-mono text-[17px] font-semibold sm:text-[22px]">{p.running && !p.paused ? fmtLeft(p.left) : '—'}</span>
         </div>
       </div>
       {flow()}
@@ -522,8 +524,8 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
   const sheetN = (r.parts.includes('mc') ? c.mc.qs.length : 0) + (r.parts.includes('ty') ? c.ty.length : 0) + (r.parts.includes('dc') ? 1 : 0);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
+    <div ref={wrap} className="flex min-h-dvh flex-col">
+      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
         <button type="button" aria-label="离开" onClick={() => void leave()} className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2">
           <IconX />
         </button>
@@ -615,8 +617,8 @@ const Big = ({ pre, n, of, unit, tag }: { pre: string; n: number; of: number; un
     <span lang={pre === '第' ? undefined : 'es'} className="font-display text-[15px] font-semibold text-hero-ink-2">
       {pre}
     </span>
-    <span className="tabular font-display text-[40px] leading-none font-bold tracking-[-0.03em]">{n}</span>
-    <span className="font-display text-lg font-semibold text-hero-ink-2">
+    <span className="tabular font-display text-[24px] leading-none font-bold tracking-[-0.03em] sm:text-[40px]">{n}</span>
+    <span className="font-display text-[15px] font-semibold text-hero-ink-2 sm:text-lg">
       / {of}
       {unit ? ` ${unit}` : ''}
     </span>

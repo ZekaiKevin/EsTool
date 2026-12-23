@@ -6,11 +6,12 @@ import { store } from '../../lib/db/store';
 import { activeDays, lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity } from '../../lib/db/stats';
 import { Button, Card, Notice, SectionTitle, cx, toast, toneBg, toneText } from '../../components/ui';
 import { IconArrowRight, IconFlame } from '../../components/icons';
-import { buildReviewSession } from '../vocab/build';
+import { REVIEW_MAX, buildMultiReviewSession, buildReviewSession } from '../vocab/build';
 import { ResumeStrip } from '../ResumeStrip';
 import { TENSES } from '../../lib/spanish/verbs';
 import { corpusNow, corpusStore } from '../../lib/read/corpus';
-import { bankNow, bankStore } from '../../lib/translate/bank';
+import { bank } from '../../lib/bank/store';
+import { useBank } from '../bank/SourceCard';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -36,9 +37,9 @@ export const Home = () => {
   const verbCount = lib.verbs.filter((v) => !v.isVerbPhrase).length;
   // 已经加载过的语料库 / 句库才显示数量（首页不为这个去读大文件）
   useSyncExternalStore(corpusStore.subscribe, corpusStore.version);
-  useSyncExternalStore(bankStore.subscribe, bankStore.version);
+  useBank();
   const corpusN = corpusNow()?.articles.length || 0;
-  const bankN = bankNow()?.sentences.length || 0;
+  const bankN = bank.list('trans').length;
   const lastListen = useDerived(() => store.sessions.find((s) => s.kind === 'listen' && s.listen) || null);
   const [showMigration, setShowMigration] = useState(() => {
     try {
@@ -53,14 +54,25 @@ export const Home = () => {
     start.setHours(0, 0, 0, 0);
     return new Set(store.logs.filter((l) => l.k === 'vocab' && l.lib === lib.lib.id && l.t >= start.getTime()).map((l) => l.id)).size;
   }, [lib]);
-  const minutes = Math.max(1, Math.round((total * 14) / 60));
+  const group = Math.min(total, REVIEW_MAX);
+  const minutes = Math.max(1, Math.round((group * 14) / 60));
+  /** 别的词库里到期的（不带新词） */
+  const others = useDerived(
+    () =>
+      store.libraries
+        .filter((l) => l.id !== lib.lib.id)
+        .map((l) => ({ p: store.parsedLibrary(l), queue: { ...todayQueue(store, store.parsedLibrary(l)), fresh: [] } }))
+        .filter((x) => x.queue.due.length),
+    [lib],
+  );
+  const othersDue = others.reduce((n, x) => n + x.queue.due.length, 0);
 
-  const startReview = () => {
-    const s = buildReviewSession(queue, lib);
+  const begin = (s: ReturnType<typeof buildReviewSession>) => {
     if (typeof s === 'string') return toast(s);
     setActiveSession(s);
     navigate('/vocab/quiz');
   };
+  const startReview = () => begin(buildReviewSession(queue, lib));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -182,14 +194,21 @@ export const Home = () => {
               {doneToday > 0 && <span className="tabular text-xs text-hero-ink-2">今日已练 {doneToday}</span>}
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {total > 0 && (
-              <>
-                <Button variant="hero" size="lg" kbd="Enter" onClick={startReview}>
-                  开始今日复习
-                </Button>
-                <span className="text-sm text-hero-ink-2">约 {minutes} 分钟</span>
-              </>
+              <Button variant="hero" size="lg" kbd="Enter" onClick={startReview}>
+                开始今日复习
+              </Button>
+            )}
+            {othersDue > 0 && (
+              <button type="button" onClick={() => begin(buildMultiReviewSession(others))} className="press min-h-12 cursor-pointer rounded-[14px] border border-hero-track px-4 text-[15px] font-semibold hover:bg-hero-track">
+                其他词库到期 <span className="tabular font-mono">{othersDue}</span>
+              </button>
+            )}
+            {total > 0 && (
+              <span className="tabular ml-auto text-sm text-hero-ink-2">
+                {total > group ? `本组 ${group} 个 · ` : ''}约 {minutes} 分钟
+              </span>
             )}
           </div>
           <ol aria-label="本周完成情况" className="grid grid-cols-7 gap-2">
@@ -288,7 +307,8 @@ export const Home = () => {
                   key={l.lesson}
                   type="button"
                   onClick={() => {
-                    store.updateSettings({ vocab: { lessonFrom: l.lesson, lessonTo: l.lesson, scope: 'lessons' } });
+                    const { multiLib } = store.settings.vocab;
+                    store.updateSettings({ vocab: { lessonFrom: l.lesson, lessonTo: l.lesson, ranges: { [lib.lib.id]: [l.lesson, l.lesson] }, scope: 'lessons', ...(multiLib ? { libIds: [lib.lib.id] } : {}) } });
                     navigate('/vocab');
                   }}
                   title={l.seen ? `已学 ${l.seen}/${l.total} 词` : `${l.total} 词，未学`}

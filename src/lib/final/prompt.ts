@@ -15,7 +15,7 @@ export const buildTyPrompt = (t: FinalTy, answer: string) =>
     t.rule ? `评分要点：${t.rule}` : '评分要点：前半句意思 1 分，后半句意思 1 分。',
     `学生译文：${answer}`,
     '',
-    '只输出一个 JSON 对象：{"score": 0 到 2（可以是 0.5 的倍数）, "comment": "一句中文点评：漏译或译错了什么；全对就说一句好在哪里。不超过 40 字"}',
+    '只输出一个 JSON 对象：{"score": 0 到 2（可以是 0.25 的倍数）, "comment": "一句中文点评：漏译或译错了什么；全对就说一句好在哪里。不超过 40 字"}',
   ].join('\n');
 
 export const parseTy = (raw: unknown): { score: number; comment: string } | null => {
@@ -23,5 +23,5 @@ export const parseTy = (raw: unknown): { score: number; comment: string } | null
   const r = raw as Record<string, unknown>;
   const score = readScore(r.score, 2);
   if (score == null) return null;
-  return { score: Math.round(score * 2) / 2, comment: typeof r.comment === 'string' ? r.comment.trim() : '' };
+  return { score: Math.round(score * 4) / 4, comment: typeof r.comment === 'string' ? r.comment.trim() : '' };
 };

@@ -1059,6 +1059,15 @@ export class AppStore {
     this.emit();
   }
 
+  /** 改判或报告了批改问题：答错次数减回去，减到 0 又没收藏就移出 */
+  undoWrong(id: string) {
+    const m = this.saved.get(id);
+    if (!m) return;
+    if (m.wrong <= 1 && !m.starred) return this.removeSaved(id);
+    this.putSaved({ ...m, wrong: Math.max(0, m.wrong - 1) });
+    this.emit();
+  }
+
   /** 重练结果：只记录，不自动移出；答错次数 +1 */
   recordSaved(id: string, right: boolean, patch?: Partial<SavedItem>) {
     const m = this.saved.get(id);

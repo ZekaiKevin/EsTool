@@ -4,12 +4,12 @@ import { navigate, withTransition } from '../../app/router';
 import { Button, Notice, Tag, cx } from '../../components/ui';
 import { AccentInput } from '../../lib/spanish/accent';
 import { store } from '../../lib/db/store';
-import { DIR_LABEL, PASS, type TransItem } from '../../lib/translate/model';
+import { DIR_LABEL, PASS, passes, type TransItem } from '../../lib/translate/model';
 import { diffTokens } from '../../lib/translate/diff';
 import { setLookupBlocked } from '../dict/LookupLayer';
 import { QuizFrame, QuizProgress, Counter, judgeTransition, useQuizKeys, type Seg } from '../quiz/parts';
 import { SourceLine } from '../read/parts';
-import { finishTrans, flagTrans, gotoTrans, gradeTrans, loadTrans, revealTrans, selfGrade, setTransAnimator, setTransAnswer, skipTrans, startTranslate, useTrans, type TRunItem } from './run';
+import { finishTrans, flagTrans, gotoTrans, gradeTrans, loadTrans, overrideTrans, revealTrans, selfGrade, setTransAnimator, setTransAnswer, skipTrans, startTranslate, useTrans, type TRunItem } from './run';
 import { courseTitle } from '../../lib/translate/course';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedTrans, transSavedId } from '../mistakes/saved';
@@ -338,15 +338,30 @@ export const TranslateQuiz = () => {
                 <div className="flex items-baseline gap-2">
                   <span className={cx('tabular font-display text-[56px] leading-none font-bold tracking-[-0.04em]', scoreTone(it.grade.score))}>{it.grade.score}</span>
                   <span className="font-display text-xl font-semibold text-ink-3">/ 10</span>
-                  {it.flagged && <span className="ml-2 text-[13px] text-ink-3">已报告，不计分</span>}
+                  {it.flagged ? <span className="ml-2 text-[13px] text-ink-3">已报告，不计分</span> : it.grade.was != null && <span className="ml-2 text-[13px] text-ink-3">已改判，原来 {it.grade.was} 分</span>}
                 </div>
               )}
+              {it.error && <Notice tone="bad">{it.error}</Notice>}
               <Feedback it={it} vtName="tr-answer" />
               <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
                 <Button variant="primary" kbd="Enter" onClick={() => void next()} disabled={!last && i + 1 >= r.items.length}>
                   {last ? '看成绩' : i + 1 >= r.items.length ? '正在生成…' : '下一句'}
                 </Button>
                 {it.grade && <StarSaved id={transSavedId(it.s.id)} make={() => makeSavedTrans(it)} className="min-h-11" />}
+                {it.grade && !it.grade.self && !it.flagged && (
+                  <>
+                    {(it.grade.was != null || !passes(it)) && (
+                      <Button variant="ghost" onClick={() => overrideTrans(i)}>
+                        {it.grade.was != null ? '撤销改判' : '算我对'}
+                      </Button>
+                    )}
+                    {it.grade.was == null && (
+                      <Button variant="ghost" onClick={() => void gradeTrans(i)}>
+                        重新批改
+                      </Button>
+                    )}
+                  </>
+                )}
                 {it.grade && (
                   <Button variant="ghost" onClick={() => flagTrans(i)}>
                     {it.flagged ? '撤销报告' : '报告问题'}

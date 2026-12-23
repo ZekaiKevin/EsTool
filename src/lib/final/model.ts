@@ -34,8 +34,10 @@ export interface FinalDeduct {
   punct: number;
   case: number;
   para: number;
+  /** 数字没用字母写 */
+  num: number;
 }
-export const DEFAULT_DEDUCT: FinalDeduct = { spell: 0.5, missing: 0.5, extra: 0.5, accent: 0.25, punct: 0.25, case: 0.25, para: 0.25 };
+export const DEFAULT_DEDUCT: FinalDeduct = { spell: 0.5, missing: 0.5, extra: 0.5, accent: 0.25, punct: 0.25, case: 0.25, para: 0.25, num: 0.5 };
 
 export interface FinalDictado {
   title: string;

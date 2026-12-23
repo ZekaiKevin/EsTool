@@ -3,6 +3,8 @@
 
 /* 深色模式跟随 <html data-theme="dark">（“跟随系统”时由脚本根据系统设置写入） */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* 手机横过来：屏幕太矮，吸顶的条不再吸住 */
+@custom-variant short (@media (max-height: 500px));
 
 /* ------------------------------------------------------------------
    设计令牌：颜色全部走变量，深色模式只换变量值，不再用 !important 硬改

@@ -6,8 +6,8 @@ import { shuffle } from '../../lib/spanish/text';
 import { TENSES, EXPERIENCER_PRONOUNS, classifyVerbRegularity, type Tense, type VerbObj } from '../../lib/spanish/verbs';
 import { store, verbCardId, type ParsedLibrary } from '../../lib/db/store';
 import { pickMistakes } from '../../lib/db/mistakes';
-import type { VerbCardMeta, VerbPrefs } from '../../lib/db/types';
-import { newId, type ActiveSession, type VerbQ } from '../../app/session';
+import type { Card, Session, VerbCardMeta, VerbPrefs } from '../../lib/db/types';
+import { missedRefs, newId, type ActiveSession, type VerbQ } from '../../app/session';
 
 export const makeVerbQ = (verbObj: VerbObj, libId: string, t: Tense, forced: number | null = null): VerbQ => {
   const forms = verbObj[t.id] || [];
@@ -29,27 +29,40 @@ export const trainableVerbs = (p: ParsedLibrary, scope: VerbPrefs['scope']) => {
   return scope === 'irregular' ? verbs.filter((v) => classifyVerbRegularity(v).isIrregular) : verbs;
 };
 
+/** 变位卡片 → 题目。先在卡片自己的词库里找这个动词，没有再找别的词库 */
+const fromCards = (cards: Card[]): VerbQ[] => {
+  const lookup = new Map<string, { v: VerbObj; lib: string }>();
+  for (const p of store.libraries.map((l) => store.parsedLibrary(l))) {
+    for (const v of p.verbs) {
+      lookup.set(`${p.lib.id}::${v.verb}`, { v, lib: p.lib.id });
+      if (!lookup.has(v.verb)) lookup.set(v.verb, { v, lib: p.lib.id });
+    }
+  }
+  return cards.flatMap((c) => {
+    const m = c.meta as VerbCardMeta;
+    const hit = lookup.get(`${c.libId}::${m.verb}`) || lookup.get(m.verb);
+    const t = TENSES.find((x) => x.id === m.typeId);
+    return hit && t ? [makeVerbQ(hit.v, hit.lib, t, m.pIndex)] : [];
+  });
+};
+
+/** 成绩页“重练”：只练这一组没做对的。以前的记录没存是哪一题，返回 null */
+export const buildVerbRetry = (s: Session): ActiveSession | null => {
+  const cards = missedRefs(s.items).map((id) => store.cards.get(id)).filter((c): c is Card => c?.kind === 'verb');
+  const questions = shuffle(fromCards(cards).filter((q) => !!q.correct));
+  if (!questions.length) return null;
+  return { id: newId(), kind: 'verb', title: '变位特训 · 错题重练', subtitle: `${questions.length} 题`, compareKey: `retry:${s.id}`, questions, fromMistakes: true, home: '/verb' };
+};
+
 export const buildVerbSession = (prefs: VerbPrefs, libs: ParsedLibrary[]): ActiveSession | string => {
   let pool: VerbQ[] = [];
   const qKey = (q: VerbQ) => verbCardId(q.libId, q.verbObj.verb, q.typeId, q.pIndex);
   const wrongOf = (q: VerbQ) => store.cards.get(qKey(q))?.wrong || 0;
 
   if (prefs.scope === 'mistakes') {
-    const lookup = new Map<string, { v: VerbObj; lib: string }>();
-    for (const p of store.libraries.map((l) => store.parsedLibrary(l))) {
-      for (const v of p.verbs) {
-        lookup.set(`${p.lib.id}::${v.verb}`, { v, lib: p.lib.id });
-        if (!lookup.has(v.verb)) lookup.set(v.verb, { v, lib: p.lib.id });
-      }
-    }
     const cards = [...store.cards.values()].filter((c) => c.kind === 'verb' && c.wrong > 0);
     if (!cards.length) return '没有错题';
-    for (const c of cards) {
-      const m = c.meta as VerbCardMeta;
-      const hit = lookup.get(`${c.libId}::${m.verb}`) || lookup.get(m.verb);
-      const t = TENSES.find((x) => x.id === m.typeId);
-      if (hit && t) pool.push(makeVerbQ(hit.v, hit.lib, t, m.pIndex));
-    }
+    pool = fromCards(cards);
   } else {
     const verbs = libs.flatMap((p) => trainableVerbs(p, prefs.scope).map((v) => ({ v, lib: p.lib.id })));
     if (!verbs.length) return prefs.scope === 'irregular' ? '所选词库中没有不规则动词' : '所选词库中没有动词';

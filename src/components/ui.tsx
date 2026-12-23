@@ -438,13 +438,21 @@ export const DialogHost = () => {
   );
   const ref = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
+  // 换了一个对话框（上一个刚关、下一个紧接着弹出时 dialog 可能还开着）：输入框换成新的初始值
+  const [shown, setShown] = useState(req);
+  if (req !== shown) {
+    setShown(req);
+    setText(req?.kind === 'prompt' ? req.defaultValue || '' : '');
+  }
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    // 换了一个对话框（上一个刚关、下一个紧接着弹出时 dialog 可能还开着）：都要重置输入框
-    if (req) setText(req.kind === 'prompt' ? req.defaultValue || '' : '');
     if (req && !d.open) d.showModal();
     else if (!req && d.open) d.close();
+    // 打开后焦点默认落在“关闭”上：改到输入框、确定，删除这类落在取消
+    const first = d.querySelector<HTMLElement>('[data-first]');
+    first?.focus();
+    if (first instanceof HTMLInputElement) first.select();
   }, [req]);
   const finish = (ok: boolean) => {
     if (!req) return;
@@ -455,6 +463,7 @@ export const DialogHost = () => {
   return (
     <dialog
       ref={ref}
+      aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault();
         finish(false);
@@ -471,7 +480,7 @@ export const DialogHost = () => {
           }}
         >
           <div className="flex items-start justify-between gap-4">
-            <h2 className="text-lg font-bold leading-snug">{req.title}</h2>
+            <h2 id="dialog-title" className="text-lg font-bold leading-snug">{req.title}</h2>
             <button type="button" aria-label="关闭" onClick={() => finish(false)} className="press -mt-1 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
               <IconX />
             </button>
@@ -479,7 +488,7 @@ export const DialogHost = () => {
           {req.body && <div className="text-[15px] leading-relaxed text-ink-2">{req.body}</div>}
           {req.kind === 'prompt' && (
             <input
-              autoFocus
+              data-first
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label={req.title}
@@ -487,10 +496,10 @@ export const DialogHost = () => {
             />
           )}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <Button variant="ghost" onClick={() => finish(false)}>
+            <Button variant="ghost" data-first={(req.kind === 'confirm' && req.danger) || undefined} onClick={() => finish(false)}>
               {(req.kind === 'confirm' && req.cancelText) || '取消'}
             </Button>
-            <Button type="submit" variant={req.kind === 'confirm' && req.danger ? 'danger' : 'primary'} autoFocus={req.kind === 'confirm'}>
+            <Button type="submit" variant={req.kind === 'confirm' && req.danger ? 'danger' : 'primary'} data-first={(req.kind === 'confirm' && !req.danger) || undefined}>
               {req.confirmText || '确定'}
             </Button>
           </div>

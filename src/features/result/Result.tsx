@@ -13,6 +13,12 @@ import { ListenReport } from '../listen/ListenReport';
 import { ReadReport } from '../read/ReadReport';
 import { TranslateReport } from '../translate/TranslateReport';
 import { FinalReport } from '../final/FinalReport';
+import { missedRefs, setActiveSession } from '../../app/session';
+import { buildVocabRetry } from '../vocab/build';
+import { buildVerbRetry } from '../verb/build';
+import { startReplay } from '../grammar/run';
+import { bank } from '../../lib/bank/store';
+import { bankId, type GrammarEntry } from '../../lib/bank/model';
 
 const C = 2 * Math.PI * 54;
 
@@ -74,7 +80,25 @@ export const Result = ({ id }: { id: string }) => {
   }
   const back = s.kind === 'vocab' ? (s.compareKey.startsWith('review') ? '/' : '/vocab') : s.kind === 'verb' ? '/verb' : '/grammar';
   const delta = prev ? s.right - prev.right : null;
-  const retryLabel = s.kind === 'ai' ? '打开错题本' : `重练 ${misses.length} 题`;
+  // 语法题：错题本或题库里还有整道题的才能直接重练
+  const itemOf = (id: string) => store.aiMistakes.get(id)?.item ?? (bank.get(bankId.grammar(id)) as GrammarEntry | undefined)?.item ?? [];
+  const redo = s.kind === 'ai' ? missedRefs(s.items).flatMap(itemOf) : [];
+  const retry = () => {
+    if (s.kind === 'ai') {
+      if (!redo.length) return navigate('/mistakes');
+      startReplay(redo);
+      return navigate('/grammar/quiz');
+    }
+    const next = s.kind === 'vocab' ? buildVocabRetry(s) : buildVerbRetry(s);
+    if (next) {
+      setActiveSession(next);
+      return navigate(`/${s.kind}/quiz`);
+    }
+    // 以前的记录不知道是哪几题：去错题范围
+    if (s.kind === 'vocab') store.updateSettings({ vocab: { scope: 'mistakes' } });
+    else store.updateSettings({ verb: { scope: 'mistakes' } });
+    navigate(`/${s.kind}`);
+  };
   const rejected = Object.entries(s.rejected || {})
     .filter(([, n]) => (n || 0) > 0)
     .sort((a, b) => (b[1] || 0) - (a[1] || 0)) as [RejectCode, number][];
@@ -139,16 +163,8 @@ export const Result = ({ id }: { id: string }) => {
           </div>
           <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-2.5">
             {misses.length > 0 && (
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={() => {
-                  if (s.kind === 'vocab') store.updateSettings({ vocab: { scope: 'mistakes' } });
-                  if (s.kind === 'verb') store.updateSettings({ verb: { scope: 'mistakes' } });
-                  navigate(s.kind === 'ai' ? '/mistakes' : back === '/' ? '/vocab' : back);
-                }}
-              >
-                {retryLabel}
+              <Button variant="primary" size="lg" onClick={retry}>
+                {s.kind !== 'ai' ? `重练 ${misses.length} 题` : redo.length ? `重练 ${redo.length} 题` : '打开错题本'}
               </Button>
             )}
             <Button variant="secondary" size="lg" onClick={() => navigate(back)}>
@@ -174,7 +190,13 @@ export const Result = ({ id }: { id: string }) => {
                   </span>
                   {it.verdict !== 'right' && it.verdict !== 'override' && (
                     <span className="flex-[1_1_120px] text-sm text-ink-3">
-                      你写：<span className={cx('line-through', it.verdict === 'accent' ? 'text-warn' : 'text-bad')}>{it.user}</span>
+                      {it.user ? (
+                        <>
+                          你写：<span className={cx('line-through', it.verdict === 'accent' ? 'text-warn' : 'text-bad')}>{it.user}</span>
+                        </>
+                      ) : (
+                        '不会'
+                      )}
                     </span>
                   )}
                   <span className={cx('rounded-md px-2 py-0.5 text-xs font-bold', verdictTag[it.verdict].cls)}>{verdictTag[it.verdict].label}</span>

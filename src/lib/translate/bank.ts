@@ -1,6 +1,6 @@
 // 翻译句库：导入 Antigravity 做好的句子（JSON），存在独立的 IndexedDB；按方向 / 等级 / 考点取句，没做过的优先。
 // 另外从阅读语料库里挑西语原句（西译中用）。
-import { DIR_LABEL, sentenceId, type TransDir, type TransLevel, type TransSentence } from './model';
+import { sentenceId, type TransDir, type TransLevel, type TransSentence } from './model';
 import { parseGenObject, countEs } from './prompt';
 import { corpusNow, loadCorpus, type Article } from '../read/corpus';
 import type { TextSource } from '../read/model';
@@ -89,17 +89,6 @@ export const markUsed = async (ids: string[]) => {
   for (const id of ids) c.used[id] = (c.used[id] || 0) + 1;
   await put('used', c.used);
   emit();
-};
-
-export const bankStats = () => {
-  const c = cache;
-  if (!c) return null;
-  const n = (dir: TransDir, level: TransLevel) => c.sentences.filter((s) => s.dir === dir && s.level === level).length;
-  return {
-    total: c.sentences.length,
-    unused: c.sentences.filter((s) => !c.used[s.id]).length,
-    parts: (['zh-es', 'es-zh'] as TransDir[]).flatMap((d) => ([4, 8] as TransLevel[]).map((l) => ({ label: `${l === 8 ? '专八' : '专四'}${DIR_LABEL[d]}`, n: n(d, l) }))).filter((x) => x.n),
-  };
 };
 
 /** 从句库取句：方向、等级相符；有考点时只取这些考点；没做过的优先，其次做得少的 */

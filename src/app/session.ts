@@ -80,4 +80,7 @@ export const loadActiveSession = async () => {
   progress = saved.progress;
 };
 
+/** 一组里没做对的，去掉重复 */
+export const missedRefs = (items: Session['items']) => [...new Set(items.filter((it) => it.verdict === 'wrong' || it.verdict === 'accent').map((it) => it.ref || ''))].filter(Boolean);
+
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

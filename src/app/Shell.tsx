@@ -145,7 +145,7 @@ export const Shell = ({ route, children }: { route: string; children: ReactNode 
   if (tabIndex >= 0) lastTab.current = tabIndex;
   return (
     <div className="min-h-dvh lg:flex">
-      <nav aria-label="主导航" style={{ viewTransitionName: 'nav-rail' }} className="sticky top-0 hidden h-dvh w-[248px] self-start shrink-0 flex-col gap-7 border-r border-line bg-surface px-4 py-7 lg:flex">
+      <nav aria-label="主导航" style={{ viewTransitionName: 'nav-rail' }} className="sticky top-0 hidden h-dvh w-[248px] self-start shrink-0 flex-col gap-7 overflow-y-auto border-r border-line bg-surface px-4 py-7 lg:flex">
         <a
           href="#/"
           onClick={(e) => {

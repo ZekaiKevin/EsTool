@@ -72,3 +72,55 @@ test('翻译出题断流：出过的留下，再补一轮', async () => {
   const r = await run();
   assert.deepEqual([r.gen, r.items.length, calls, r.note], ['done', 5, 2, '']);
 });
+
+test('批改：重新批改没成时原来的分数留着；算我对可以撤销', async () => {
+  const { gradeTrans, overrideTrans, setTransAnswer } = await import('../src/features/translate/run');
+  serve((_n, lines) => sse(lines.join('\n')));
+  await run();
+  setTransAnswer(0, '市政府昨天说要关桥。');
+  const grade = (score: number) => sse(JSON.stringify({ points: [{ ok: false, note: '' }], errors: [{ wrong: '说', right: '宣布', why: '' }], corrected: '市政府昨天宣布关桥。', score, comment: '' }));
+  serve(() => grade(4));
+  await gradeTrans(0);
+  assert.deepEqual([transNow()!.items[0].state, transNow()!.items[0].grade!.score], ['graded', 4]);
+  overrideTrans(0);
+  assert.deepEqual([transNow()!.items[0].grade!.score, transNow()!.items[0].grade!.was], [7, 4]);
+  overrideTrans(0);
+  assert.deepEqual([transNow()!.items[0].grade!.score, transNow()!.items[0].grade!.was], [4, undefined]);
+  globalThis.fetch = (async () => new Response('{"error":{"message":"no such model"}}', { status: 404 })) as typeof fetch;
+  await gradeTrans(0);
+  assert.deepEqual([transNow()!.items[0].state, transNow()!.items[0].grade!.score], ['graded', 4]);
+  assert.match(transNow()!.items[0].error!, /404/);
+  serve(() => grade(6));
+  await gradeTrans(0);
+  assert.deepEqual([transNow()!.items[0].grade!.score, transNow()!.items[0].error], [6, '']);
+});
+
+test('成绩页改判、报告问题：成绩、题库记录、错题本一起改，撤销就改回来', async () => {
+  const { amendTrans, finishTrans, gradeTrans, setTransAnswer, skipTrans } = await import('../src/features/translate/run');
+  const { toggleOverride } = await import('../src/lib/translate/model');
+  store.saved.clear();
+  serve((_n, lines) => sse(lines.join('\n')));
+  await run();
+  serve(() => sse(JSON.stringify({ points: [{ ok: false, note: '' }], errors: [{ wrong: 'a', right: 'b', why: '' }], corrected: '译文二', score: 4, comment: '' })));
+  setTransAnswer(0, '译文一');
+  await gradeTrans(0);
+  skipTrans(1);
+  const id = (await finishTrans())!;
+  const session = () => store.sessions.find((s) => s.id === id)!;
+  const src = session().translate!.items[0].s.id;
+  const look = () => {
+    const s = session();
+    const a = bank.get(`t:${src}`)!.attempts.find((x) => x.run === id);
+    return [s.right, s.total, s.translate!.avg, a?.right, a?.score, store.saved.get(`trans:${src}`)?.wrong];
+  };
+  assert.deepEqual(look(), [0, 2, 4, 0, 4, 1]);
+  amendTrans(session(), 0, { grade: toggleOverride(session().translate!.items[0].grade!) });
+  assert.deepEqual(look(), [1, 2, 7, 1, 7, undefined], '算我对：错题本里没有了');
+  assert.equal(session().items[0].verdict, 'override');
+  amendTrans(session(), 0, { grade: toggleOverride(session().translate!.items[0].grade!) });
+  assert.deepEqual(look(), [0, 2, 4, 0, 4, 1]);
+  amendTrans(session(), 0, { flagged: true });
+  assert.deepEqual(look(), [0, 1, 0, undefined, undefined, undefined], '报告问题：不算这一句');
+  amendTrans(session(), 0, { flagged: false });
+  assert.deepEqual(look(), [0, 2, 4, 0, 4, 1]);
+});

@@ -418,6 +418,22 @@ const run = async () => {
   const after = await S(() => ({ logs: window.__xiyu.store.logs.length, sessions: window.__xiyu.store.sessions.length }));
   assert(after.sessions === 1 && after.logs >= 13, `作答没被记录：${JSON.stringify(after)}`);
 
+  log('结果页“重练”练的就是刚错的；首页点课次就练那一课');
+  const missed = await S(() => window.__xiyu.store.sessions[0].items.filter((x) => x.verdict === 'wrong' || x.verdict === 'accent').map((x) => x.ref).sort());
+  assert(missed.length > 0, '这一组应有错题');
+  await page.getByRole('button', { name: `重练 ${missed.length} 题` }).click();
+  await page.waitForSelector('#answer');
+  const redone = await S(() => window.__xiyu.getActiveSession().questions.map((q) => `v::${q.libId}::${q.word.entryId}`).sort());
+  assert(JSON.stringify(redone) === JSON.stringify(missed), `重练的不是刚错的：${redone.length} / ${missed.length}`);
+  await page.getByRole('button', { name: '退出练习' }).click();
+  await S(() => window.__xiyu.store.updateSettings({ vocab: { ranges: { default: [4, 6] } } }));
+  await page.goto(`${url}#/`);
+  await page.getByRole('button', { name: /第 2 课/ }).click();
+  await page.waitForSelector('text=开始默写');
+  const picked = await S(() => window.__xiyu.store.settings.vocab);
+  assert(picked.scope === 'lessons' && picked.ranges.default.join() === '2,2', `首页点第 2 课，范围是 ${JSON.stringify(picked.ranges)}`);
+  await S(() => window.__xiyu.store.updateSettings({ vocab: { lessonFrom: 1, lessonTo: 1, ranges: { default: [1, 1] } } }));
+
   // ---------------------------------------------------------- 单词默写设置 → 西→中
   log('单词默写：西 → 中');
   await page.goto(`${url}#/vocab`);
