@@ -7,7 +7,7 @@ import { alternatives, diagnoseVerbAnswer, tenseById, STEM_CHANGE_FAMILIES, type
 import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
 import { Button, Tag, cx } from '../../components/ui';
 import { IconSpeaker } from '../../components/icons';
-import { Counter, isMilestone, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
+import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
 import { ConjugationTable } from './ConjugationTable';
 import { SessionGone } from '../vocab/VocabQuiz';
 
@@ -32,6 +32,10 @@ export const VerbQuiz = () => {
   const [streak, setStreak] = useState(saved?.streak ?? 0);
   const [best, setBest] = useState(saved?.best ?? 0);
   const [removed, setRemoved] = useState(false);
+  /** 撤销“算我对” */
+  const undo = useRef<(() => void) | null>(null);
+  /** 答这题之前连对几题（改判后接上） */
+  const streakBefore = useRef(0);
   const startedAt = useRef(Date.now() - (saved?.ms ?? 0));
   useEffect(() => {
     if (verdicts.length) setProgress({ verdicts, items, streak, best, ms: Date.now() - startedAt.current });
@@ -42,9 +46,10 @@ export const VerbQuiz = () => {
   const cardId = q ? verbCardId(q.libId, q.verbObj.verb, q.typeId, q.pIndex) : '';
   const inBook = (store.getCard(cardId)?.wrong || 0) > 0;
 
-  const submit = () => {
-    if (!q || !tense || answered || !value.trim()) return;
-    const user = value.trim();
+  /** giveUp：不会，直接看答案，按答错记 */
+  const submit = (giveUp = false) => {
+    if (!q || !tense || answered || (!giveUp && !value.trim())) return;
+    const user = giveUp ? '' : value.trim();
     const diag = diagnoseVerbAnswer(user, { correct: q.correct, typeId: q.typeId, pIndex: q.pIndex, verbObj: q.verbObj });
     const verdict: Verdict = diag.isCorrect ? 'right' : diag.isFuzzy ? 'accent' : 'wrong';
     const before = store.getCard(cardId);
@@ -55,6 +60,7 @@ export const VerbQuiz = () => {
       setVerdicts((v) => [...v, verdict]);
       setItems((list) => [...list, item]);
     }, verdict === 'wrong');
+    streakBefore.current = streak;
     const s = verdict === 'right' ? streak + 1 : 0;
     setStreak(s);
     setBest((b) => Math.max(b, s));
@@ -64,14 +70,26 @@ export const VerbQuiz = () => {
     setTimeout(() => speak(alternatives(q.correct)[0] || q.correct), 120);
   };
 
+  const setVerdict = (v: Verdict) => {
+    setAnswered((a) => a && { ...a, verdict: v });
+    setVerdicts((list) => [...list.slice(0, -1), v]);
+    setItems((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: v }]);
+    const s = v === 'override' ? streakBefore.current + 1 : 0;
+    setStreak(s);
+    setBest((b) => Math.max(b, s));
+  };
+  const canOverride = !!answered && !!answered.user && (answered.verdict === 'wrong' || answered.verdict === 'accent');
   const override = () => {
-    if (!answered || answered.verdict === 'right' || answered.verdict === 'override') return;
-    store.overrideVerb(cardId, answered.before);
-    setAnswered({ ...answered, verdict: 'override' });
-    setVerdicts((v) => [...v.slice(0, -1), 'override']);
-    setItems((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: 'override' }]);
-    setStreak((s) => s + 1);
+    if (!answered || !canOverride) return;
+    undo.current = store.overrideVerb(cardId, answered.before);
+    setVerdict('override');
     sfx.right();
+  };
+  const undoOverride = () => {
+    if (!answered || answered.verdict !== 'override') return;
+    undo.current?.();
+    undo.current = null;
+    setVerdict(answered.first);
   };
 
   const finish = () => {
@@ -104,6 +122,7 @@ export const VerbQuiz = () => {
       setAnswered(null);
       setRemoved(false);
     }, 'card');
+    undo.current = null;
   };
   // 上次停在最后一题答完、还没看结果
   useEffect(() => {
@@ -117,7 +136,7 @@ export const VerbQuiz = () => {
     setRemoved(true);
   };
 
-  useQuizKeys({ enter: () => (answered ? next() : submit()), tab: () => answered && override(), del: removeFromBook });
+  useQuizKeys({ enter: () => (answered ? next() : submit()), override, del: removeFromBook });
 
   if (!session || !q || !tense) return <SessionGone />;
 
@@ -127,7 +146,7 @@ export const VerbQuiz = () => {
   const mode: LineMode | null = answered ? (answered.first === 'wrong' ? 'wrong' : answered.first === 'accent' ? 'accent' : 'right') : null;
   const stem = answered?.diag.kind === 'stem' ? answered.diag.stemChange! : null;
   const family = stem ? (STEM_CHANGE_FAMILIES[stem] || []).filter((x) => x !== q.verbObj.verb).slice(0, 4) : [];
-  const diagTitle = { accent: '重音', stem: '词根变音', person: '人称', tense: '时态' } as const;
+  const diagTitle = { accent: '重音', stem: '词根变音', person: '人称', tense: '时态', regular: '不规则', pronoun: '代词' } as const;
   const label2 = !v ? '' : v === 'right' ? '正确' : v === 'override' ? '已改判为正确' : v === 'accent' ? '只差重音' : '错误';
 
   return (
@@ -171,7 +190,8 @@ export const VerbQuiz = () => {
         spanish
         value={value}
         onChange={setValue}
-        onSubmit={submit}
+        onSubmit={() => submit()}
+        onGiveUp={() => submit(true)}
         mode={mode}
         verdict={v || null}
         correct={q.correct}
@@ -180,12 +200,12 @@ export const VerbQuiz = () => {
         note={v === 'accent' ? '计为错误' : null}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            answered ? next() : submit();
-          } else if (e.key === 'Tab' && answered && (answered.verdict === 'wrong' || answered.verdict === 'accent')) {
+          if (isOverrideKey(e)) {
             e.preventDefault();
             override();
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            answered ? next() : submit();
           } else if (e.key === 'Delete' && answered && inBook) {
             e.preventDefault();
             removeFromBook();
@@ -194,7 +214,31 @@ export const VerbQuiz = () => {
       />
 
       {answered && v && vs && (
-        <div className="fade-up flex w-full flex-col items-center gap-7 pt-5">
+        <div className="fade-up flex w-full flex-col items-center gap-5 pt-5">
+          {/* “下一题”单独一行、排在最前：答对答错都在同一个位置，连点不会误触别的 */}
+          <Button variant="primary" kbd="Enter" onClick={next}>
+            {idx >= qs.length - 1 ? '看结果' : '下一题'}
+          </Button>
+          <div className="flex flex-wrap justify-center gap-1.5">
+            <Button variant="ghost" onClick={() => speak(alternatives(q.correct)[0] || q.correct, true)}>
+              <IconSpeaker size={16} /> 朗读
+            </Button>
+            {canOverride && (
+              <Button variant="ghost" kbd="Ctrl Enter" onClick={override}>
+                算我对
+              </Button>
+            )}
+            {v === 'override' && (
+              <Button variant="ghost" onClick={undoOverride}>
+                撤销改判
+              </Button>
+            )}
+            {inBook && (
+              <Button variant="ghost" kbd="Del" onClick={removeFromBook} disabled={removed}>
+                {removed ? '已移出错题本' : '移出错题本'}
+              </Button>
+            )}
+          </div>
           {answered.diag.kind && v !== 'override' && (
             <div className={cx('flex w-full max-w-[680px] flex-col gap-1.5 rounded-2xl px-5 py-4', vs.bg)}>
               <span className={cx('text-[13px] font-bold', vs.fg)}>
@@ -217,24 +261,6 @@ export const VerbQuiz = () => {
               )}
             </div>
           )}
-          <div className="flex flex-wrap justify-center gap-2.5">
-            <Button variant="ghost" onClick={() => speak(alternatives(q.correct)[0] || q.correct, true)}>
-              <IconSpeaker size={16} /> 朗读
-            </Button>
-            {inBook && (
-              <Button variant="ghost" kbd="Del" onClick={removeFromBook} disabled={removed}>
-                {removed ? '已移出错题本' : '移出错题本'}
-              </Button>
-            )}
-            {(v === 'wrong' || v === 'accent') && (
-              <Button variant="secondary" kbd="Tab" onClick={override}>
-                算我对
-              </Button>
-            )}
-            <Button variant="primary" kbd="Enter" onClick={next}>
-              {idx >= qs.length - 1 ? '看结果' : '下一题'}
-            </Button>
-          </div>
           <section aria-label={`${q.verbObj.verb} 变位表`} className="flex w-full max-w-[960px] min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-base font-bold">
               <span lang="es">{q.verbObj.verb}</span> 变位表

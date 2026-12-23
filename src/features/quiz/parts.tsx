@@ -298,8 +298,12 @@ export const AnswerLine = forwardRef<
     user: string;
     label2: ReactNode;
     note?: ReactNode;
+    /** 作答中的提示（写了近义词） */
+    tip?: ReactNode;
+    /** 不会：直接看答案，按答错记 */
+    onGiveUp?: () => void;
   }
->(({ id, label, vtKey, spanish, value, onChange, onKeyDown, onSubmit, mode, verdict, correct, user, label2, note }, ref) => {
+>(({ id, label, vtKey, spanish, value, onChange, onKeyDown, onSubmit, mode, verdict, correct, user, label2, note, tip, onGiveUp }, ref) => {
   const input = useRef<HTMLInputElement>(null);
   const accent = useRef(new AccentInput(() => store.settings.accentDoubleTap));
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus({ preventScroll: true }) }));
@@ -393,7 +397,9 @@ export const AnswerLine = forwardRef<
 
       <section aria-live="polite" className="flex min-h-11 w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-4 text-sm">
         {asking ? (
-          spanish && (
+          <>
+          {tip && <span className="fade-up w-full text-center font-semibold text-warn">{tip}</span>}
+          {spanish && (
             <div role="group" aria-label="插入西语字母" className="flex flex-wrap items-center justify-center gap-1.5">
               {SPECIAL_CHARS.map((ch) => (
                 <button
@@ -409,14 +415,15 @@ export const AnswerLine = forwardRef<
                 </button>
               ))}
             </div>
-          )
+          )}
+          </>
         ) : (
           <>
             <span className={cx('fade-up flex items-center gap-1.5 rounded-full px-3 py-1 font-bold', fg, ok ? 'bg-ok-soft' : verdict === 'accent' ? 'bg-warn-soft' : 'bg-bad-soft')}>
               <span aria-hidden className="text-[13px]">{ok ? '✓' : verdict === 'accent' ? '!' : '×'}</span>
               {label2}
             </span>
-            {swap && (
+            {swap && user && (
               <span className="flex items-baseline gap-2">
                 <span className="text-ink-3">你写的</span>
                 <span
@@ -433,9 +440,18 @@ export const AnswerLine = forwardRef<
         )}
       </section>
       {asking && (
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onSubmit} disabled={!value.trim()} className="press mt-1 min-h-9 cursor-pointer rounded-lg px-3 font-mono text-xs text-ink-3 hover:text-ink disabled:cursor-default disabled:opacity-0">
-          Enter 提交
-        </button>
+        <div className="mt-1 flex min-h-10 items-center justify-center gap-1">
+          {value.trim() && (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onSubmit} className="press min-h-10 cursor-pointer rounded-lg px-3 font-mono text-xs text-ink-3 hover:bg-surface-2 hover:text-ink">
+              Enter 提交
+            </button>
+          )}
+          {onGiveUp && (
+            <button type="button" onClick={onGiveUp} className="press min-h-10 cursor-pointer rounded-lg px-3 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-ink">
+              不会
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -518,8 +534,11 @@ export const VerdictBadge = ({ v, children }: { v: Verdict; children: ReactNode 
   );
 };
 
-/** 练习页的全局快捷键：焦点不在输入框 / 按钮上时，Enter / Tab / Delete 仍然有效。 */
-export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; del?: () => void; digit?: (n: number) => void }) => {
+/** “算我对”：Ctrl / ⌘ + Enter */
+export const isOverrideKey = (e: { key: string; ctrlKey: boolean; metaKey: boolean }) => e.key === 'Enter' && (e.ctrlKey || e.metaKey);
+
+/** 练习页的全局快捷键：焦点不在输入框 / 按钮上时，Enter / Ctrl + Enter / Delete 仍然有效。 */
+export const useQuizKeys = (handlers: { enter?: () => void; override?: () => void; del?: () => void; digit?: (n: number) => void }) => {
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
@@ -528,14 +547,16 @@ export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; de
       const t = e.target as HTMLElement | null;
       const tag = t?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
-      if ((tag === 'BUTTON' || tag === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
       if (document.querySelector('dialog[open]')) return;
+      if (isOverrideKey(e) && ref.current.override) {
+        e.preventDefault();
+        ref.current.override();
+        return;
+      }
+      if ((tag === 'BUTTON' || tag === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
       if (e.key === 'Enter' && ref.current.enter) {
         e.preventDefault();
         ref.current.enter();
-      } else if (e.key === 'Tab' && ref.current.tab) {
-        e.preventDefault();
-        ref.current.tab();
       } else if (e.key === 'Delete' && ref.current.del) {
         e.preventDefault();
         ref.current.del();

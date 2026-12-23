@@ -271,6 +271,8 @@ export class WriteQueue<S extends string = StoreName> {
           const store = t.objectStore(name);
           for (const v of values) write(name, v, () => store.add(v));
         }
+        // 马上提交，不等各条写入的回执：页面正在关闭时，没提交的事务会被浏览器作废
+        t.commit?.();
       } catch (e) {
         try {
           tx?.abort();

@@ -15,7 +15,7 @@ import { FORMAT_LABEL, type Answer, type Item, type ItemCheck } from '../../lib/
 import type { Session, Verdict } from '../../lib/db/types';
 import { Button, IconButton, Kbd, Notice, Tag, cx, toast } from '../../components/ui';
 import { IconBulb, IconStop } from '../../components/icons';
-import { Counter, isMilestone, QuizFrame, QuizProgress, useQuizKeys, type Seg } from '../quiz/parts';
+import { Counter, isMilestone, isOverrideKey, QuizFrame, QuizProgress, useQuizKeys, type Seg } from '../quiz/parts';
 import { cancelGrammarRun, clearGrammarRun, grammarProgress, setGrammarProgress, startGrammarRun, useGrammarRun } from './run';
 import { Coach } from './Coach';
 import { GapInput, type GapInputHandle } from './GapInput';
@@ -136,6 +136,10 @@ export const GrammarQuiz = () => {
   }, [verdicts, log, streak, best]);
   /** 这一题出现的时间（记用时） */
   const shownAt = useRef(Date.now());
+  /** 撤销“算我对” */
+  const undo = useRef<(() => void) | null>(null);
+  /** 答这题之前连对几题（改判后接上） */
+  const streakBefore = useRef(0);
   const gapRefs = useRef<(GapInputHandle | null)[]>([]);
   const fixRef = useRef<GapInputHandle | null>(null);
 
@@ -180,6 +184,7 @@ export const GrammarQuiz = () => {
     bank.record(bankId.grammar(item.id), { t: Date.now(), right: verdict === 'right' ? 1 : 0, total: 1, input: answerText(item, answer), ms: Date.now() - shownAt.current, run: run.id });
     const vs = [...verdicts, verdict];
     const list = [...log, { prompt: item.text, answer: answerSummary(item), user: answerText(item, answer), verdict, tag: skillName(item.skill), note: item.expl }];
+    streakBefore.current = streak;
     const s = verdict === 'right' ? streak + 1 : 0;
     setVerdicts(vs);
     setLog(list);
@@ -211,15 +216,27 @@ export const GrammarQuiz = () => {
     }
   };
 
+  const setVerdict = (v: Verdict) => {
+    setAnswered((a) => a && { ...a, verdict: v });
+    setVerdicts((list) => [...list.slice(0, -1), v]);
+    setLog((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: v }]);
+    const s = v === 'override' ? streakBefore.current + 1 : 0;
+    setStreak(s);
+    setBest((b) => Math.max(b, s));
+  };
   const override = () => {
     if (!item || !answered || answered.verdict === 'right' || answered.verdict === 'override') return;
-    store.overrideAi(item);
-    bank.overrideLast(bankId.grammar(item.id));
-    setAnswered({ ...answered, verdict: 'override' });
-    setVerdicts((v) => [...v.slice(0, -1), 'override']);
-    setLog((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: 'override' }]);
-    setStreak((s) => s + 1);
+    const a = store.overrideAi(item);
+    const b = bank.overrideLast(bankId.grammar(item.id));
+    undo.current = () => (a(), b());
+    setVerdict('override');
     sfx.right();
+  };
+  const undoOverride = () => {
+    if (!answered || answered.verdict !== 'override') return;
+    undo.current?.();
+    undo.current = null;
+    setVerdict(answered.check.verdict);
   };
 
   const finish = (vs = verdicts, list = log, bestStreak = best) => {
@@ -260,6 +277,7 @@ export const GrammarQuiz = () => {
       setChoice(null);
       setAnswered(null);
     }, 'card');
+    undo.current = null;
   };
   const next = () => run && answered && advance(verdicts, log, best);
 
@@ -285,7 +303,7 @@ export const GrammarQuiz = () => {
 
   useQuizKeys({
     enter: () => (answered ? next() : submitCurrent()),
-    tab: () => answered && override(),
+    override,
   });
 
   // 单选：1–4 / A–D 直接作答；H 看提示；改错：Esc 取消选择
@@ -329,17 +347,17 @@ export const GrammarQuiz = () => {
   const segs: Seg[] = Array.from({ length: total }, (_, i) => (verdicts[i] && judge === 'end' && run.items[i]?.format === 'choice' ? 'done' : verdicts[i]) || (i === idx ? 'current' : 'todo'));
   const v = answered?.verdict;
 
-  /** 篇章 / 填空的输入框按键：回车下一空或提交；判定后回车下一题、Tab 改判 */
+  /** 篇章 / 填空的输入框按键：回车下一空或提交；判定后回车下一题、Ctrl + 回车改判 */
   const onGapKey = (i: number) => (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'Enter') {
+    if (isOverrideKey(e)) {
+      e.preventDefault();
+      override();
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       if (answered) return next();
       if (item?.format === 'cloze' && i < item.gaps.length - 1 && !(inputs[i + 1] || '').trim()) return gapRefs.current[i + 1]?.focus();
       submitCurrent();
-    } else if (e.key === 'Tab' && answered) {
-      e.preventDefault();
-      override();
     }
   };
 
@@ -679,14 +697,26 @@ export const GrammarQuiz = () => {
                     <FlagItem key={item.id} item={item} />
                   </div>
                   {(v === 'wrong' || v === 'accent') && (
-                    <Button variant="secondary" kbd="Tab" onClick={override}>
+                    <Button variant="secondary" kbd="Ctrl Enter" onClick={override}>
                       算我对
                     </Button>
                   )}
-                  <Button variant="primary" kbd="Enter" onClick={next}>
+                  {v === 'override' && (
+                    <Button variant="ghost" onClick={undoOverride}>
+                      撤销改判
+                    </Button>
+                  )}
+                  <Button variant="primary" kbd="Enter" onClick={next} className="max-sm:hidden">
                     {last ? '看结果' : '下一题'}
                   </Button>
                 </div>
+              </div>
+              {/* 手机上解析很长：下一题固定在屏幕底部，不用往下找 */}
+              <div className="h-14 sm:hidden" />
+              <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/92 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden">
+                <Button variant="primary" onClick={next} className="w-full">
+                  {last ? '看结果' : '下一题'}
+                </Button>
               </div>
             </>
           )}

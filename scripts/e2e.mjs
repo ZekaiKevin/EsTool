@@ -350,7 +350,7 @@ const run = async () => {
     return { q: s.questions[idx], idx, total: s.questions.length };
   });
 
-  // 第 1 题故意写错 → 逐字母对比 → Tab 改判
+  // 第 1 题故意写错 → 逐字母对比 → Ctrl + Enter 改判，撤销，再改判
   let c = await current();
   log(`第 1 题写错：${c.q.word.cn}`);
   await page.fill('#answer', 'xyz');
@@ -364,7 +364,14 @@ const run = async () => {
   await page.waitForSelector('section[aria-label="例句"] >> text=/今天课上我们讲了这个|我朋友不认识这个词/');
   assert(!(await page.locator('section[aria-label="例句"]').innerText()).match(/\d\/\d/), '例句不显示 1/2 这类计数');
   await shot('02-vocab-wrong');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Control+Enter');
+  await page.waitForSelector('text=已改判为正确');
+  const okCard = () => S((q) => window.__xiyu.store.getCard(`v::${q.libId}::${q.word.entryId}`), c.q);
+  assert((await okCard()).ok?.[0] === 'xyz', '算我对之后没记住写法');
+  await page.getByRole('button', { name: '撤销改判' }).click();
+  await page.waitForSelector('text=错误');
+  assert(!(await okCard()).ok && (await okCard()).wrong > 0, '撤销改判后没有恢复成答错');
+  await page.keyboard.press('Control+Enter');
   await page.waitForSelector('text=已改判为正确');
   await nextQ();
 
@@ -426,8 +433,22 @@ const run = async () => {
   await page.fill('#answer', c.q.word.cn.split(/[，,；;]/)[0]);
   await page.keyboard.press('Enter');
   await page.waitForSelector('section[aria-live="polite"]');
+  log('中途退出再继续：从没答的那题接着做；“不会”直接看答案');
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.getByRole('button', { name: '退出', exact: true }).click();
+  await page.waitForSelector('[data-testid=resume] >> text=/未完成 · 1 \\/ 10/');
+  await page.reload();
+  await page.locator('[data-testid=resume]').getByRole('button', { name: '继续' }).click();
+  await page.waitForSelector('#answer');
+  c = await current();
+  assert(c.idx === 1, `应从第 2 题接着做，现在是第 ${c.idx + 1} 题`);
+  await page.getByRole('button', { name: '不会' }).click();
+  await page.waitForSelector('text=错误');
+  assert((await okCard()).wrong > 0 && !(await page.getByRole('button', { name: '算我对' }).count()), '不会没有按答错记');
+  await page.getByRole('button', { name: '退出练习' }).click();
+  await page.getByRole('button', { name: '退出', exact: true }).click();
+  await page.locator('[data-testid=resume]').getByRole('button', { name: '放弃' }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid=resume]'));
   await page.waitForSelector('text=开始默写');
 
   // ---------------------------------------------------------- 单词默写：选择模式

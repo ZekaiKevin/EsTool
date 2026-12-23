@@ -257,13 +257,19 @@ class BankStore {
     this.emit();
   }
 
-  /** 算我对：最近一次改成做对 */
-  overrideLast(id: string) {
+  /** 算我对：最近一次改成做对。返回改回去的函数 */
+  overrideLast(id: string): () => void {
     const e = this.entries.get(id);
     const last = e?.attempts[e.attempts.length - 1];
-    if (!e || !last) return;
+    if (!e || !last) return () => {};
     this.put({ ...e, attempts: [...e.attempts.slice(0, -1), { ...last, right: last.total }] } as BankEntry);
     this.emit();
+    return () => {
+      const now = this.entries.get(id);
+      if (!now) return;
+      this.put({ ...now, attempts: now.attempts.map((a) => (a.t === last.t ? last : a)) } as BankEntry);
+      this.emit();
+    };
   }
 
   /** 听力：记下用到这一部分的卷子（复盘时按卷子找录音） */

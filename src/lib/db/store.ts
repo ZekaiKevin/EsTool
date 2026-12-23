@@ -5,7 +5,7 @@ import { checker, twoLevel } from './validate';
 import { migrateLegacy, snapshotLocalStorage, isLegacyArchive, type MigrationResult } from './migrate';
 import { DEFAULT_GRAMMAR_PREFS, FORMATS, LEGACY_TOPIC_TO_SKILL, MAX_ITEMS, SKILL_IDS, fingerprintOf, type Format, type GrammarPrefs, type Item } from '../ai/model';
 import { legacyToItem } from '../ai/item';
-import { newSrs, review, Rating, type SrsState } from '../srs/fsrs';
+import { CardState, dayKey, newSrs, review, Rating, startOfDay, type SrsState } from '../srs/fsrs';
 import { getVocabCategory, type Word, type VocabData } from '../spanish/vocab';
 import { type VerbObj, type TenseId } from '../spanish/verbs';
 import { toVerbs, toVocab } from '../spanish/library';
@@ -232,7 +232,10 @@ export class AppStore {
   /** 最近做过的 AI 题题干（新的在后），防抄袭比较用 */
   aiSeen: string[] = [];
   logs: LogEntry[] = [];
+  /** 最近 60 组 */
   sessions: Session[] = [];
+  /** 练过的日子（2026-12-23）：练习记录只留最近 60 组，更早哪天练过记在这里 */
+  days = new Set<string>();
   /** 读不出本机数据的原因。这时停在提示页，什么也不写 */
   loadError = '';
   /** 读不出数据、用户选了临时使用：只在内存里，不写库也不写存档 */
@@ -347,6 +350,7 @@ export class AppStore {
     this.aiSeen = Array.isArray(kv.aiSeen) ? (kv.aiSeen as unknown[]).filter((x): x is string => typeof x === 'string').slice(-SEEN_MAX) : [];
     this.logs = logs.value.sort((a, b) => a.t - b.t);
     this.sessions = sessions.value.sort((a, b) => b.t - a.t);
+    this.addDays([...(Array.isArray(kv.days) ? kv.days : []), ...this.sessions.map((s) => dayKey(s.t))], Array.isArray(kv.days) ? kv.days.length : 0);
     if (!kv.initialized) await this.firstRun();
     this.upgradeLibraries();
     // 以前删词库不删卡片，留下一批练不到的错题
@@ -406,6 +410,7 @@ export class AppStore {
     this.saveExamples();
     this.saveConfusables();
     q.put('kv', this.aiSeen, 'aiSeen');
+    q.put('kv', [...this.days], 'days');
     if (this.migration) q.put('kv', this.migration, 'migration');
     q.put('kv', true, 'initialized');
   }
@@ -738,8 +743,14 @@ export class AppStore {
     this.queue.add('logs', entry);
   }
 
-  private rate(v: Verdict): Rating {
-    return v === 'wrong' ? Rating.Again : v === 'accent' ? Rating.Hard : Rating.Good;
+  /**
+   * 按这次的结果排下次复习。同一天里已经答对、还没到期的词又答对一遍，不再往后推：
+   * 考前一下午刷 5 遍，不该把下次排到 12 天后。
+   */
+  private schedule(srs: SrsState, v: Verdict, now: number): SrsState {
+    const right = v === 'right' || v === 'override';
+    if (right && srs.state === CardState.Review && now < srs.due && startOfDay(now) === startOfDay(srs.last)) return { ...srs, reps: srs.reps + 1 };
+    return review(srs, v === 'wrong' ? Rating.Again : v === 'accent' ? Rating.Hard : Rating.Good, now);
   }
 
   private bumpWrong(card: Card, v: Verdict, input: string, now: number): Card {
@@ -758,21 +769,28 @@ export class AppStore {
     const prev = this.cards.get(id);
     const meta: VocabCardMeta = { es: word.es, cn: word.cn, type: word.type, lesson: word.lesson, entryId: word.entryId };
     let card: Card = prev || { id, kind: 'vocab', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta };
-    card = { ...this.bumpWrong(card, v, input, now), meta, srs: review(card.srs, this.rate(v), now) };
+    card = { ...this.bumpWrong(card, v, input, now), meta, srs: this.schedule(card.srs, v, now) };
     this.putCard(card);
     this.log({ t: now, k: 'vocab', id, v, g: getVocabCategory(word.type), lib: libId, lesson: word.lesson, isNew: !prev || prev.srs.reps === 0 });
     this.emit();
   }
 
-  /** “我其实是对的”：撤销上一次的错判。 */
-  overrideVocab(libId: string, word: Word, before: Card | undefined) {
+  /** 算我对：撤销上一次的错判，并记住这个写法（input）。返回一个函数，调用就恢复成错判 */
+  overrideVocab(libId: string, word: Word, before: Card | undefined, input = ''): () => void {
     const now = Date.now();
     const id = vocabCardId(libId, word.entryId);
-    const base: Card = before || { id, kind: 'vocab', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta: this.cards.get(id)!.meta };
-    const card: Card = { ...base, meta: this.cards.get(id)?.meta || base.meta, srs: review(base.srs, Rating.Good, now), wrong: Math.max(0, base.wrong - 1) };
-    this.putCard(card);
-    this.fixLastLog(id, 'override');
+    const after = this.cards.get(id)!;
+    const base: Card = before || { id, kind: 'vocab', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta: after.meta };
+    const t = input.trim();
+    const ok = t ? [...(base.ok || []).filter((x) => x !== t), t].slice(-8) : base.ok;
+    this.putCard({ ...base, meta: after.meta, srs: this.schedule(base.srs, 'override', now), wrong: Math.max(0, base.wrong - 1), ...(ok ? { ok } : {}) });
+    const undoLog = this.fixLastLog(id, 'override');
     this.emit();
+    return () => {
+      this.putCard(after);
+      undoLog();
+      this.emit();
+    };
   }
 
   recordVerb(libId: string, verb: string, typeId: TenseId, pIndex: number, v: Verdict, input: string) {
@@ -781,30 +799,37 @@ export class AppStore {
     const prev = this.cards.get(id);
     const meta: VerbCardMeta = { verb, typeId, pIndex };
     let card: Card = prev || { id, kind: 'verb', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta };
-    card = { ...this.bumpWrong(card, v, input, now), srs: review(card.srs, this.rate(v), now) };
+    card = { ...this.bumpWrong(card, v, input, now), srs: this.schedule(card.srs, v, now) };
     this.putCard(card);
     this.log({ t: now, k: 'verb', id, v, g: typeId, lib: libId });
     this.emit();
   }
 
-  overrideVerb(id: string, before: Card | undefined) {
+  /** 算我对（变位）。返回一个函数，调用就恢复成错判 */
+  overrideVerb(id: string, before: Card | undefined): () => void {
     const now = Date.now();
-    const current = this.cards.get(id);
-    if (!current) return;
-    const base = before || { ...current, srs: newSrs(now), wrong: 0 };
-    this.putCard({ ...base, srs: review(base.srs, Rating.Good, now), wrong: Math.max(0, base.wrong - 1) });
-    this.fixLastLog(id, 'override');
+    const after = this.cards.get(id);
+    if (!after) return () => {};
+    const base = before || { ...after, srs: newSrs(now), wrong: 0 };
+    this.putCard({ ...base, srs: this.schedule(base.srs, 'override', now), wrong: Math.max(0, base.wrong - 1) });
+    const undoLog = this.fixLastLog(id, 'override');
     this.emit();
+    return () => {
+      this.putCard(after);
+      undoLog();
+      this.emit();
+    };
   }
 
-  /** 日志只追加；改判时追加一条 fix 记录，统计时用它替换同一题的上一条。 */
-  private fixLastLog(id: string, v: Verdict) {
+  /** 日志只追加；改判时追加一条 fix 记录，统计时用它替换同一题的上一条。返回改回去的函数 */
+  private fixLastLog(id: string, v: Verdict): () => void {
     for (let i = this.logs.length - 1; i >= 0; i--) {
-      if (this.logs[i].id === id && !this.logs[i].fix) {
-        this.log({ ...this.logs[i], t: Date.now(), v, fix: true });
-        break;
-      }
+      const l = this.logs[i];
+      if (l.id !== id || l.fix) continue;
+      this.log({ ...l, t: Date.now(), v, fix: true });
+      return () => this.log({ ...l, t: Date.now(), fix: true });
     }
+    return () => {};
   }
 
   removeFromBook(cardId: string) {
@@ -913,8 +938,8 @@ export class AppStore {
     return this.aiFlags.has(id);
   }
 
-  /** 算我对：撤销刚才这次答错（之前就在错题本里的题留着） */
-  overrideAi(item: Item) {
+  /** 算我对：撤销刚才这次答错（之前就在错题本里的题留着）。返回一个函数，调用就恢复成错判 */
+  overrideAi(item: Item): () => void {
     // 错题变式答错时次数记在原题上，撤销也撤在原题上
     const id = !this.aiMistakes.has(item.id) && item.ref && this.aiMistakes.has(item.ref) ? item.ref : item.id;
     const m = this.aiMistakes.get(id);
@@ -931,8 +956,16 @@ export class AppStore {
       }
     }
     // 日志按这次做的题记的：变式改变式那条，不动原题以前的
-    this.fixLastLog(item.id, 'override');
+    const undoLog = this.fixLastLog(item.id, 'override');
     this.emit();
+    return () => {
+      if (m) {
+        this.aiMistakes.set(id, m);
+        this.queue.put('aiMistakes', m);
+      }
+      undoLog();
+      this.emit();
+    };
   }
 
   // ------------------------------------------------------------------ 旧的余量回收题库
@@ -1035,10 +1068,17 @@ export class AppStore {
     this.emit();
   }
 
+  /** 记下练过的日子；比已存的（saved 天）多了才写 */
+  private addDays(list: unknown[], saved = this.days.size) {
+    for (const d of list) if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) this.days.add(d);
+    if (this.days.size > saved) this.queue.put('kv', [...this.days], 'days');
+  }
+
   /** 并进来、按时间排好，超过上限的去掉最旧的 */
   private mergeSessions(list: Session[]) {
     const have = new Set(this.sessions.map((s) => s.id));
     const fresh = list.filter((s) => !have.has(s.id) && have.add(s.id));
+    this.addDays(fresh.map((s) => dayKey(s.t)));
     const all = [...fresh, ...this.sessions].sort((a, b) => b.t - a.t);
     this.sessions = all.slice(0, MAX_SESSIONS);
     const keep = new Set(this.sessions.map((s) => s.id));
@@ -1087,6 +1127,7 @@ export class AppStore {
       confusables: Object.fromEntries(this.confusables),
       logs: this.logs,
       sessions: this.sessions,
+      days: [...this.days],
     };
   }
 
@@ -1163,6 +1204,7 @@ export class AppStore {
     }
     this.logs.sort((a, b) => a.t - b.t);
     this.mergeSessions(ok.sessions(d.sessions));
+    this.addDays(Array.isArray(d.days) ? d.days : []);
     const keyDropped = this.importSettings(d.settings);
     this.emit();
     const tail = `${ok.bad ? `，跳过 ${ok.bad} 条无效记录` : ''}${keyDropped ? '。接口地址已更换，需重新填写 API Key' : ''}`;
@@ -1207,6 +1249,7 @@ export class AppStore {
     this.aiSeen = [];
     this.logs = [];
     this.sessions = [];
+    this.days.clear();
     this.libraries = [BUILTIN_LIBRARY];
     this.settings = DEFAULT_SETTINGS;
     this.migration = null;

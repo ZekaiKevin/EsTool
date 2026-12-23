@@ -83,6 +83,16 @@ test('附着代词：dámelo → dar，levantaos → levantar', () => {
   assert.ok(l.candidates[0].parses.includes('命令式 · 第二人称复数'), l.candidates[0].parses.join(' | '));
 });
 
+test('常用不规则形式、词根变音和拼写变化：时态不猜错', () => {
+  const t = (f: string, l: string) => analyzeForm(f, l).map((x) => x.split(' · ')[0]);
+  for (const [f, l, want] of [
+    ['era', 'ser', '过去未完成时'], ['esté', 'estar', '虚拟式现在时'], ['dice', 'decir', '陈述式现在时'], ['quiera', 'querer', '虚拟式现在时'], ['hay', 'haber', '陈述式现在时'],
+    ['entiendo', 'entender', '陈述式现在时'], ['duerme', 'dormir', '陈述式现在时'], ['pidió', 'pedir', '简单过去时'], ['elijo', 'elegir', '陈述式现在时'], ['sigo', 'seguir', '陈述式现在时'],
+    ['utilice', 'utilizar', '虚拟式现在时'], ['busqué', 'buscar', '简单过去时'], ['conozca', 'conocer', '虚拟式现在时'],
+  ]) assert.ok(t(f, l).includes(want), `${f} ← ${l}：${t(f, l).join('、')}`);
+  assert.ok(!t('era', 'ser').includes('虚拟式过去未完成时'));
+});
+
 test('不规则词干：tendría 的条件式', () => {
   const r = lookup('tendría', parsed())!;
   assert.equal(r.candidates[0].lemma, 'tener');

@@ -1,5 +1,5 @@
 // FSRS-5 间隔复习调度（Anki 默认算法的开源实现思路，参数为官方默认值）。
-// 参考：https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm
+// 参考：https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm
 //
 // 简化：不做多步“学习阶段”，答错的词 10 分钟后重新出现，其余按稳定性直接排到未来某天。
 
@@ -75,7 +75,8 @@ const nextRecallStability = (d: number, s: number, r: number, g: Rating) => {
 
 const nextForgetStability = (d: number, s: number, r: number) => {
   const sf = W[11] * Math.pow(d, -W[12]) * (Math.pow(s + 1, W[13]) - 1) * Math.exp((1 - r) * W[14]);
-  return Math.min(sf, s);
+  // 上限和官方实现一致：不超过同一天答错会降到的值
+  return Math.min(sf, s / Math.exp(W[17] * W[18]));
 };
 
 const shortTermStability = (s: number, g: Rating) => s * Math.exp(W[17] * (g - 3 + W[18]));
@@ -126,6 +127,12 @@ export const startOfDay = (ts: number) => {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
+};
+
+/** 本地日期 2026-12-23 */
+export const dayKey = (ts: number) => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 export const isDueToday = (s: SrsState, now = Date.now()) => s.state !== CardState.New && s.due < endOfToday(now);

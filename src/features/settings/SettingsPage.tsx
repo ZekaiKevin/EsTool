@@ -233,7 +233,7 @@ export const SettingsPage = () => {
             <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5 text-sm">
               {[
                 ['Enter', '提交 / 下一题 / 开始'],
-                ['Tab', '算我对'],
+                ['Ctrl Enter', '算我对'],
                 ['Delete', '移出错题本'],
                 ["a'  n'", '输入 á / ñ'],
                 ['1–4 / A–D', '选择题作答'],

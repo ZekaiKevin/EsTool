@@ -16,7 +16,13 @@ const toQ = (w: Word, p: ParsedLibrary, dir: VocabQ['dir'], mode: VocabMode = 't
   if (mode === 'choice') {
     // 凑不齐选项（词库太小）时这题照常默写
     const known = store.confusablesFor(p.lib.id, w.entryId);
-    const choice = buildChoice(w, p.words, dir, { confused: card?.confused || (card?.lastInput ? [card.lastInput] : []), confusables: known?.confuse, avoid: known?.avoid });
+    const avoids = (a: string, b: string) => !!store.confusablesFor(p.lib.id, a)?.avoid?.includes(b);
+    const choice = buildChoice(w, p.words, dir, {
+      confused: card?.confused || (card?.lastInput ? [card.lastInput] : []),
+      confusables: known?.confuse,
+      avoid: known?.avoid,
+      tooClose: (a, b) => avoids(a, b) || avoids(b, a),
+    });
     if (choice) q.choice = choice;
   }
   return q;

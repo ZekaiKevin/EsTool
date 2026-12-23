@@ -72,6 +72,7 @@ export const sideDb = <S extends string>(name: string, stores: readonly S[], rep
             t.oncomplete = () => resolve();
             t.onabort = () => reject(t.error || new Error('写入中断'));
             fn(t);
+            t.commit?.();
           }),
         noDb,
       );

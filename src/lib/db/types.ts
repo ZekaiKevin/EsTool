@@ -210,6 +210,8 @@ export interface Card {
   lastInput?: string;
   /** 最近几次写错 / 选错的内容（新的在后），选择题拿来当干扰项 */
   confused?: string[];
+  /** 点过“算我对”的写法：以后这样写直接算对 */
+  ok?: string[];
   meta: VocabCardMeta | VerbCardMeta;
 }
 

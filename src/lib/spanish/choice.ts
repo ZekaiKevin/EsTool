@@ -59,7 +59,16 @@ export const spellingSimilarity = (a: string, b: string) => {
   return 1 - lev(x, y) / Math.max(x.length, y.length, 1);
 };
 
-const optionText = (w: Word, dir: ChoiceDir) => (dir === 'es_to_cn' ? w.cn : w.es);
+/** 选项里不写括号注释和省略号：只有答案带（“轿车（西班牙）”）的话，看样子就能选对 */
+export const optionText = (w: Pick<Word, 'es' | 'cn'>, dir: ChoiceDir) => {
+  if (dir === 'cn_to_es') return w.es;
+  const plain = w.cn
+    .replace(/（[^）]*）|\([^)]*\)/g, '')
+    .replace(/…+|\.{3}/g, '')
+    .replace(/^[，；、\s]+|[，；、\s]+$/g, '')
+    .trim();
+  return plain || w.cn;
+};
 
 /** 这个词能不能放进同一道题：和答案、和已选的干扰项都不能撞 */
 const compatible = (c: Word, chosen: Word[], dir: ChoiceDir) =>
@@ -90,6 +99,8 @@ export interface ChoiceOptions {
   confusables?: string[];
   /** 意思太近、不能当错误选项的词（词 id） */
   avoid?: string[];
+  /** 两个词是不是标过“意思太近”（哪边标的都算；已选进来的干扰项之间也要查） */
+  tooClose?: (a: string, b: string) => boolean;
   rand?: () => number;
 }
 
@@ -98,11 +109,12 @@ export const buildChoice = (target: Word, pool: Word[], dir: ChoiceDir, opts: Ch
   const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)];
   const cat = getVocabCategory(target.type);
   const avoid = new Set(opts.avoid || []);
-  const ok = pool.filter((c) => c !== target && !avoid.has(c.entryId) && compatible(c, [target], dir));
+  const close = opts.tooClose || (() => false);
+  const ok = pool.filter((c) => c !== target && !avoid.has(c.entryId) && !close(c.entryId, target.entryId) && compatible(c, [target], dir));
   const same = ok.filter((c) => getVocabCategory(c.type) === cat);
 
   const confused = [...(opts.confused || [])].reverse().flatMap((x) => matchInput(x, ok));
-  const known = new Set(opts.confusables || []);
+  const known = new Set((opts.confusables || []).filter((id) => !avoid.has(id)));
   const listed = same.filter((c) => known.has(c.entryId));
   const len = foldEs(target.es).length;
   const look =

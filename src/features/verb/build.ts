@@ -17,7 +17,7 @@ export const makeVerbQ = (verbObj: VerbObj, libId: string, t: Tense, forced: num
   const pronoun = t.nonFinite
     ? ''
     : experiencer
-      ? EXPERIENCER_PRONOUNS[pIndex] || ''
+      ? EXPERIENCER_PRONOUNS[t.id === 'imperativeNeg' ? pIndex + 1 : pIndex] || ''
       : forms.length === 1 && t.id !== 'imperative'
         ? 'Él/Ella/Usted'
         : t.pronouns[pIndex] || '';

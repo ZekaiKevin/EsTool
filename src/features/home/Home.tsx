@@ -3,7 +3,7 @@ import { navigate } from '../../app/router';
 import { useCurrentLibrary, useDerived } from '../../app/hooks';
 import { setActiveSession } from '../../app/session';
 import { store } from '../../lib/db/store';
-import { lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity } from '../../lib/db/stats';
+import { activeDays, lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity } from '../../lib/db/stats';
 import { Button, Card, Notice, SectionTitle, cx, toast, toneBg, toneText } from '../../components/ui';
 import { IconArrowRight, IconFlame } from '../../components/icons';
 import { buildReviewSession } from '../vocab/build';
@@ -30,8 +30,9 @@ export const Home = () => {
   const queue = useDerived(() => todayQueue(store, lib), [lib]);
   const lessons = useDerived(() => lessonMastery(store, lib), [lib]);
   const weak = useDerived(() => weakPoints(store));
-  const streak = useDerived(() => streakDays(store.logs));
-  const week = useDerived(() => weekActivity(store.logs));
+  const days = useDerived(() => activeDays(store));
+  const streak = streakDays(days);
+  const week = weekActivity(days);
   const verbCount = lib.verbs.filter((v) => !v.isVerbPhrase).length;
   // 已经加载过的语料库 / 句库才显示数量（首页不为这个去读大文件）
   useSyncExternalStore(corpusStore.subscribe, corpusStore.version);
