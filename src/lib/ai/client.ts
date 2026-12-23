@@ -4,8 +4,13 @@
 //   · 不再同时发送 x-api-key 与 Authorization 两份 Key
 //   · 用“空闲超时”代替固定 60 秒总超时：只要还在吐字就不会被掐断
 import type { AiSettings } from '../db/types';
+import { addUsage } from './usage';
 
 export class AiError extends Error {
+  /** 输出到一半被长度上限截断 */
+  truncated = false;
+  /** 接口要求等多久再来（毫秒） */
+  retryAfter = 0;
   constructor(message: string, public status = 0, public retryable = false) {
     super(message);
     this.name = 'AiError';
@@ -16,16 +21,49 @@ const NETWORK_RE = /failed to fetch|networkerror|load failed|network request fai
 
 export const trimBase = (url: string) => url.trim().replace(/\/+$/, '');
 
-/**
- * Gemini 3 及以后的模型：官方建议温度保持默认 1.0——调低可能陷入循环、推理变差（审题这种推理任务尤其明显）。
- * 按模型名判断，兼容中转站的各种写法（gemini-3.8-flash、google/gemini-3-pro、models/gemini-3…）。
- */
-export const isGemini3Plus = (model: string) => {
-  const m = /gemini[-_ ]?(\d+)/i.exec(model || '');
-  return !!m && Number(m[1]) >= 3;
+// ------------------------------------------------------------------ 各家模型的差别
+
+/** Claude 的版本号：claude-opus-4-7 → 4.7，claude-haiku-5-5 → 5.5；不是 Claude 或认不出返回 0 */
+const claudeVersion = (model: string) => {
+  const m = /claude-(?:opus|sonnet|haiku|fable|mythos)-(\d+)(?:[-.](\d{1,2})(?!\d))?/i.exec(model);
+  return m ? Number(m[1]) + Number(m[2] || 0) / 10 : 0;
 };
-/** 实际发出去的温度：Gemini 3+ 一律 1.0，其他模型用调用方给的值 */
-export const temperatureFor = (model: string, wanted: number) => (isGemini3Plus(model) ? 1 : wanted);
+/**
+ * 不发 temperature 的模型：Claude 4.7 起、GPT-5 起和 o 系列发了就报 400，Gemini 3 起要么忽略要么建议不发。
+ * 按模型名判断，兼容中转站的各种写法（google/gemini-3-pro、models/gemini-3…）。
+ */
+export const omitsTemperature = (model: string) => {
+  const m = (model || '').toLowerCase();
+  if (/claude/.test(m)) return claudeVersion(m) >= 4.7 || /mythos/.test(m);
+  const gemini = /gemini[-_ ]?(\d+)/.exec(m);
+  if (gemini) return Number(gemini[1]) >= 3;
+  return /(?:^|[/:])(?:gpt-(?:[5-9]|\d{2})|o[1-9])/.test(m) && !/-chat/.test(m);
+};
+/** 不用特意打开就会先思考的 Claude（5 起）：思考也算进输出上限，上限太小会一个字正文都没有 */
+const thinksByDefault = (model: string) => claudeVersion(model) >= 5 || /claude-mythos/i.test(model);
+const MIN_THINKING_TOKENS = 8000;
+
+const keyOf = (s: AiSettings) => `${chatEndpoint(s)}|${s.model.trim()}`;
+/** 被截断过的接口：以后输出上限至少给这么多 */
+const capFloor = new Map<string, number>();
+const MAX_CAP = 32_000;
+/** 输出上限。Anthropic 协议必须写；OpenAI 协议平时不发，由服务端定，被截断过才发 */
+const capFor = (o: StreamOptions) =>
+  Math.max(o.maxTokens ?? 8000, o.settings.protocol !== 'anthropic' || thinksByDefault(o.settings.model) ? MIN_THINKING_TOKENS : 0, capFloor.get(keyOf(o.settings)) || 0);
+
+/** 可有可无的参数。有的接口不认，回 400：去掉再试，成了就记住 */
+type Optional = 'temperature' | 'stream_options' | 'max_tokens';
+const refused = new Map<string, Set<Optional>>();
+const refusedBy = (s: AiSettings) => {
+  if (!refused.has(keyOf(s))) refused.set(keyOf(s), new Set());
+  return refused.get(keyOf(s))!;
+};
+const optionalFor = (s: AiSettings, without: Optional[]): Optional[] => {
+  const list: Optional[] = omitsTemperature(s.model) ? [] : ['temperature'];
+  if (s.protocol !== 'anthropic') list.push('stream_options');
+  if (s.protocol !== 'anthropic' && capFloor.has(keyOf(s))) list.push('max_tokens');
+  return list.filter((k) => !refusedBy(s).has(k) && !without.includes(k));
+};
 
 /** 输出尾部的一段在最近的输出里反复出现 ≥ 3 次：模型陷入了重复循环 */
 export const looksLooping = (full: string): boolean => {
@@ -66,7 +104,10 @@ export interface StreamOptions {
   system: string;
   messages: { role: 'user' | 'assistant'; content: string }[];
   signal?: AbortSignal;
+  /** 边收边用（逐题进组、显示回答）：收到过内容就不能从头重来 */
   onText?: (delta: string, full: string) => void;
+  /** 只看进度：断了、截断了可以整段重来 */
+  onProgress?: (chars: number) => void;
   temperature?: number;
   maxTokens?: number;
   /** 首个字节最长等待（推理模型可能先思考很久） */
@@ -78,6 +119,18 @@ export interface StreamOptions {
   /** 输出字符上限（OpenAI 兼容接口没发 max_tokens，靠这个兜底） */
   maxChars?: number;
 }
+
+/** 本机和局域网地址 */
+const isPrivateHost = (h: string) => /^(localhost|127(\.\d+){3}|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|[^.]+\.local)$/i.test(h);
+/** 外网的 http 地址：Key 会明文传出去，设置页提醒 */
+export const isPlainHttp = (url: string) => {
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === 'http:' && !isPrivateHost(u.hostname);
+  } catch {
+    return false;
+  }
+};
 
 export const validateSettings = (s: AiSettings): string | null => {
   if (!s.baseUrl.trim()) return '未填写接口地址';
@@ -96,27 +149,64 @@ const parseErrorBody = (text: string) => {
   }
 };
 
+const cancelled = () => new DOMException('已取消', 'AbortError');
+
+/** 正文可能是字符串，也可能是分段的数组 */
+const textOf = (content: unknown): string => (typeof content === 'string' ? content : Array.isArray(content) ? content.map((c: { type?: string; text?: string }) => (!c?.type || /^(output_)?text$/.test(c.type) ? c?.text || '' : '')).join('') : '');
+
+/** 欠费、额度用完：等多久都没用 */
+const outOfMoney = (msg: string) => /insufficient[_ ](?:quota|balance|credit)|余额不足|欠费/i.test(msg);
+const apiError = (e: unknown): AiError => {
+  const x = (e && typeof e === 'object' ? e : { message: e }) as { message?: unknown; type?: unknown; code?: unknown };
+  const kind = `${x.type ?? ''} ${x.code ?? ''}`;
+  const code = Number(x.code) >= 400 && Number(x.code) < 600 ? Number(x.code) : 0;
+  const msg = String(x.message || '接口返回错误').slice(0, 240);
+  return new AiError(msg, code, !outOfMoney(`${kind} ${msg}`) && (/overload|rate_limit|server_error|unavailable/i.test(kind) || code === 429 || code >= 500));
+};
+
+/** 结束原因不正常：被截断、被拦下 */
+const checkFinish = (reason: unknown) => {
+  if (/^(length|max_tokens|model_context_window_exceeded)$/.test(String(reason))) throw Object.assign(new AiError('输出被截断'), { truncated: true });
+  if (/^(refusal|content_filter)$/.test(String(reason))) throw new AiError('内容被接口拦下');
+};
+
+const waitOf = (res: Response) => {
+  const h = res.headers.get('retry-after');
+  if (!h) return 0;
+  const ms = /^\d+(\.\d+)?$/.test(h.trim()) ? Number(h) * 1000 : Date.parse(h) - Date.now();
+  return Number.isFinite(ms) ? Math.min(60_000, Math.max(0, ms)) : 0;
+};
+
 /** 发送一次请求并流式读取，返回完整文本。 */
-const streamOnce = async (o: StreamOptions): Promise<string> => {
+const streamOnce = async (o: StreamOptions, send: Optional[]): Promise<string> => {
   const s = o.settings;
+  // 已经取消的不再发：事后才挂的 abort 监听不会触发
+  if (o.signal?.aborted) throw cancelled();
   const controller = new AbortController();
   let timedOut = '';
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const arm = (ms: number, why: string) => {
+  /** 开始吐字（或思考）之前按首字的时限等，之后按两段之间的间隔等 */
+  let started = false;
+  const arm = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timedOut = why;
-      controller.abort();
-    }, ms);
+    timer = setTimeout(
+      () => {
+        timedOut = started ? '输出中断（超时）' : '响应超时';
+        controller.abort();
+      },
+      started ? (o.idleTimeoutMs ?? 45_000) : (o.firstByteTimeoutMs ?? 90_000),
+    );
   };
   const onAbort = () => controller.abort();
   o.signal?.addEventListener('abort', onAbort);
-  arm(o.firstByteTimeoutMs ?? 90_000, '响应超时');
+  arm();
   const totalMs = o.totalTimeoutMs ?? 300_000;
   const total = setTimeout(() => {
     timedOut = `生成超时（${Math.round(totalMs / 60000)} 分钟）`;
     controller.abort();
   }, totalMs);
+  const anthropic = s.protocol === 'anthropic';
+  const maxTokens = capFor(o);
   const maxChars = o.maxChars ?? Math.max(24_000, (o.maxTokens ?? 8000) * 8);
   let checkedAt = 0;
   /** 输出过长或陷入重复：主动掐断（模型一直在吐字，空闲超时管不到） */
@@ -133,83 +223,101 @@ const streamOnce = async (o: StreamOptions): Promise<string> => {
     }
   };
 
-  const temperature = temperatureFor(s.model, o.temperature ?? 0.6);
-  const body =
-    s.protocol === 'anthropic'
-      ? { model: s.model.trim(), max_tokens: o.maxTokens ?? 8000, stream: true, temperature, system: o.system, messages: o.messages }
-      : { model: s.model.trim(), stream: true, temperature, messages: [{ role: 'system', content: o.system }, ...o.messages] };
+  const values: Record<Optional, unknown> = { temperature: o.temperature ?? 0.6, stream_options: { include_usage: true }, max_tokens: maxTokens };
+  const optional = Object.fromEntries(send.map((k) => [k, values[k]]));
+  const body = anthropic
+    ? { model: s.model.trim(), max_tokens: maxTokens, stream: true, ...optional, system: o.system, messages: o.messages }
+    : { model: s.model.trim(), stream: true, ...optional, messages: [{ role: 'system', content: o.system }, ...o.messages] };
 
   let full = '';
+  let finish: unknown = '';
+  const used = { input: 0, output: 0 };
+  /** 两种协议的用量字段：取最后一次报的 */
+  const meter = (u: unknown) => {
+    const x = (u || {}) as Record<string, unknown>;
+    const n = (...keys: string[]) => keys.reduce((sum, k) => sum + (Number(x[k]) || 0), 0);
+    used.input = Math.max(used.input, n('input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens') || n('prompt_tokens'));
+    used.output = Math.max(used.output, n('output_tokens') || n('completion_tokens'));
+  };
   try {
     const res = await fetch(chatEndpoint(s), { method: 'POST', headers: headers(s), body: JSON.stringify(body), signal: controller.signal });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       const msg = String(parseErrorBody(text)).slice(0, 240);
-      throw new AiError(`HTTP ${res.status}${msg ? `：${msg}` : ''}`, res.status, res.status === 429 || res.status >= 500);
+      const retryable = (res.status === 429 || res.status >= 500) && !outOfMoney(text);
+      throw Object.assign(new AiError(`HTTP ${res.status}${msg ? `：${msg}` : ''}`, res.status, retryable), { retryAfter: waitOf(res) });
     }
     const ctype = res.headers.get('content-type') || '';
     if (!ctype.includes('event-stream') || !res.body) {
       // 中转站不支持流式时会直接返回整段 JSON
       const text = await res.text();
-      let j: unknown = null;
+      let j: { error?: unknown; usage?: unknown; stop_reason?: unknown; content?: unknown; choices?: { message?: { content?: unknown }; finish_reason?: unknown }[] };
       try {
         j = JSON.parse(text);
       } catch {
-        full = text;
+        throw new AiError('接口返回的不是对话结果（地址可能有误）');
       }
-      if (j) {
-        const jj = j as { choices?: { message?: { content?: string } }[]; content?: { type: string; text?: string }[] };
-        full = jj.choices?.[0]?.message?.content || (jj.content || []).filter((c) => c.type === 'text').map((c) => c.text || '').join('') || '';
-      }
+      if (j?.error) throw apiError(j.error);
+      if (!j || typeof j !== 'object' || (!j.choices && !j.content)) throw new AiError('接口返回的不是对话结果（地址可能有误）');
+      full = textOf(j.choices?.[0]?.message?.content ?? j.content);
+      meter(j.usage);
       o.onText?.(full, full);
+      checkFinish(j.choices?.[0]?.finish_reason ?? j.stop_reason);
       return full;
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
-    arm(o.idleTimeoutMs ?? 45_000, '输出中断（超时）');
+    const onLine = (line: string) => {
+      const t = line.trim();
+      if (!t.startsWith('data:')) return;
+      const data = t.slice(5).trim();
+      if (!data || data === '[DONE]') return;
+      let evt: Record<string, unknown>;
+      try {
+        evt = JSON.parse(data);
+      } catch {
+        return;
+      }
+      if (evt.error) throw apiError(evt.error);
+      let delta = '';
+      if (anthropic) {
+        const d = (evt.delta || {}) as { type?: string; text?: string; stop_reason?: unknown };
+        if (evt.type === 'content_block_delta') {
+          started = true;
+          if (d.type === 'text_delta') delta = d.text || '';
+        } else if (evt.type === 'message_start') meter((evt.message as { usage?: unknown })?.usage);
+        else if (evt.type === 'message_delta') {
+          finish = d.stop_reason || finish;
+          meter(evt.usage);
+        }
+      } else {
+        const choice = (evt.choices as { delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown }; finish_reason?: unknown }[] | undefined)?.[0];
+        delta = textOf(choice?.delta?.content);
+        if (delta || choice?.delta?.reasoning_content || choice?.delta?.reasoning) started = true;
+        finish = choice?.finish_reason || finish;
+        meter(evt.usage);
+      }
+      if (!delta) return;
+      full += delta;
+      guard(full);
+      o.onText?.(delta, full);
+    };
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      arm(o.idleTimeoutMs ?? 45_000, '输出中断（超时）');
       buf += decoder.decode(value, { stream: true });
       const lines = buf.split(/\r?\n/);
       buf = lines.pop() || '';
-      for (const line of lines) {
-        const t = line.trim();
-        if (!t.startsWith('data:')) continue;
-        const data = t.slice(5).trim();
-        if (!data || data === '[DONE]') continue;
-        let evt: Record<string, unknown>;
-        try {
-          evt = JSON.parse(data);
-        } catch {
-          continue;
-        }
-        let delta = '';
-        if (s.protocol === 'anthropic') {
-          if (evt.type === 'content_block_delta') {
-            const d = evt.delta as { type?: string; text?: string };
-            if (d?.type === 'text_delta') delta = d.text || '';
-          } else if (evt.type === 'error') {
-            const e = evt.error as { message?: string; type?: string };
-            throw new AiError(e?.message || '接口返回错误', 0, e?.type === 'overloaded_error');
-          }
-        } else {
-          const choice = (evt.choices as { delta?: { content?: string } }[] | undefined)?.[0];
-          delta = choice?.delta?.content || '';
-          if ((evt as { error?: { message?: string } }).error) throw new AiError((evt as { error: { message?: string } }).error.message || '接口返回错误');
-        }
-        if (delta) {
-          full += delta;
-          guard(full);
-          o.onText?.(delta, full);
-        }
-      }
+      lines.forEach(onLine);
+      arm();
     }
+    // 最后一行可能没有换行
+    onLine(buf + decoder.decode());
+    checkFinish(finish);
     return full;
   } catch (e) {
-    if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
+    if (o.signal?.aborted) throw cancelled();
     if (timedOut) throw new AiError(timedOut, 0, false);
     if (e instanceof AiError) throw e;
     const msg = String((e as Error)?.message || e);
@@ -219,41 +327,86 @@ const streamOnce = async (o: StreamOptions): Promise<string> => {
     if (timer) clearTimeout(timer);
     clearTimeout(total);
     o.signal?.removeEventListener('abort', onAbort);
+    if (used.input || used.output) addUsage(used.input, used.output);
   }
 };
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener('abort', () => {
+    if (signal?.aborted) return reject(cancelled());
+    const t = setTimeout(done, ms);
+    function done() {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    }
+    function stop() {
       clearTimeout(t);
-      reject(new DOMException('已取消', 'AbortError'));
-    });
+      reject(cancelled());
+    }
+    signal?.addEventListener('abort', stop, { once: true });
   });
 
-/** 带重试的流式请求：只有在还没收到任何内容时才重试（429 退避更久）。 */
+/** 被限流的接口 → 到什么时候才能再发。同时在跑的几个请求一起等，不各自去撞 */
+const pausedUntil = new Map<string, number>();
+
+/** 带重试的流式请求：只有在还没收到任何内容时才重试（限流最多 5 次，其余最多 3 次）。 */
 export const streamChat = async (o: StreamOptions & { onRetry?: (attempt: number, waitMs: number, reason: string) => void }): Promise<string> => {
-  let last: unknown = null;
-  for (let attempt = 0; attempt <= 2; attempt++) {
+  const s = o.settings;
+  const host = chatEndpoint(s);
+  let without: Optional[] = [];
+  let cut = false;
+  for (let attempt = 0; ; ) {
     let received = false;
+    const pause = (pausedUntil.get(host) || 0) - Date.now();
+    if (pause > 0) await sleep(pause + Math.random() * 500, o.signal);
+    const send = optionalFor(s, without);
     try {
-      return await streamOnce({
-        ...o,
-        onText: (d, f) => {
-          received = true;
-          o.onText?.(d, f);
+      const text = await streamOnce(
+        {
+          ...o,
+          onText: (d, f) => {
+            received = !!o.onText;
+            o.onText?.(d, f);
+            o.onProgress?.(f.length);
+          },
         },
-      });
+        send,
+      );
+      without.forEach((k) => refusedBy(s).add(k));
+      return text;
     } catch (e) {
-      last = e;
-      if ((e as Error)?.name === 'AbortError' || received || !(e instanceof AiError) || !e.retryable || attempt === 2) break;
-      const wait = e.status === 429 ? 4000 * (attempt + 1) : 800 * 2 ** attempt;
-      o.onRetry?.(attempt + 1, wait, e.status === 429 ? '被限流（429）' : '网络或服务端异常');
-      await sleep(wait, o.signal);
+      if (!(e instanceof AiError)) throw e;
+      if (e.status === 400 || e.status === 422) {
+        // 说明里点了名就去掉那一个，没点名就都去掉
+        const named = send.filter((k) => e.message.toLowerCase().includes(k));
+        const drop = named.length ? named : send;
+        if (!drop.length) throw e;
+        without = [...without, ...drop];
+        continue;
+      }
+      if (e.truncated) {
+        capFloor.set(keyOf(s), Math.min(MAX_CAP, 2 * capFor(o)));
+        // 审题、批改这种整段读的：上限翻倍再来一次
+        if (cut || o.onText) throw e;
+        cut = true;
+        continue;
+      }
+      const limited = e.status === 429;
+      if (received || !e.retryable || attempt >= (limited ? 4 : 2)) throw e;
+      attempt++;
+      const wait = Math.max(e.retryAfter, limited ? 4000 * attempt : 800 * 2 ** (attempt - 1));
+      if (limited) pausedUntil.set(host, Math.max(pausedUntil.get(host) || 0, Date.now() + wait));
+      o.onRetry?.(attempt, wait, limited ? '被限流（429）' : '网络或服务端异常');
+      // 错开一点，免得几个请求又同时撞上去
+      await sleep(wait + (limited ? Math.random() * 1000 : 0), o.signal);
     }
   }
-  throw last;
 };
+
+/** Key、模型名、参数不对：再试也没用 */
+export const isConfigError = (e: unknown) => e instanceof AiError && [400, 401, 402, 403, 404].includes(e.status);
+/** 调用方不用自己再试：配置不对，或者 streamChat 已经重试过 */
+export const isFinalError = (e: unknown) => isConfigError(e) || (e instanceof AiError && (e.retryable || e.truncated));
 
 /** 把错误翻译成一句能看懂的话。 */
 export const explainAiError = (e: unknown): string => {

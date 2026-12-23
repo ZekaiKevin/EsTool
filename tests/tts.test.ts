@@ -147,9 +147,9 @@ test('中转站：Key 不对不换格式；三种都不通时把原因都列出�
   await assert.rejects(synthesize(R, { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl: deny }), /没有权限/);
   const nf = (async () => new Response('not found', { status: 404 })) as unknown as typeof fetch;
   await assert.rejects(synthesize(R, { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl: nf }), /三种接口格式都没成功.*Gemini 原生.*OpenAI 兼容.*OpenAI 语音/);
-  assert.equal(Math.round(decodeOpenAiAudio({ data: [{ b64_json: b64(wavOf(0.5)) }] }).seconds * 10) / 10, 0.5);
-  assert.equal(Math.round(decodeOpenAiAudio({ choices: [{ message: { content: [{ type: 'output_audio', audio: { data: b64(pcm(1)) } }] } }] }).seconds), 1);
-  assert.throws(() => decodeOpenAiAudio({ choices: [{ message: { content: '好的，我来读：Hola' } }] }), /返回了文字/);
+  assert.equal(Math.round((await decodeOpenAiAudio({ data: [{ b64_json: b64(wavOf(0.5)) }] })).seconds * 10) / 10, 0.5);
+  assert.equal(Math.round((await decodeOpenAiAudio({ choices: [{ message: { content: [{ type: 'output_audio', audio: { data: b64(pcm(1)) } }] } }] })).seconds), 1);
+  await assert.rejects(decodeOpenAiAudio({ choices: [{ message: { content: '好的，我来读：Hola' } }] }), /返回了文字/);
   await assert.rejects(synthesize({ ...R, apiKey: '' }, { turns: [{ text: 'x' }], voice: 'Kore' }), /AI 接口/);
 });
 
@@ -188,4 +188,40 @@ test('Fish Audio：走 /compat 的 OpenAI 语音接口，声线换成填的 ID�
   assert.equal(v[2], 'f1');
   assert.equal(calls[0].body.model, 'fish-audio/s2.1-pro-free');
   assert.equal(Math.round(b.seconds * 100) / 100, 2.4);
+});
+
+test('地址填成完整接口路径：去掉路径再拼，并先试路径指明的格式', async () => {
+  const at = (baseUrl: string) => ({ apiKey: 'k', model: 'gemini-3.8-flash-tts', baseUrl, rememberKey: false, via: 'own' as const, format: 'auto' as const });
+  assert.equal(ttsEndpoint(at('http://localhost:7860/v1/audio/speech'), 'openai-speech'), 'http://localhost:7860/v1/audio/speech');
+  assert.equal(ttsEndpoint(at('http://localhost:7860/v1/chat/completions'), 'openai-chat'), 'http://localhost:7860/v1/chat/completions');
+  assert.equal(ttsEndpoint(at('http://x.test/v1beta/models/gemini-3.8-flash-tts:generateContent'), 'gemini'), 'http://x.test/v1beta/models/gemini-3.8-flash-tts:generateContent');
+  const urls: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    urls.push(url);
+    return new Response(wavOf(0.8) as BodyInit, { status: 200, headers: { 'content-type': 'audio/wav' } });
+  }) as unknown as typeof fetch;
+  const a = await synthesize(at('http://localhost:7860/v1/audio/speech'), { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl });
+  assert.deepEqual(urls, ['http://localhost:7860/v1/audio/speech']);
+  assert.equal(a.format, 'openai-speech');
+});
+
+test('要 WAV 却给了 MP3：不当成裸 PCM；空录音算失败；FF FF 开头的 PCM 照常', async () => {
+  const S = { apiKey: 'k', model: 'm', baseUrl: 'https://relay.test/v1', rememberKey: false, via: 'own' as const, format: 'openai-speech' as const };
+  const say = (bytes: Uint8Array) => synthesize(S, { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl: (async () => new Response(bytes as BodyInit, { status: 200, headers: { 'content-type': 'audio/mpeg' } })) as unknown as typeof fetch });
+  const mp3 = new Uint8Array(4000);
+  mp3.set([0xff, 0xfb, 0x90, 0x64]);
+  await assert.rejects(say(mp3), /MP3/);
+  await assert.rejects(say(new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0])), /MP3/);
+  const quiet = pcm(1);
+  quiet.set([0xff, 0xff, 0xff, 0xff, 0, 0]);
+  assert.equal(Math.round((await say(quiet)).seconds), 1);
+});
+
+test('已经取消：不再发请求', async () => {
+  const c = new AbortController();
+  c.abort();
+  let n = 0;
+  const fetchImpl = (async () => (n++, new Response('', { status: 500 }))) as unknown as typeof fetch;
+  await assert.rejects(synthesize({ apiKey: 'k', model: 'm', baseUrl: 'https://relay.test/v1', rememberKey: false, via: 'own', format: 'openai-speech' }, { turns: [{ text: 'Hola' }], voice: 'Kore' }, { fetchImpl, signal: c.signal }), { name: 'AbortError' });
+  assert.equal(n, 0);
 });

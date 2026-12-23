@@ -1,7 +1,7 @@
 // 听力卷子的生命周期：开卷 → 各任务并行出题、审题、合成语音（好了的可以先做）→ 作答 → 交卷。
 // 卷子和音频存在 IndexedDB（xiyu-listen），刷新后回到听力页可以继续；没出完的任务接着出。
 import { useSyncExternalStore } from 'react';
-import { explainAiError, streamChat } from '../../lib/ai/client';
+import { explainAiError, isFinalError, streamChat } from '../../lib/ai/client';
 import { store } from '../../lib/db/store';
 import type { Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
@@ -15,7 +15,7 @@ import { idbGet, loadClip, pruneAudio, runSaver, saveClip } from '../../lib/list
 import { saveListenWrong, savedClipKeys } from '../mistakes/saved';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, limiter, verifySettingsOf } from '../grammar/engine';
 import { bank, playableOf } from '../../lib/bank/store';
-import { DEFAULT_SOURCE, byPriority, reviewOfQs, type ListenEntry, type SourcePref } from '../../lib/bank/model';
+import { DEFAULT_SOURCE, ranked, reviewOfQs, type ListenEntry, type SourcePref } from '../../lib/bank/model';
 
 export type TaskStatus = 'queued' | 'writing' | 'checking' | 'voicing' | 'ready' | 'error';
 export interface ClipState {
@@ -124,6 +124,7 @@ const verifyOnce = async (spec: TaskSpec, c: TaskContent, signal: AbortSignal): 
       if (v) return v;
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') throw e;
+      if (isFinalError(e)) break;
     }
   }
   return 'error';
@@ -141,18 +142,25 @@ const writeTask = async (runId: string, i: number, signal: AbortSignal, avoidNam
   for (let round = 0; round < ROUNDS; round++) {
     patchTask(runId, i, { status: 'writing', progress: 0 });
     const expect = (spec.play === 'each' ? spec.words[1] * spec.segments : spec.words[1]) * 14 + spec.questions * 260;
-    const text = await genGate(() =>
-      streamChat({
-        settings: store.settings.ai,
-        system: LISTEN_SYSTEM,
-        messages: [{ role: 'user', content: buildListenPrompt(spec, plan, { avoidNames: avoidNames() }) }],
-        signal,
-        temperature: GEN_TEMPERATURE,
-        maxTokens: 12000,
-        onText: (_d, full) => patchTask(runId, i, { progress: Math.min(0.95, full.length / expect) }),
-        onRetry: (n, wait, why) => patchTask(runId, i, { note: `第 ${n} 次请求${why}，${Math.round(wait / 1000)} 秒后重试…` }),
-      }),
-    );
+    let text: string;
+    try {
+      text = await genGate(() =>
+        streamChat({
+          settings: store.settings.ai,
+          system: LISTEN_SYSTEM,
+          messages: [{ role: 'user', content: buildListenPrompt(spec, plan, { avoidNames: avoidNames() }) }],
+          signal,
+          temperature: GEN_TEMPERATURE,
+          maxTokens: 12000,
+          onProgress: (n) => patchTask(runId, i, { progress: Math.min(0.95, n / expect) }),
+          onRetry: (n, wait, why) => patchTask(runId, i, { note: `第 ${n} 次请求${why}，${Math.round(wait / 1000)} 秒后重试…` }),
+        }),
+      );
+    } catch (e) {
+      // 前几轮出过能用的：用它，不整个作废
+      if ((e as Error)?.name === 'AbortError' || !best) throw e;
+      break;
+    }
     let c: TaskContent;
     try {
       c = normalizeTask(taskObject(text), spec, plan, `${spec.id}-`);
@@ -302,7 +310,7 @@ export const planListen = (o: { level: ListenLevel; accent: Accent; only?: strin
   const picks = new Map<string, ListenEntry>();
   if (src.mode !== 'ai') {
     for (const spec of specs) {
-      const hit = bank.listenPool({ level: o.level, task: spec.id, accent }, src.scope).sort(byPriority)[0];
+      const hit = ranked(bank.listenPool({ level: o.level, task: spec.id, accent }, src.scope))[0];
       if (hit) picks.set(spec.id, hit);
     }
   }

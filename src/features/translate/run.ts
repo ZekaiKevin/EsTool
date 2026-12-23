@@ -9,7 +9,7 @@ import type { CoursePrefs, Session, TransPrefs } from '../../lib/db/types';
 export type CourseStartOpts = Pick<CoursePrefs, 'scope' | 'order' | 'grade' | 'count'> & { sel: CourseSel[] };
 import { newId } from '../../app/session';
 import { idbDelete, idbGet, idbPut } from '../../lib/listen/storage';
-import { GEN_SYSTEM, GRADE_SYSTEM, buildGenPrompt, buildGradePrompt, parseGenObject, parseGrade } from '../../lib/translate/prompt';
+import { GEN_SYSTEM, GRADE_SYSTEM, buildGenPrompt, buildGradePrompt, contradicts, parseGenObject, parseGrade } from '../../lib/translate/prompt';
 import { DIR_LABEL, PASS, avgOf, type TransDir, type TransGrade, type TransItem, type TransResult, type TransSentence } from '../../lib/translate/model';
 import { loadBank, markUsed, pickCorpusSentences, sourceOf } from '../../lib/translate/bank';
 import { booksOf, courseLabel, courseTitle, pickCourse, toSentence, type CourseSel } from '../../lib/translate/course';
@@ -112,6 +112,14 @@ const lastObject = (text: string, key: string): Record<string, unknown> | null =
   return (hit[hit.length - 1] as Record<string, unknown>) || null;
 };
 
+const wordsOf = (s: string) => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g));
+/** 模型抄回来的原句是不是这一句（允许改几个词） */
+const sameSentence = (a: string, b: string) => {
+  const x = wordsOf(a);
+  const y = wordsOf(b);
+  return [...x].filter((w) => y.has(w)).length / Math.max(x.size, y.size, 1) >= 0.7;
+};
+
 const genAI = async (id: string, dir: TransDir, n: number, given: { text: string; source?: TransSentence['source'] }[] | null, exclude: Set<string>, signal: AbortSignal) => {
   const p = run!.prefs;
   let got = 0;
@@ -120,9 +128,9 @@ const genAI = async (id: string, dir: TransDir, n: number, given: { text: string
     const need = n - got;
     const giv = given ? given.filter((g) => !doneGiven.has(g.text)).slice(0, need) : null;
     if (given && !giv?.length) break;
-    const parser = new JsonObjectStream();
-    let k = 0;
-    await streamChat({
+    const parser = new JsonObjectStream('src');
+    const before = got;
+    const broke: unknown = await streamChat({
       settings: store.settings.ai,
       system: GEN_SYSTEM,
       messages: [{ role: 'user', content: buildGenPrompt({ dir, level: p.level, n: need, topics: p.topics, avoid: [...exclude].slice(-12).map((x) => x.split(':').slice(1).join(':')), given: giv?.map((g) => g.text) }) }],
@@ -133,9 +141,9 @@ const genAI = async (id: string, dir: TransDir, n: number, given: { text: string
       onText: (delta) => {
         if (run?.id !== id) return;
         for (const obj of parser.push(delta)) {
-          const idx = k++;
           if (!obj || typeof obj !== 'object' || !('ref' in (obj as object))) continue;
-          const g = giv?.[idx];
+          // 按原句对应，不按顺序：漏译一句时后面的不会错位
+          const g = giv?.find((x) => !doneGiven.has(x.text) && sameSentence(x.text, String((obj as { src?: unknown }).src || '')));
           if (giv && !g) continue;
           // 真实句子：原句以挑出来的为准（模型可能改动）
           const s = parseGenObject(g ? { ...(obj as object), src: g.text } : obj, dir, p.level, g ? 'corpus' : 'ai');
@@ -151,7 +159,12 @@ const genAI = async (id: string, dir: TransDir, n: number, given: { text: string
           else add();
         }
       },
-    });
+    }).then(
+      () => null,
+      (e) => e,
+    );
+    // 断流、截断：出过句子就再补一轮，没出过就报错
+    if (broke && ((broke as Error).name === 'AbortError' || got === before || round === 1)) throw broke;
   }
   return got;
 };
@@ -276,6 +289,7 @@ export const gradeTrans = async (i: number) => {
       });
       if (run?.id !== id) return;
       const grade = parseGrade(lastObject(text, 'points'), it.s, it.answer);
+      if (grade && attempt === 0 && contradicts(grade, it.answer)) continue;
       if (grade) return animate('grade', () => patchItem(id, i, { grade, state: 'graded' }));
     } catch (e) {
       if (run?.id !== id) return;

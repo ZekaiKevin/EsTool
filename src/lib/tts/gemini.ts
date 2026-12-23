@@ -51,7 +51,14 @@ export class TtsError extends Error {
   }
 }
 
-const baseOf = (s: Pick<TtsSettings, 'baseUrl'>) => (s.baseUrl.trim() || DEFAULT_TTS_BASE).replace(/\/+$/, '');
+/** 地址里带完整接口路径（…/chat/completions、…/audio/speech、…:generateContent）时去掉，只留到根 */
+const ENDPOINT_TAIL = /\/(chat\/completions|audio\/speech|messages|(?:(?:v1beta|v1)\/)?models\/[^/]+:generateContent)$/i;
+const baseOf = (s: Pick<TtsSettings, 'baseUrl'>) => (s.baseUrl.trim() || DEFAULT_TTS_BASE).replace(/\/+$/, '').replace(ENDPOINT_TAIL, '');
+/** 填的地址本身指明了接口格式：自动识别时先试它 */
+const formatHint = (s: Pick<TtsSettings, 'baseUrl'>): TtsFormat | null => {
+  const u = s.baseUrl.trim().replace(/\/+$/, '');
+  return /\/audio\/speech$/i.test(u) ? 'openai-speech' : /:generateContent$/i.test(u) ? 'gemini' : null;
+};
 const isGoogle = (base: string) => /googleapis\.com/i.test(base);
 export const isFish = (base: string) => /(^|\/\/|\.)fish\.audio(\/|:|$)/i.test(base);
 export const FISH_MODEL = 'fish-audio/s2.1-pro';
@@ -185,6 +192,7 @@ const explainStatus = (status: number, msg: string): TtsError => {
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('已取消', 'AbortError'));
     const t = setTimeout(resolve, ms);
     signal?.addEventListener('abort', () => {
       clearTimeout(t);
@@ -224,10 +232,33 @@ const bytesToAudio = (bytes: Uint8Array, rate = 24000): TtsAudio => {
   return { wav, ...wavInfo(wav) };
 };
 
+/** 压缩音频的文件头。裸 PCM 也可能以 FF FF 开头，MP3 要连帧头的层、码率一起看 */
+const compressedKind = (b: Uint8Array): string => {
+  if (b.length < 12) return '';
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
+  if (ascii(0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe6) === 0xe2 && b[2] >> 4 > 0 && b[2] >> 4 < 15)) return 'MP3';
+  if (ascii(0, 4) === 'OggS') return 'Ogg';
+  if (ascii(0, 4) === 'fLaC') return 'FLAC';
+  return ascii(4, 8) === 'ftyp' ? 'M4A' : '';
+};
+
+/** 要的是 WAV，有的接口照样给 MP3：在浏览器里解成 WAV，不能当裸 PCM 存（放出来是噪音） */
+const toAudio = async (bytes: Uint8Array, rate?: number): Promise<TtsAudio> => {
+  const kind = compressedKind(bytes);
+  if (!kind) return bytesToAudio(bytes, rate);
+  if (typeof OfflineAudioContext === 'undefined') throw new TtsError(`接口返回的是 ${kind}，此浏览器无法转换`);
+  try {
+    const buf = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(bytes.slice().buffer);
+    const pcm = Int16Array.from(buf.getChannelData(0), (x) => Math.max(-1, Math.min(1, x)) * 0x7fff);
+    return bytesToAudio(pcmToWav(new Uint8Array(pcm.buffer), buf.sampleRate));
+  } catch {
+    throw new TtsError(`接口返回的 ${kind} 无法解码`);
+  }
+};
+
 /** OpenAI 兼容接口的回复里找音频 base64（各家中转站放的位置不一样） */
-export const decodeOpenAiAudio = (json: unknown): TtsAudio => {
+const openAiBytes = (json: unknown): { bytes: Uint8Array; rate: number } => {
   const j = json as Record<string, any>;
-  if (Array.isArray(j?.candidates)) return decodeTtsResponse(j);
   const msg = j?.choices?.[0]?.message;
   const parts: any[] = Array.isArray(msg?.content) ? msg.content : [];
   const b64: unknown =
@@ -244,10 +275,16 @@ export const decodeOpenAiAudio = (json: unknown): TtsAudio => {
     throw new TtsError(j?.error?.message ? `未返回语音（${String(j.error.message).slice(0, 120)}）` : '未返回语音');
   }
   const rate = Number(/rate=(\d+)/i.exec(String(msg?.audio?.format || j?.mime_type || ''))?.[1]) || 24000;
-  return bytesToAudio(b64ToBytes(b64.replace(/^data:[^,]+,/, '')), rate);
+  return { bytes: b64ToBytes(b64.replace(/^data:[^,]+,/, '')), rate };
+};
+export const decodeOpenAiAudio = async (json: unknown): Promise<TtsAudio> => {
+  if (Array.isArray((json as { candidates?: unknown })?.candidates)) return decodeTtsResponse(json);
+  const { bytes, rate } = openAiBytes(json);
+  return toAudio(bytes, rate);
 };
 
 const post = async (s: TtsSettings, fmt: TtsFormat, body: unknown, o: SynthOptions): Promise<TtsAudio> => {
+  if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   o.signal?.addEventListener('abort', onAbort);
@@ -277,7 +314,7 @@ const post = async (s: TtsSettings, fmt: TtsFormat, body: unknown, o: SynthOptio
     }
     if (fmt === 'openai-speech' && !/json/i.test(ct) && !isJsonBytes(buf)) {
       if (!buf.length) throw new TtsError('未返回语音');
-      return bytesToAudio(buf);
+      return await toAudio(buf);
     }
     let json: unknown;
     try {
@@ -285,7 +322,7 @@ const post = async (s: TtsSettings, fmt: TtsFormat, body: unknown, o: SynthOptio
     } catch {
       throw new TtsError('接口返回的不是 JSON', 0, true);
     }
-    return fmt === 'gemini' ? decodeTtsResponse(json) : decodeOpenAiAudio(json);
+    return fmt === 'gemini' ? decodeTtsResponse(json) : await decodeOpenAiAudio(json);
   } catch (e) {
     if (o.signal?.aborted) throw new DOMException('已取消', 'AbortError');
     if (timedOut) throw new TtsError('合成超时', 0, true);
@@ -424,11 +461,13 @@ const synthFormat = async (s: TtsSettings, fmt: TtsFormat, req: TtsRequest, o: S
 export const synthesize = async (s: TtsSettings, req: TtsRequest, o: SynthOptions = {}): Promise<TtsAudio> => {
   if (!s.apiKey.trim()) throw new TtsError(s.via === 'own' ? '未填写语音接口的 Key' : '未配置 AI 接口');
   const pinned = s.format && s.format !== 'auto' ? s.format : null;
-  const order: TtsFormat[] = pinned ? [pinned] : isGoogle(baseOf(s)) ? ['gemini'] : isFish(baseOf(s)) ? ['openai-speech'] : [...new Set([s.detected || 'gemini', 'gemini', 'openai-chat', 'openai-speech'] as TtsFormat[])];
+  const order: TtsFormat[] = pinned ? [pinned] : isGoogle(baseOf(s)) ? ['gemini'] : isFish(baseOf(s)) ? ['openai-speech'] : [...new Set([formatHint(s) || s.detected || 'gemini', 'gemini', 'openai-chat', 'openai-speech'] as TtsFormat[])];
   const errs: string[] = [];
   for (const f of order) {
     try {
       const a = await synthFormat(s, f, req, o, order.length > 1 && f !== s.detected);
+      // 0.1 秒都不到：回了个空文件
+      if (a.seconds < 0.1) throw new TtsError('返回的语音是空的', 0, true);
       if (!pinned && order.length > 1) o.onFormat?.(f);
       return { ...a, format: f };
     } catch (e) {

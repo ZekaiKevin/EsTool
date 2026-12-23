@@ -4,7 +4,7 @@
 //         3 次都有分歧时用分歧最少的一篇，分歧的空两种答案都给分（disputed）
 // 一次只有一套卷子；存在 IndexedDB 里（runs 表，键 exam），离开作答页或刷新都不会丢，回到“模拟考试”可以继续。
 import { useSyncExternalStore } from 'react';
-import { explainAiError, streamChat } from '../../lib/ai/client';
+import { explainAiError, isFinalError, streamChat } from '../../lib/ai/client';
 import { JsonObjectStream, splitThinking } from '../../lib/ai/questions';
 import { passageSlots, planSlots } from '../../lib/ai/scheduler';
 import { normalizePassage, restoresOriginal } from '../../lib/ai/item';
@@ -20,7 +20,7 @@ import type { AiSettings, Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
 import { idbGet, runSaver } from '../../lib/listen/storage';
 import { bank } from '../../lib/bank/store';
-import { DEFAULT_SOURCE, bankId, byPriority, type SourcePref } from '../../lib/bank/model';
+import { DEFAULT_SOURCE, bankId, ranked, type SourcePref } from '../../lib/bank/model';
 import { shuffle } from '../../lib/spanish/text';
 import { finalGrammarItems } from '../../lib/ai/finalExam';
 import type { FinalGrammarEntry } from '../../lib/bank/model';
@@ -183,6 +183,8 @@ export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: bo
     if (!open.length) return patchSection(si, fromBank.length >= sec.count ? { status: 'done' } : { status: fromBank.length ? 'partial' : 'error', note: `题库只有 ${fromBank.length} 题` });
     const corpus = cloneCorpus();
     fromBank.forEach((it) => corpus.addItem(it));
+    let unverified = '';
+    const noteOf = (s: string) => [s, unverified && `未复核：${unverified}`].filter(Boolean).join('；');
     try {
       await generateSlots(
         {
@@ -204,18 +206,19 @@ export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: bo
           onVerified: (item) => patchSection(si, (s) => ({ items: item ? [...s.items, item].slice(0, sec.count) : s.items, pending: Math.max(0, s.pending - 1) })),
           onReject: reject,
           onNote: (note) => patchSection(si, { note }),
+          onVerifierDown: (why) => (unverified = why),
         },
       );
       const got = exam && alive() ? exam.sections[si].items.length : 0;
       patchSection(si, {
         status: got >= sec.count ? 'done' : got ? 'partial' : 'error',
         pending: 0,
-        note: got >= sec.count ? '' : got ? `只生成了 ${got} 题` : 'AI 没有返回可用的题目',
+        note: noteOf(got >= sec.count ? '' : got ? `只生成了 ${got} 题` : 'AI 没有返回可用的题目'),
       });
     } catch (e) {
       if (!alive()) return;
       const got = exam!.sections[si].items.length;
-      patchSection(si, { status: got ? 'partial' : 'error', pending: 0, note: got ? `只生成了 ${got} 题` : explainAiError(e) });
+      patchSection(si, { status: got ? 'partial' : 'error', pending: 0, note: got ? noteOf(`只生成了 ${got} 题`) : explainAiError(e) });
     }
   };
 
@@ -241,10 +244,7 @@ export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: bo
         return { passages, status: passages.every(Boolean) ? 'done' : s.status, note: passages.every(Boolean) ? '' : s.note };
       });
     if (src.mode !== 'ai') {
-      const hit = bank
-        .passagePool({ paper, section: sec.id, size, corpus: opts.source === 'corpus' }, src.scope)
-        .filter((e) => !takenPassages.has(e.id))
-        .sort(byPriority)[0];
+      const hit = ranked(bank.passagePool({ paper, section: sec.id, size, corpus: opts.source === 'corpus' }, src.scope).filter((e) => !takenPassages.has(e.id)))[0];
       if (hit) {
         takenPassages.add(hit.id);
         corpus.add(hit.passage.text, hit.passage.gaps.flatMap((g) => [g.answer, ...g.alts, ...(g.options || [])]));
@@ -385,6 +385,7 @@ export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: bo
         return parsePassageVerify(vt, p);
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return 'aborted';
+        if (isFinalError(e)) break;
       }
     }
     return 'error';

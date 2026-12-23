@@ -1,7 +1,7 @@
 // 阅读卷子的生命周期：开卷 → 各任务并行出题（优先用语料库里的真实文章）→ 审题 + 盲做 → 作答 → 交卷。
 // 卷子存在 IndexedDB（和听力共用 xiyu-listen 的 runs 表，键 read-current），刷新后能继续。
 import { useSyncExternalStore } from 'react';
-import { explainAiError, streamChat } from '../../lib/ai/client';
+import { explainAiError, isFinalError, streamChat } from '../../lib/ai/client';
 import { store } from '../../lib/db/store';
 import type { Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
@@ -14,7 +14,7 @@ import { idbGet, runSaver } from '../../lib/listen/storage';
 import { saveReadWrong } from '../mistakes/saved';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, limiter, verifySettingsOf } from '../grammar/engine';
 import { bank } from '../../lib/bank/store';
-import { DEFAULT_SOURCE, byPriority, reviewOfQs, type ReadEntry, type SourcePref } from '../../lib/bank/model';
+import { DEFAULT_SOURCE, ranked, reviewOfQs, type ReadEntry, type SourcePref } from '../../lib/bank/model';
 
 export type RStatus = 'queued' | 'writing' | 'checking' | 'ready' | 'error';
 export interface RTask {
@@ -84,7 +84,7 @@ export const readConfigError = () => {
 const gate = limiter(3);
 const ROUNDS = 3;
 
-const ask = (system: string, content: string, signal: AbortSignal, temperature: number, verify = false, onText?: (full: string) => void) => {
+const ask = (system: string, content: string, signal: AbortSignal, temperature: number, verify = false, onProgress?: (chars: number) => void) => {
   const g = store.settings.grammar as { verifyModel?: string };
   return gate(() =>
     streamChat({
@@ -94,7 +94,7 @@ const ask = (system: string, content: string, signal: AbortSignal, temperature: 
       signal,
       temperature,
       maxTokens: 12000,
-      onText: onText ? (_d, full) => onText(full) : undefined,
+      onProgress,
     }),
   );
 };
@@ -126,9 +126,16 @@ const writeTask = async (runId: string, i: number, signal: AbortSignal) => {
 
   for (let round = 0; round < ROUNDS; round++) {
     patchTask(runId, i, { status: 'writing', progress: 0 });
-    const text = await ask(READ_SYSTEM, buildReadPrompt({ spec, article: given ? { text: given.text, title: given.title } : undefined, topics: [...spec.topics].sort(() => Math.random() - 0.5).slice(0, spec.texts > 3 ? 3 : 1) }), signal, GEN_TEMPERATURE, false, (full) =>
-      patchTask(runId, i, { progress: Math.min(0.95, full.length / expect) }),
-    );
+    let text: string;
+    try {
+      text = await ask(READ_SYSTEM, buildReadPrompt({ spec, article: given ? { text: given.text, title: given.title } : undefined, topics: [...spec.topics].sort(() => Math.random() - 0.5).slice(0, spec.texts > 3 ? 3 : 1) }), signal, GEN_TEMPERATURE, false, (n) =>
+        patchTask(runId, i, { progress: Math.min(0.95, n / expect) }),
+      );
+    } catch (e) {
+      // 前几轮出过能用的：用它，不整个作废
+      if ((e as Error)?.name === 'AbortError' || !best) throw e;
+      break;
+    }
     let c: ReadContent;
     try {
       c = normalizeRead(readObject(text), spec, given, `${spec.id}-`);
@@ -159,6 +166,7 @@ const writeTask = async (runId: string, i: number, signal: AbortSignal) => {
         v = parseReadVerify(await ask(READ_VERIFY_SYSTEM, buildReadVerifyPrompt(spec, c), signal, VERIFY_TEMPERATURE, true), c);
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') throw e;
+        if (isFinalError(e)) break;
       }
     }
     if (!v) return { c, unverified: true };
@@ -224,10 +232,7 @@ export const planRead = (o: { paper: ReadPaper; only?: string[]; source?: Source
   if (src.mode !== 'ai') {
     const usedArticles = new Set<string>();
     for (const spec of specs) {
-      const hit = bank
-        .readPool({ paper: o.paper, task: spec.id }, src.scope)
-        .filter((e) => !e.content.articleId || !usedArticles.has(e.content.articleId))
-        .sort(byPriority)[0];
+      const hit = ranked(bank.readPool({ paper: o.paper, task: spec.id }, src.scope).filter((e) => !e.content.articleId || !usedArticles.has(e.content.articleId)))[0];
       if (!hit) continue;
       picks.set(spec.id, hit);
       if (hit.content.articleId) usedArticles.add(hit.content.articleId);

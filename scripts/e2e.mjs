@@ -293,18 +293,17 @@ const run = async () => {
 
   // ---------------------------------------------------------- 旧数据迁移
   log('写入旧版 localStorage 数据并首次打开');
-  await page.goto(url);
-  await page.waitForSelector('text=Buen');
-  await S(async () => {
-    indexedDB.deleteDatabase('xiyu-assistant');
-    indexedDB.deleteDatabase('xiyu-bank');
-    localStorage.clear();
+  // 用空白页写：软件开着时删库，它会把内存里的数据写回去
+  const blank = path.join(shots, 'blank.html');
+  fs.writeFileSync(blank, '<!doctype html>');
+  await page.goto(pathToFileURL(blank).href);
+  await S(() => {
     localStorage.setItem('vocab_mistakes_default', JSON.stringify({ despertarse: 3, vestirse: { count: 2, lastWrong: 1700000000000 }, examen: 1 }));
     localStorage.setItem('verb_mistakes_v3', JSON.stringify({ 'default::advertir::subjunctive::3': { count: 2, lastWrong: 1700000001000 } }));
     localStorage.setItem('ai_mistakes_介词辨析', JSON.stringify([{ q: { type: 'fill', topic: '介词辨析', text: 'Pienso ___ ti todos los días.', answer: 'en', hint: '', expl: 'pensar en alguien：想念某人。', trans: '' }, count: 1, lastWrong: 5, lastInput: 'a' }]));
     localStorage.setItem('app_sound', 'false');
   });
-  await page.reload();
+  await page.goto(url);
   await page.waitForSelector('text=/已迁移旧版数据/');
   const migrated = await S(() => ({ cards: window.__xiyu.store.cards.size, ai: window.__xiyu.store.aiMistakes.size }));
   assert(migrated.cards === 4 && migrated.ai === 1, `迁移结果不对：${JSON.stringify(migrated)}`);
@@ -565,13 +564,13 @@ const run = async () => {
   await page.getByRole('radio', { name: '专项练习' }).click();
   await page.waitForSelector('text=开始出题');
   await page.getByPlaceholder('https://api.example.com/v1').fill('https://mock.test/v1');
-  await page.getByPlaceholder('例如 deepseek-chat').fill('mock-modle');
+  await page.getByPlaceholder('例如 deepseek-flash').fill('mock-modle');
   await page.getByPlaceholder('sk-…').fill('sk-test-123');
   // 模型名写错：404 → 自动核对模型列表 → 给出相近的名字，点一下替换
   await page.getByRole('button', { name: '测试连接' }).click();
   await page.waitForSelector('text=/模型列表里没有「mock-modle」/');
   await page.locator('[aria-label="相近的模型"] button', { hasText: 'mock-model' }).click();
-  assert((await page.getByPlaceholder('例如 deepseek-chat').inputValue()) === 'mock-model', '点建议后模型名没换');
+  assert((await page.getByPlaceholder('例如 deepseek-flash').inputValue()) === 'mock-model', '点建议后模型名没换');
   await page.getByRole('button', { name: '测试连接' }).click();
   await page.waitForSelector('text=连接成功');
   await page.getByRole('button', { name: '从接口读取列表' }).click();

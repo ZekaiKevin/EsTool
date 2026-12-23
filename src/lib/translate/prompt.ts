@@ -1,4 +1,5 @@
 // 句子翻译：出题、批改的提示词和结果解析（纯函数）。
+import { isYes, readScore } from '../ai/reply';
 import { DIR_LABEL, sentenceId, type TransDir, type TransGrade, type TransLevel, type TransPoint, type TransSentence } from './model';
 
 export const GEN_MARKER = '【翻译出题】';
@@ -112,6 +113,14 @@ ${s.points.map((p, i) => `${i + 1}. ${p.k}`).join('\n')}
 {"points":[{"ok":true,"note":"…"}],"errors":[{"wrong":"…","right":"…","why":"…"}],"corrected":"…","score":0,"comment":"…"}`;
 };
 
+const bare = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
 /** 批改结果 → TransGrade；分数受要点约束：每漏一个要点上限降 2 分 */
 export const parseGrade = (raw: unknown, s: TransSentence, answer: string): TransGrade | null => {
   if (!raw || typeof raw !== 'object') return null;
@@ -120,16 +129,19 @@ export const parseGrade = (raw: unknown, s: TransSentence, answer: string): Tran
   if (pts.length < s.points.length) return null;
   const points = s.points.map((_, i) => {
     const p = (pts[i] || {}) as Record<string, unknown>;
-    return { ok: p.ok === true, note: str(p.note) };
+    return { ok: isYes(p.ok), note: str(p.note) };
   });
+  // 指出的错误要真的在学生的译文里（西语有得比；中文多是描述，不比）
+  const written = bare(answer);
+  const invented = (wrong: string) => s.dir === 'zh-es' && /[a-z]{2}/i.test(wrong) && !/[\u4e00-\u9fff]/.test(wrong) && !wrong.split(/…|\.{3}/).every((part) => written.includes(bare(part)));
   const errors = (Array.isArray(r.errors) ? r.errors : [])
     .map((e) => (e && typeof e === 'object' ? { wrong: str((e as Record<string, unknown>).wrong), right: str((e as Record<string, unknown>).right), why: str((e as Record<string, unknown>).why) } : null))
-    .filter((e): e is { wrong: string; right: string; why: string } => !!e && (!!e.wrong || !!e.right));
-  let score = Number(r.score);
-  if (!Number.isFinite(score)) return null;
+    .filter((e): e is { wrong: string; right: string; why: string } => !!e && (!!e.wrong || !!e.right) && e.wrong !== e.right && !invented(e.wrong));
+  let score = readScore(r.score, 10);
+  if (score == null) return null;
   const missed = points.filter((p) => !p.ok).length;
   const cap = Math.max(0, 10 - 2 * missed);
-  score = Math.max(0, Math.min(cap, score));
+  score = Math.min(cap, score);
   if (!answer.trim()) score = 0;
   score = Math.round(score * 2) / 2;
   const g: TransGrade = { score, points, errors, corrected: str(r.corrected) || answer, comment: str(r.comment) };
@@ -141,3 +153,6 @@ export const parseGrade = (raw: unknown, s: TransSentence, answer: string): Tran
   }
   return g;
 };
+
+/** 分数和批语对不上：挑不出错却给低分，或者一字没改却不及格。再批一次 */
+export const contradicts = (g: TransGrade, answer: string) => (!g.errors.length && g.points.every((p) => p.ok) && g.score < 8) || (g.score < 6 && !!answer.trim() && g.corrected.trim() === answer.trim());

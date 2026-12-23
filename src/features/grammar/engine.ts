@@ -1,6 +1,6 @@
 // 单题出题引擎：一组出题位 → 流式生成 → 程序过滤 → 审题 → 作废补题（最多 3 轮）。
 // 专项练习（run.ts）和模拟考试（exam.ts）的单选部分共用。题怎么进组、进度怎么显示由调用方的 hooks 决定。
-import { streamChat } from '../../lib/ai/client';
+import { explainAiError, isConfigError, isFinalError, streamChat } from '../../lib/ai/client';
 import { JsonObjectStream } from '../../lib/ai/questions';
 import { reseedSlot } from '../../lib/ai/scheduler';
 import { SKILLS } from '../../lib/ai/skills';
@@ -12,11 +12,7 @@ import { store } from '../../lib/db/store';
 import { bank } from '../../lib/bank/store';
 import type { AiSettings } from '../../lib/db/types';
 
-/**
- * 温度：出题要有变化，审题要稳定。
- * 只对 Gemini 2.x、DeepSeek、Claude 等模型生效；Gemini 3 及以后由 client.ts 统一改成官方建议的 1.0
- * （调低温度会让 Gemini 3 陷入循环、推理变差），审题的稳定性靠模型自己的推理。
- */
+/** 温度：出题要有变化，审题要稳定。新模型不收这个参数（client.ts 按模型名决定发不发），稳定性靠模型自己的推理。 */
 export const GEN_TEMPERATURE = 0.8;
 export const VERIFY_TEMPERATURE = 0.1;
 
@@ -89,6 +85,8 @@ export interface GenHooks {
   onVerified: (item: Item | null) => void;
   onReject: (code: RejectCode) => void;
   onNote: (note: string) => void;
+  /** 复核模型用不了：这一组剩下的题不再复核 */
+  onVerifierDown: (why: string) => void;
 }
 
 /**
@@ -100,6 +98,10 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
   const keyOf = (it: Item) => it.id.toLowerCase();
   const verifyGate = limiter(3);
   let failedVerify = 0;
+  /** 复核接口：一开始就说 Key、模型名不对，或者连着 3 题请求失败，就不再发 */
+  let verifierDown = false;
+  let verifierOk = false;
+  let verifierFails = 0;
   /** 出好的题都存进题库（不管这一组最后用没用上） */
   const archive = (item: Item) => bank.addGrammar(item, { model: settings.model, verifier: job.verify ? verifySettings.model : undefined });
 
@@ -107,9 +109,9 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
   const verifyItem = (item: Item, slotState: { filled: boolean }) =>
     verifyGate(async () => {
       if (signal.aborted) return;
-      let accepted: Item | null = null;
-      // 审题请求本身出错（网络、服务端）时再试一次；两次都出错才放行，并标记“未审”（界面上看得到）
-      for (let attempt = 0; attempt < 2; attempt++) {
+      let accepted: Item | null = verifierDown ? { ...item, verified: false } : null;
+      // 审题请求本身出错时再试一次；仍出错就放行，并标记“未审”（界面上看得到）
+      for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
         try {
           const text = await streamChat({
             settings: verifySettings,
@@ -120,6 +122,8 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
             // 推理模型会先输出思考过程，留足余量，免得 JSON 被截断而误判不通过
             maxTokens: 2400,
           });
+          verifierOk = true;
+          verifierFails = 0;
           const res = parseVerify(text, item);
           if (res.pass) accepted = { ...item, verified: true };
           else {
@@ -129,7 +133,12 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
           break;
         } catch (e) {
           if ((e as Error)?.name === 'AbortError') return;
-          if (attempt === 1) accepted = { ...item, verified: false };
+          if (attempt === 0 && !isFinalError(e)) continue;
+          accepted = { ...item, verified: false };
+          if (!verifierDown && ((isConfigError(e) && !verifierOk) || ++verifierFails >= 3)) {
+            verifierDown = true;
+            if (hooks.alive()) hooks.onVerifierDown(explainAiError(e));
+          }
         }
       }
       if (accepted) archive(accepted);
@@ -146,12 +155,13 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
     if (!need.length) break;
     // 重出的位换一组场景和名词，免得模型写出同一道题
     const asked = round === 0 ? need : need.map((s) => (job.variants || s.ref ? s : reseedSlot(s, level)));
-    const parser = new JsonObjectStream();
+    const parser = new JsonObjectStream('slot');
     const taken = new Set<number>();
     const checks: Promise<void>[] = [];
     let produced = 0;
+    let seq = 0;
     failedVerify = 0;
-    await streamChat({
+    const broke: unknown = await streamChat({
       settings,
       system: GEN_SYSTEM,
       messages: [{ role: 'user', content: buildGenPrompt(asked, level, avoid.slice(-40), { brainstorm: job.brainstorm }) }],
@@ -164,7 +174,9 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
         const add: Item[] = [];
         let pendingAdd = 0;
         for (const obj of parser.push(delta)) {
-          const n = Number((obj as { slot?: unknown })?.slot);
+          // 模型没写题号时按顺序对
+          seq++;
+          const n = Number((obj as { slot?: unknown })?.slot ?? seq);
           if (!Number.isInteger(n) || n < 1 || n > need.length || taken.has(n)) continue;
           const slot = need[n - 1];
           taken.add(n);
@@ -202,10 +214,16 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
         }
         if (add.length || pendingAdd) hooks.onStream(add, pendingAdd);
       },
-    });
+    }).then(
+      () => null,
+      (e) => e,
+    );
+    if ((broke as Error)?.name === 'AbortError') throw broke;
+    // 断流、截断：先等在途的复核，已经出过题就进下一轮补缺
     await Promise.all(checks);
     if (!hooks.alive()) break;
-    if (produced === 0) break;
+    if (broke && (produced === 0 || round === 2)) throw broke;
+    if (produced === 0 && round > 0) break;
     const missing = open.filter((s) => !state.get(s)!.filled).length;
     if (missing && round < 2) hooks.onNote(failedVerify ? `${failedVerify} 题未通过复核，正在重新生成` : `还差 ${missing} 题，正在生成`);
   }

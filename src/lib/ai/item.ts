@@ -21,7 +21,7 @@ const BLANK = /___/g;
 export const countBlanks = (text: string): number => (text.match(BLANK) || []).length;
 
 // 不收 nada / ninguno / ninguna：它们本身就是常考的答案（No tengo ___ problema → ningún）
-const NO_FILL = new Set(['-', '—', '–', '－', '不填', '无', '不用填', '无需填写', '空', 'ø', '∅']);
+const NO_FILL = new Set(['-', '—', '–', '－', '（不填）', '(不填)', '不填', '无', '不用填', '无需填写', '空', 'ø', '∅']);
 /** 介词题“不填”的各种写法统一成 "-" */
 export const normNoFill = (value: unknown): string => {
   const raw = normField(value);

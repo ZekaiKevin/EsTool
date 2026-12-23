@@ -6,6 +6,7 @@ import type { Accent, ListenLevel, TaskContent } from '../listen/model';
 import type { ReadContent, ReadPaper } from '../read/model';
 import type { CourseRefFrom, TransSentence } from '../translate/model';
 import type { FinalContent } from '../final/model';
+import { shuffle } from '../spanish/text';
 
 export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans' | 'final' | 'fgram' | 'course';
 /** ai = AI 生成；article = 真实文章（挖空 / 取句）；book = 课本原句；import = 导入的句库 */
@@ -48,6 +49,8 @@ interface BaseEntry {
   flagReason?: string;
   /** 从以前的记录补进来的 */
   old?: boolean;
+  /** 题目内容的版本：导入的文件比这个新，就换成文件里的内容 */
+  rev?: number;
 }
 
 export interface GrammarEntry extends BaseEntry {
@@ -229,9 +232,12 @@ export const byPriority = (a: BankEntry, b: BankEntry) => {
   return x - y || s - t;
 };
 
+/** 按优先级排好。同一档、同时入库的（整份导入的题库）随机排，不按编号 */
+export const ranked = <T extends BankEntry>(list: T[]): T[] => shuffle([...list]).sort(byPriority);
+
 /** 按优先级排好，再在同一档里轮着取不同的“组”（语法：考点|触发结构），免得一组题全是同一个考点 */
 export const spread = <T extends BankEntry>(list: T[], groupOf: (e: T) => string, n: number): T[] => {
-  const sorted = [...list].sort(byPriority);
+  const sorted = ranked(list);
   const out: T[] = [];
   const used = new Set<T>();
   while (out.length < n && used.size < sorted.length) {

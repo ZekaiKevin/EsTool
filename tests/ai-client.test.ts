@@ -117,20 +117,166 @@ test('私教回复里的推理块被分开显示；提示词要求逐行 JSON �
   assert.match(prompt, /Ya ___ visto/);
 });
 
-test('温度：Gemini 3 及以后一律 1.0，其他模型按调用方给的值', async () => {
-  const { temperatureFor, isGemini3Plus } = await import('../src/lib/ai/client');
-  for (const m of ['gemini-3.8-flash', 'google/gemini-3-pro-preview', 'models/gemini-3.1-flash-lite', 'Gemini 3 Flash']) assert.equal(temperatureFor(m, 0.1), 1, m);
-  for (const m of ['gemini-2.5-flash', 'deepseek-chat', 'claude-sonnet-4-5', 'gpt-4o']) assert.equal(temperatureFor(m, 0.1), 0.1, m);
-  assert.ok(isGemini3Plus('gemini-4-ultra'));
-  let sent: { temperature?: number } = {};
-  globalThis.fetch = (async (_url: string, init: RequestInit) => {
-    sent = JSON.parse(String(init.body));
-    return streamResponse([`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\ndata: [DONE]\n\n`]);
+const sse = (...events: unknown[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('');
+const said = (content: unknown, extra: Record<string, unknown> = {}) => ({ choices: [{ delta: { content }, ...extra }] });
+const ask = (o: Partial<Parameters<typeof streamChat>[0]> = {}, s: Partial<AiSettings> = {}) => streamChat({ settings: { ...base, ...s }, system: 's', messages: [{ role: 'user', content: 'u' }], ...o });
+/** 假接口：按次数给回答，记下每次的请求体 */
+const serve = (...replies: (() => Response)[]) => {
+  const bodies: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (_u: string, i: RequestInit) => {
+    bodies.push(JSON.parse(String(i.body)));
+    return replies[Math.min(bodies.length, replies.length) - 1]();
   }) as typeof fetch;
-  await streamChat({ settings: { ...base, model: 'gemini-3.8-flash' }, system: 's', messages: [{ role: 'user', content: 'u' }], temperature: 0.1 });
-  assert.equal(sent.temperature, 1);
-  await streamChat({ settings: { ...base, model: 'deepseek-chat' }, system: 's', messages: [{ role: 'user', content: 'u' }], temperature: 0.1 });
-  assert.equal(sent.temperature, 0.1);
+  return bodies;
+};
+const ok = () => streamResponse([sse(said('ok'))]);
+const refuse = (msg: string, status = 400) => () => new Response(JSON.stringify({ error: { message: msg } }), { status });
+
+test('温度：新的 Claude、GPT-5 起、o 系列和 Gemini 3 起不发，其他模型按调用方给的值', async () => {
+  const { omitsTemperature } = await import('../src/lib/ai/client');
+  for (const m of ['claude-opus-4-7', 'claude-sonnet-5', 'anthropic/claude-haiku-5-5', 'claude-fable-5-2', 'claude-mythos-preview', 'gpt-5', 'openai/gpt-5-mini', 'gpt-6.1-sol', 'o3-mini', 'gemini-3.8-flash', 'google/gemini-3-pro-preview', 'Gemini 4 Ultra']) assert.ok(omitsTemperature(m), m);
+  for (const m of ['claude-sonnet-4-6', 'claude-haiku-4-5-20251001', 'claude-3-7-sonnet-latest', 'claude-opus-4-20250514', 'gpt-4o', 'gpt-4.1-mini', 'gpt-5-chat-latest', 'gemini-2.5-flash', 'deepseek-v4-pro', 'qwen3-max', '']) assert.ok(!omitsTemperature(m), m);
+  const bodies = serve(ok);
+  await ask({ temperature: 0.1 }, { model: 'gemini-3.8-flash' });
+  await ask({ temperature: 0.1 }, { model: 'deepseek-flash' });
+  assert.deepEqual(bodies.map((b) => 'temperature' in b), [false, true]);
+  assert.equal(bodies[1].temperature, 0.1);
+});
+
+test('接口不认某个参数：去掉再试，成了就记住；和参数无关的 400 照常报错', async () => {
+  const model = 'relay-alias-1';
+  let bodies = serve(refuse('Unsupported value: temperature does not support 0.1'), ok);
+  assert.equal(await ask({ temperature: 0.1 }, { model }), 'ok');
+  assert.deepEqual(bodies.map((b) => ['temperature' in b, 'stream_options' in b]), [[true, true], [false, true]]);
+  bodies = serve(ok);
+  await ask({ temperature: 0.1 }, { model });
+  assert.deepEqual(bodies.map((b) => 'temperature' in b), [false], '下一次直接不带');
+
+  bodies = serve(refuse('invalid request body', 422), ok);
+  assert.equal(await ask({}, { model: 'relay-alias-2' }), 'ok');
+  assert.deepEqual(Object.keys(bodies[1]).sort(), ['messages', 'model', 'stream'], '没点名就都去掉');
+
+  bodies = serve(refuse('model not found'));
+  await assert.rejects(ask({}, { model: 'relay-alias-3' }), /model not found/);
+  assert.equal(bodies.length, 2);
+  bodies = serve(ok);
+  await ask({}, { model: 'relay-alias-3' });
+  assert.ok('temperature' in bodies[0], '去掉也没用的不算数');
+});
+
+test('输出被截断：说出来；整段读的把上限翻倍再试一次；会思考的 Claude 上限至少 8000', async () => {
+  serve(() => streamResponse([sse(said('{"answers":["lle'), { choices: [{ delta: {}, finish_reason: 'length' }] })]));
+  await assert.rejects(ask(), (e: unknown) => e instanceof AiError && e.truncated && explainAiError(e) === '输出被截断');
+  const text = (t: string) => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } });
+  const stop = (stop_reason: string) => ({ type: 'message_delta', delta: { stop_reason } });
+  const cut = () => streamResponse([sse(text('{"a'), stop('max_tokens'))]);
+  const whole = () => streamResponse([sse(text('{"a":1}'), stop('end_turn'))]);
+  const s = { protocol: 'anthropic' as const, model: 'claude-haiku-4-5' };
+  let bodies = serve(cut, whole);
+  assert.equal(await ask({ maxTokens: 2400 }, s), '{"a":1}');
+  assert.deepEqual(bodies.map((b) => b.max_tokens), [2400, 4800]);
+  bodies = serve(cut);
+  await assert.rejects(ask({ maxTokens: 2400, onText: () => {} }, s), /截断/);
+  assert.equal(bodies.length, 1, '边收边用的不能重来');
+  bodies = serve(whole);
+  await ask({ maxTokens: 1200 }, { ...s, model: 'claude-opus-5-6' });
+  assert.equal(bodies[0].max_tokens, 8000);
+  serve(() => streamResponse([sse(stop('refusal'))]));
+  await assert.rejects(ask({}, s), /拦下/);
+});
+
+test('200 里包着错误、返回一张网页，都不算成功', async () => {
+  const json = (body: string, type = 'application/json') => () => new Response(body, { status: 200, headers: { 'content-type': type } });
+  serve(json('{"error":{"message":"额度已用完","code":"insufficient_quota"}}'));
+  await assert.rejects(ask(), /额度已用完/);
+  serve(json('<!doctype html><title>Relay</title>', 'text/html'));
+  await assert.rejects(ask(), /不是对话结果/);
+  serve(json('{"object":"list","data":[]}'));
+  await assert.rejects(ask(), /不是对话结果/);
+  const n = serve(() => streamResponse([sse({ error: { message: 'busy', type: 'overloaded_error' } })]), ok);
+  assert.equal(await ask(), 'ok', '过载再试一次');
+  assert.equal(n.length, 2);
+});
+
+test('流的细节：最后一行没有换行、正文分段、只有思考时不算断', async () => {
+  serve(() => streamResponse([sse(said('ho')), `data: ${JSON.stringify(said('la'))}`]));
+  assert.equal(await ask(), 'hola');
+  serve(() => streamResponse([sse(said([{ type: 'text', text: 'bue' }, { type: 'text', text: 'no' }]))]));
+  assert.equal(await ask(), 'bueno');
+  // 首字上限 300 毫秒、间隔 40 毫秒：响应头先到，思考 120 毫秒后才出字
+  const slow = (first: number, gap: number) => () =>
+    new Response(
+      new ReadableStream({
+        async start(c) {
+          const e = new TextEncoder();
+          await new Promise((r) => setTimeout(r, first));
+          c.enqueue(e.encode(sse(said('a'))));
+          await new Promise((r) => setTimeout(r, gap));
+          try {
+            c.enqueue(e.encode(sse(said('b'))));
+            c.close();
+          } catch {
+            /* 已经被掐断 */
+          }
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    );
+  serve(slow(120, 10));
+  assert.equal(await ask({ firstByteTimeoutMs: 300, idleTimeoutMs: 60 }), 'ab');
+});
+
+test('取消：已经取消的不发请求，等重试时取消也马上停', async () => {
+  const c = new AbortController();
+  c.abort();
+  let bodies = serve(ok);
+  await assert.rejects(ask({ signal: c.signal }), { name: 'AbortError' });
+  assert.equal(bodies.length, 0);
+  const d = new AbortController();
+  bodies = serve(refuse('busy', 503));
+  const t0 = Date.now();
+  await assert.rejects(ask({ signal: d.signal, onRetry: () => setTimeout(() => d.abort(), 10) }), { name: 'AbortError' });
+  assert.equal(bodies.length, 1);
+  assert.ok(Date.now() - t0 < 500);
+});
+
+test('限流：按接口说的时间等，同一个接口的其他请求一起等；欠费不再重试', async () => {
+  const s = { baseUrl: 'https://limited.example/v1' };
+  const waits: number[] = [];
+  let n = 0;
+  const at: number[] = [];
+  const t0 = Date.now();
+  globalThis.fetch = (async () => {
+    at.push(Date.now() - t0);
+    return n++ === 0 ? new Response('{"error":{"message":"slow down"}}', { status: 429, headers: { 'retry-after': '5' } }) : ok();
+  }) as typeof fetch;
+  const first = ask({ onRetry: (_a, w) => waits.push(w) }, s);
+  await new Promise((r) => setTimeout(r, 30));
+  await Promise.all([first, ask({}, s)]);
+  assert.deepEqual(waits, [5000]);
+  assert.ok(at[1] >= 4900 && at[2] >= 4900, at.join());
+
+  const bodies = serve(refuse('You exceeded your quota (insufficient_quota)', 429));
+  await assert.rejects(ask({}, { baseUrl: 'https://broke.example/v1' }), (e: unknown) => /额度/.test(explainAiError(e)));
+  assert.equal(bodies.length, 1);
+});
+
+test('外网的 http 地址要提醒，https、本机和局域网不用', async () => {
+  const { isPlainHttp } = await import('../src/lib/ai/client');
+  for (const u of ['https://api.example.com/v1', 'http://localhost:11434/v1', 'http://127.0.0.1:8080', 'http://[::1]:3000', 'http://192.168.1.8:3000/v1', 'http://10.0.0.2', 'http://172.20.1.1', 'http://nas.local:9000', 'api.example.com', '']) assert.ok(!isPlainHttp(u), u);
+  for (const u of ['http://api.example.com/v1', 'http://172.40.1.1', 'http://10.evil.com', 'http://localhost.evil.com', 'http://8.8.8.8:3000/v1']) assert.ok(isPlainHttp(u), u);
+});
+
+test('用量：两种协议都记，按天累计', async () => {
+  const { usageStore, usageSummary } = await import('../src/lib/ai/usage');
+  const sum = () => usageSummary(usageStore.get())?.month || { requests: 0, input: 0, output: 0 };
+  const before = sum();
+  serve(() => streamResponse([sse(said('ok'), { choices: [], usage: { prompt_tokens: 120, completion_tokens: 30 } })]));
+  await ask();
+  serve(() => streamResponse([sse({ type: 'message_start', message: { usage: { input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 1 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'ok' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 25 } })]));
+  await ask({}, { protocol: 'anthropic' });
+  const after = sum();
+  assert.deepEqual([after.requests - before.requests, after.input - before.input, after.output - before.output], [2, 220, 55]);
 });
 
 test('模型陷入重复循环时主动中止，不会一直等下去', async () => {

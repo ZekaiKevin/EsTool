@@ -6,6 +6,7 @@ import { getSpanishVoices, speak, subscribeVoices, voiceCount } from '../../app/
 import { voiceLabel } from '../../lib/spanish/speech';
 import { store } from '../../lib/db/store';
 import { brainstormStats } from '../../lib/db/stats';
+import { usageStore, usageSummary } from '../../lib/ai/usage';
 import { resetEverything } from '../../lib/db/reset';
 import { backupFile } from '../../app/Guard';
 import { Button, Card, InfoTip, Notice, Segmented, Stepper, Switch, confirmDialog, toast } from '../../components/ui';
@@ -41,6 +42,26 @@ const getVoicesSnapshot = () => {
     voiceSnap = { spanish, total };
   }
   return voiceSnap;
+};
+
+const tokens = (n: number) => (n < 10_000 ? n.toLocaleString('en-US') : `${(n / 10_000).toFixed(1)} 万`);
+
+const AiUsage = () => {
+  const sum = usageSummary(useSyncExternalStore(usageStore.subscribe, usageStore.get));
+  if (!sum) return null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr_1fr] gap-x-5 gap-y-1.5 border-t border-surface-2 pt-4 text-[13px]">
+      <dt className="text-ink-3">用量（token）</dt>
+      <dd className="m-0 text-ink-3">输入</dd>
+      <dd className="m-0 text-ink-3">输出</dd>
+      <dt className="text-ink-3">今天</dt>
+      <dd className="tabular m-0 font-mono">{tokens(sum.today.input)}</dd>
+      <dd className="tabular m-0 font-mono">{tokens(sum.today.output)}</dd>
+      <dt className="text-ink-3">本月</dt>
+      <dd className="tabular m-0 font-mono">{tokens(sum.month.input)}</dd>
+      <dd className="tabular m-0 font-mono">{tokens(sum.month.output)}</dd>
+    </dl>
+  );
 };
 
 export const SettingsPage = () => {
@@ -193,6 +214,7 @@ export const SettingsPage = () => {
                 </dl>
               )}
             </div>
+            <AiUsage />
           </Section>
 
           <Section title="听力语音" delay={90}>

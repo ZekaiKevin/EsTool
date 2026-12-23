@@ -5,6 +5,8 @@ import type { Format, Item, Level, Passage } from '../ai/model';
 import { SKILLS, skillById } from '../ai/skills';
 import { fingerprintOf } from '../ai/model';
 import { gapToItem } from '../ai/item';
+import { allocate } from '../ai/scheduler';
+import { shuffle } from '../spanish/text';
 import type { Accent, ListenLevel } from '../listen/model';
 import type { ReadPaper } from '../read/model';
 import type { TransDir, TransLevel, TransSentence } from '../translate/model';
@@ -30,6 +32,9 @@ import {
   type TransEntry,
 } from './model';
 
+/** 题库里有这个等级的题、但出题时不派的考点，在模拟卷里按这个权重占一点 */
+const MIN_WEIGHT = 2;
+
 /** 补入旧题的版本：改了补入规则时加一，下次打开再补一遍（已有的条目不覆盖） */
 const BACKFILL_VERSION = 1;
 
@@ -48,6 +53,22 @@ export const playableOf = async (c: BankClip): Promise<{ data: Uint8Array; type:
 
 /** 题目没问题，是存不进去 */
 export class BankSaveError extends Error {}
+
+/** 一条里的题目内容（其余是出题信息和作答记录） */
+const contentOf = (e: BankEntry): unknown => (e.kind === 'grammar' ? e.item : e.kind === 'passage' ? e.passage : e.kind === 'trans' ? e.s : e.kind === 'course' ? null : e.content);
+/** 题目内容换成 e 的，作答记录照旧；报告过的问题算解决了。听力改了台词的段，旧录音不能再用。内容没变返回 null */
+const revised = (prev: BankEntry, e: BankEntry): BankEntry | null => {
+  if (JSON.stringify(contentOf(prev)) === JSON.stringify(contentOf(e))) return null;
+  const { flagged: _f, flagReason: _r, ...rest } = { ...e, t: prev.t, model: prev.model || e.model, attempts: prev.attempts };
+  const next = rest as BankEntry;
+  if (next.kind === 'listen' && prev.kind === 'listen') {
+    const said = (x: ListenEntry, id: string) => JSON.stringify(x.content.segments.find((s) => s.id === id)?.turns);
+    next.audio = Object.fromEntries(Object.entries(prev.audio).filter(([id]) => said(prev, id) === said(next, id)));
+    if (prev.voices) next.voices = prev.voices;
+    if (prev.runs) next.runs = prev.runs;
+  }
+  return next;
+};
 
 class BankStore {
   entries = new Map<string, BankEntry>();
@@ -300,11 +321,14 @@ class BankStore {
 
   /**
    * 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息。
+   * 文件里的 rev 更大：题目内容换成文件里的，作答记录照留。removed 里的是作废的题，删掉。
    * 等写进存储才返回，导入后马上刷新也不会丢；写不进去就全部撤回并抛错。
    */
-  async merge(list: BankEntry[]) {
+  async merge(list: BankEntry[], removed: string[] = []) {
     let added = 0;
     let merged = 0;
+    let updated = 0;
+    const changed: Item[] = [];
     const undo = new Map<string, BankEntry | undefined>();
     for (const e of list) {
       if (!e?.id || !e.kind || !Array.isArray(e.attempts)) continue;
@@ -328,14 +352,32 @@ class BankStore {
         if (!next.note) delete next.note;
       }
       if (e.flagged && !prev.flagged) next.flagged = e.flagged;
+      if (e.kind === prev.kind && (e.rev ?? 0) > (prev.rev ?? 0)) {
+        next.rev = e.rev;
+        const fixed = revised(next, e);
+        if (fixed) {
+          this.put(fixed);
+          if (fixed.kind === 'grammar') changed.push(fixed.item);
+          updated++;
+          continue;
+        }
+      }
       this.put(next);
       merged++;
+    }
+    const gone = removed.filter((id) => this.entries.has(id));
+    for (const id of gone) {
+      if (!undo.has(id)) undo.set(id, this.entries.get(id));
+      this.drop(id);
     }
     const saved = await this.flush();
     if (!saved) for (const [id, prev] of undo) prev ? this.put(prev) : this.drop(id);
     this.emit();
     if (!saved) throw new BankSaveError(storageProblem.get() || '未能保存');
-    return { added, merged };
+    // 错题本里存的是整道题：跟着换、跟着删
+    changed.forEach((it) => store.reviseAi(it));
+    gone.filter((id) => id.startsWith('g:')).forEach((id) => store.removeAiMistake(id.slice(2)));
+    return { added, merged, updated, removed: gone.length };
   }
 
   /** 清空所有数据时：题库连同录音一起清掉 */
@@ -416,10 +458,8 @@ class BankStore {
       const it = e.item;
       if (o.level === 4 && it.level !== 4) return false;
       if (store.isFlagged(it.id) || !available(e, scope, now)) return false;
-      if (o.exam) {
-        const sk = skillById(it.skill);
-        return it.format === 'choice' && !!sk && sk.weight[o.level] > 0;
-      }
+      // 模拟卷：看题目自己的等级，或者考点在这个等级会考
+      if (o.exam) return it.format === 'choice' && (it.level === o.level || (skillById(it.skill)?.weight[o.level] ?? 0) > 0);
       if (skills && !skills.has(it.skill)) return false;
       if (!o.formats?.length || o.formats.includes(it.format)) return true;
       // 考点不支持所选题型时，出题用的是它的第一个题型
@@ -430,7 +470,16 @@ class BankStore {
 
   pickGrammar(o: Parameters<BankStore['grammarPool']>[0] & { n: number; exclude?: Set<string> }, scope: SourceScope): Item[] {
     const pool = this.grammarPool(o, scope).filter((e) => !o.exclude?.has(e.item.id));
-    return spread(pool, (e) => fingerprintOf(e.item), o.n).map((e) => e.item);
+    const take = (list: GrammarEntry[], n: number) => spread(list, (e) => fingerprintOf(e.item), n);
+    if (!o.exam) return take(pool, o.n).map((e) => e.item);
+    // 模拟卷：先按考点权重分名额，再在考点内挑；某个考点题不够，从其余的里补
+    const bySkill = new Map<string, GrammarEntry[]>();
+    for (const e of pool) bySkill.set(e.item.skill, [...(bySkill.get(e.item.skill) || []), e]);
+    const groups = [...bySkill];
+    const quota = allocate(groups.map(([id]) => skillById(id)?.weight[o.level] || MIN_WEIGHT), o.n);
+    const picked = groups.flatMap(([, list], i) => take(list, quota[i]));
+    const used = new Set(picked);
+    return shuffle([...picked, ...take(pool.filter((e) => !used.has(e)), o.n - picked.length)]).map((e) => e.item);
   }
 
   passagePool(o: { paper: 4 | 8; section: string; size: number; corpus: boolean }, scope: SourceScope, now = Date.now()) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
+import { isPlainHttp } from '../../lib/ai/client';
 import type { TtsSettings } from '../../lib/db/types';
 import { audioUrl, effectiveTts, isFish, synthesize, FISH_MODEL, FORMAT_LABEL, TTS_MODELS, type TtsFormat, type TtsRequest } from '../../lib/tts/gemini';
 import { Pills } from '../listen/ListenStart';
@@ -152,6 +153,7 @@ export const TtsSettingsForm = () => {
           <label className="flex flex-col gap-2">
             <span className="text-sm font-bold">接口地址</span>
             <input className={inputCls} value={draft.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="Google 官方接口" inputMode="url" autoComplete="off" spellCheck={false} />
+            {isPlainHttp(draft.baseUrl) && <span className="text-[13px] text-warn">此地址未加密，API Key 将明文传输</span>}
           </label>
         </>
       )}

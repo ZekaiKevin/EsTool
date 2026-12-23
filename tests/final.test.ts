@@ -153,7 +153,9 @@ test('判分：各部分合计；听译空着 0 分，写了的等批改', () =>
 });
 
 test('听译批改结果：分数限制在 0–2，按 0.5 取整', () => {
-  assert.deepEqual(parseTy({ score: 3, comment: ' 好 ' }), { score: 2, comment: '好' });
+  assert.deepEqual(parseTy({ score: 2, comment: ' 好 ' }), { score: 2, comment: '好' });
+  assert.deepEqual(parseTy({ score: '1/2' }), { score: 1, comment: '' });
+  assert.equal(parseTy({ score: 60 }), null, '用了百分制：重新批，不能当满分');
   assert.deepEqual(parseTy({ score: 1.3 }), { score: 1.5, comment: '' });
   assert.equal(parseTy({ comment: 'x' }), null);
 });

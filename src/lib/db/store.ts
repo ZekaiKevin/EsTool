@@ -5,6 +5,8 @@ import { checker, twoLevel } from './validate';
 import { migrateLegacy, snapshotLocalStorage, isLegacyArchive, type MigrationResult } from './migrate';
 import { DEFAULT_GRAMMAR_PREFS, FORMATS, LEGACY_TOPIC_TO_SKILL, MAX_ITEMS, SKILL_IDS, fingerprintOf, type Format, type GrammarPrefs, type Item } from '../ai/model';
 import { legacyToItem } from '../ai/item';
+import { initUsage } from '../ai/usage';
+import { sourceOf } from '../bank/model';
 import { CardState, dayKey, newSrs, review, Rating, startOfDay, type SrsState } from '../srs/fsrs';
 import { getVocabCategory, type Word, type VocabData } from '../spanish/vocab';
 import { type VerbObj, type TenseId } from '../spanish/verbs';
@@ -154,6 +156,7 @@ export const migrateGrammarPrefs = (raw: unknown): GrammarPrefs => {
       verifyModel: typeof r.verifyModel === 'string' ? r.verifyModel.trim().slice(0, 120) : '',
       brainstorm: r.brainstorm === true,
       passageSource: r.passageSource === 'corpus' ? 'corpus' : 'ai',
+      ...(r.src ? { src: sourceOf(r.src) } : {}),
     };
   }
   // 旧版结构
@@ -351,6 +354,7 @@ export class AppStore {
     this.logs = logs.value.sort((a, b) => a.t - b.t);
     this.sessions = sessions.value.sort((a, b) => b.t - a.t);
     this.addDays([...(Array.isArray(kv.days) ? kv.days : []), ...this.sessions.map((s) => dayKey(s.t))], Array.isArray(kv.days) ? kv.days.length : 0);
+    initUsage(kv.usage, (days) => this.queue.put('kv', days, 'usage'));
     if (!kv.initialized) await this.firstRun();
     this.upgradeLibraries();
     // 以前删词库不删卡片，留下一批练不到的错题
@@ -975,6 +979,18 @@ export class AppStore {
     if (!this.bank.size) return;
     this.bank.clear();
     this.queue.clear('aiBank');
+  }
+
+  /** 导入了修正过的题：错题本里存的整道题一起换，报告过的问题算解决了 */
+  reviseAi(item: Item) {
+    const m = this.aiMistakes.get(item.id);
+    if (m) {
+      const next: AiMistake = { ...m, skill: item.skill, item };
+      this.aiMistakes.set(m.id, next);
+      this.queue.put('aiMistakes', next);
+    }
+    if (this.aiFlags.delete(item.id)) this.queue.delete('aiFlags', item.id);
+    this.emit();
   }
 
   removeAiMistake(id: string) {

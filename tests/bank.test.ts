@@ -211,8 +211,49 @@ test('导入：一次合并很多条，已有的合并作答记录', async () =>
   bank.record('g:m1', { t: 5, right: 1, total: 1 });
   const e = { ...(bank.get('g:m1') as GrammarEntry), model: 'x', attempts: [{ t: 5, right: 1, total: 1 }, { t: 9, right: 0, total: 1 }] };
   const fresh = entry('g:m2', 1);
-  assert.deepEqual(await bank.merge([e, fresh]), { added: 1, merged: 1 });
+  assert.deepEqual(await bank.merge([e, fresh]), { added: 1, merged: 1, updated: 0, removed: 0 });
   assert.equal(bank.get('g:m1')!.attempts.length, 2);
   assert.equal(bank.get('g:m1')!.model, 'x');
   assert.ok(bank.get('g:m2'));
+});
+
+test('导入修正过的题库：内容换成新的，作答照留，报告标记去掉，作废的题删掉，错题本一起换', async () => {
+  const { importBankFiles, bankFile } = await import('../src/lib/bank/io');
+  const { store } = await import('../src/lib/db/store');
+  const file = (data: unknown) => new File([JSON.stringify(data)], 'x.json');
+  const e = (id: string, answer: string) => ({ id: `g:${id}`, kind: 'grammar', t: 1, model: 'm', source: 'ai', attempts: [], item: item({ id, gaps: [{ answer, alts: [], options: ['sino', 'sino que', 'pero', 'mas'] }] }) }) as unknown as BankEntry;
+  assert.equal(await importBankFiles([file(bankFile('grammar', [e('a', 'sino'), e('b', 'pero'), e('c', 'mas')]))]), '已导入 3 题');
+  bank.record('g:a', { t: 5, right: 0, total: 1 });
+  store.recordAi(item({ id: 'a' }), 'wrong', 'sino que', false);
+  store.recordAi(item({ id: 'c' }), 'wrong', 'x', false);
+  bank.flag('g:a', '答案不对');
+  // 没有 rev 的旧文件：只合并作答记录
+  await importBankFiles([file(bankFile('grammar', [e('a', 'pero')]))]);
+  const itemOf = (id: string) => (bank.get(id) as GrammarEntry).item;
+  assert.equal(itemOf('g:a').gaps[0].answer, 'sino');
+  const fixed = { ...bankFile('grammar', [e('a', 'sino que'), e('b', 'pero'), e('d', 'mas')]), rev: 2, removed: ['g:c', 'g:没有这题'] };
+  assert.equal(await importBankFiles([file(fixed)]), '已导入 1 题，更新 1 题，删除 1 题，合并 1 题的作答记录');
+  assert.equal(itemOf('g:a').gaps[0].answer, 'sino que');
+  assert.deepEqual([bank.get('g:a')!.attempts.length, bank.get('g:a')!.flagged, bank.get('g:c')], [1, undefined, undefined]);
+  assert.equal(store.aiMistakes.get('a')!.item.gaps[0].answer, 'sino que');
+  assert.equal(store.aiMistakes.has('c'), false);
+  // 再导一次、导入更旧的：不再动
+  assert.equal(await importBankFiles([file(fixed)]), '已导入 0 题，合并 3 题的作答记录');
+  await importBankFiles([file({ ...bankFile('grammar', [e('a', 'pero')]), rev: 1 })]);
+  assert.equal(itemOf('g:a').gaps[0].answer, 'sino que');
+});
+
+test('模拟卷：专四题不管考点都能抽到；按考点权重分名额；整份导入的题随机抽', () => {
+  const add = (id: string, skill: string, level: 4 | 8 = 4) => bank.addGrammar(item({ id, skill, level, format: 'choice', trigger: id }), { model: 'm', t: 1 });
+  for (let i = 0; i < 40; i++) {
+    add(`art${i}`, 'article');
+    add(`past${i}`, 'past');
+    add(`si${i}`, 'si');
+    add(`x${i}`, 'si', 8);
+  }
+  const runs = Array.from({ length: 30 }, () => bank.pickGrammar({ level: 4, exam: true, n: 10 }, 'new'));
+  const count = (skill: string) => runs.flat().filter((x) => x.skill === skill).length / runs.length;
+  assert.ok(runs.every((r) => r.length === 10 && new Set(r.map((x) => x.id)).size === 10 && r.every((x) => x.level === 4)));
+  assert.ok(count('past') > count('article') && count('article') > count('si') && count('si') > 0, `${count('past')} ${count('article')} ${count('si')}`);
+  assert.ok(new Set(runs.flat().map((x) => x.id)).size > 40, '不会每次都是同样几题');
 });

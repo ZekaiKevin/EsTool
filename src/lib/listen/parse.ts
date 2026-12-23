@@ -15,41 +15,71 @@ const below1000 = (n: number): string => {
   return HUNDREDS[Math.floor(n / 100)] + (n % 100 ? ` ${below1000(n % 100)}` : '');
 };
 
-/** 0–999 999 的西语读法（“uno” 不变成 “un”，由调用方按语境处理） */
+/** uno → un（mil / millones 前） */
+const short = (words: string) => words.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
+
+/** 0–999 999 999 的西语读法（“uno” 不变成 “un”，由调用方按语境处理） */
 export const numberToEs = (n: number): string => {
-  if (!Number.isFinite(n) || n < 0 || n > 999_999) return String(n);
+  if (!Number.isFinite(n) || n < 0 || n > 999_999_999) return String(n);
   n = Math.floor(n);
   if (n < 1000) return below1000(n);
-  const th = Math.floor(n / 1000);
-  const rest = n % 1000;
-  const head = th === 1 ? 'mil' : `${below1000(th).replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un')} mil`;
-  return rest ? `${head} ${below1000(rest)}` : head;
+  const [size, one, many] = n < 1_000_000 ? [1000, 'mil', 'mil'] : [1_000_000, 'un millón', 'millones'];
+  const head = Math.floor(n / size);
+  const rest = n % size;
+  return (head === 1 ? one : `${short(numberToEs(head))} ${many}`) + (rest ? ` ${numberToEs(rest)}` : '');
 };
 
-/** 名词前的 uno → un / una（veintiuno → veintiún / veintiuna） */
-const beforeNoun = (words: string, next: string) => {
-  if (!/uno$/.test(words)) return words;
-  const fem = /^(hora|persona|semana|vez|noche|tarde|mañana|planta|calle|clase|casa|entrada|habitación)s?\b/i.test(next);
-  if (fem) return words.replace(/uno$/, 'una');
-  return words.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
+/** 数字后面不是它修饰的名词：uno 不变 */
+const NOT_NOUN = /^(de|del|al?|y|e|o|u|en|es|son|por|para|con|sin|que|hasta|desde|entre|más|menos|como|cuando|pero|si|no|se|me|te|le|nos)$/i;
+/** 阴性名词：按词尾认，-ma、-ta 这类阳性或两可的除外 */
+const FEM = /(?:a|as|ción|ciones|sión|siones|dad|dades|tad|tades|tud|tudes|umbre|umbres|ez|eces)$|^(?:noche|tarde|clase|calle|llave|nube|parte|serie|sede|base|frase|gente|leche|mujer(?:es)?|flor(?:es)?|red(?:es)?|luz|luces|voz|voces|ley(?:es)?|razón|razones|imagen|imágenes|habitación)s?$/i;
+const MASC = /(?:ma|mas|ta|tas)$|^(?:días?|mapas?|sofás?|planetas?|pijamas?|tranvías?|guías?|policías?|colegas?|curas?)$/i;
+const FEM_TA = /^(?:puerta|carta|visita|planta|tarta|falta|oferta|receta|maleta|tarjeta|camiseta|galleta|bicicleta|pregunta|respuesta|vuelta|fiesta|cuenta|nota|ruta|cama|llama|firma|forma|norma|crema|semana)s?$/i;
+const isFem = (noun: string) => FEM_TA.test(noun) || (FEM.test(noun) && !MASC.test(noun));
+
+/** 数字和后面的名词一致：un libro、una botella、doscientas personas、veintiuna alumnas */
+const agree = (n: number, next: string) => {
+  const words = numberToEs(n);
+  if (!next || NOT_NOUN.test(next)) return words;
+  // 1 后面是单数，别的后面是复数；不是复数的（En 1998 nació）不是它修饰的名词
+  if (n !== 1 && !/s$/i.test(next)) return words;
+  return isFem(next) ? words.replace(/uno$/, 'una').replace(/cientos\b/g, 'cientas').replace(/quinientos\b/g, 'quinientas') : short(words);
 };
+const hour = (h: number) => numberToEs(h).replace(/uno$/, 'una');
+const decimal = (a: string, b: string) => `${numberToEs(+a)} coma ${/^0/.test(b) ? [...b].map((x) => UNITS[+x]).join(' ') : numberToEs(+b)}`;
+const ORDINALS = ['', 'primer', 'segund', 'tercer', 'cuart', 'quint', 'sext', 'séptim', 'octav', 'noven', 'décim'];
+const ordinal = (n: number, fem: boolean, beforeNoun: boolean) => (!ORDINALS[n] ? numberToEs(n) : fem ? `${ORDINALS[n]}a` : beforeNoun && (n === 1 || n === 3) ? ORDINALS[n] : `${ORDINALS[n]}o`);
+const euros = (n: number) => `${short(numberToEs(n))} ${n === 1 ? 'euro' : 'euros'}`;
 
 /** 文本里的数字、钟点、价格、百分比都写成西语单词，TTS 才不会念错，原文和录音也一致 */
 export const spellNumbers = (text: string): string => {
   let t = text;
-  // 2,50 € / 2.50€ → dos euros con cincuenta
-  t = t.replace(/(\d{1,6})[.,](\d{2})\s*(?:€|euros?)/gi, (_, a, b) => `${numberToEs(+a)} euros con ${numberToEs(+b)}`);
-  t = t.replace(/(\d{1,6})\s*€/g, (_, a) => `${beforeNoun(numberToEs(+a), 'euros')} euros`);
-  t = t.replace(/(\d{1,3})\s*%/g, (_, a) => `${numberToEs(+a)} por ciento`);
+  // 电话：逐组念
+  t = t.replace(/\b(?:\d{3}(?: \d{3}){2}|\d{3}(?: \d{2}){3}|[6789]\d{8})\b/g, (m) =>
+    (m.includes(' ') ? m.split(' ') : m.match(/\d{3}/g)!).map((g) => (g[0] === '0' ? [...g].map((x) => UNITS[+x]).join(' ') : numberToEs(+g))).join(', '),
+  );
+  // 千分位：1.500、1 500、1.500.000
+  t = t.replace(/\b\d{1,3}(?:[., ]\d{3})+\b/g, (m) => m.replace(/\D/g, ''));
+  // 温度、百分比、价格
+  t = t.replace(/(^|\s)[-−](?=\d)/g, '$1menos ');
+  t = t.replace(/(\d+)\s*(?:[º°]\s*C\b|°)/g, (_, a) => `${short(numberToEs(+a))} ${+a === 1 ? 'grado' : 'grados'}`);
+  t = t.replace(/(\d+)[.,](\d{2})\s*(?:€|euros?\b)/gi, (_, a, b) => (+a ? `${euros(+a)} con ${numberToEs(+b)}` : `${numberToEs(+b)} céntimos`));
+  t = t.replace(/(\d+)\s*€/g, (_, a) => euros(+a));
+  t = t.replace(/(\d+)[.,](\d{1,2})\s*%/g, (_, a, b) => `${decimal(a, b)} por ciento`);
+  t = t.replace(/(\d+)\s*%/g, (_, a) => `${numberToEs(+a)} por ciento`);
   // 17:30 / 9.15 h → diecisiete treinta / nueve quince
-  t = t.replace(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(?:h\b)?/g, (_, h, m) => `${numberToEs(+h)}${+m === 0 ? ' en punto' : ` ${numberToEs(+m)}`}`);
-  t = t.replace(/(\d+)\s*(?:º|ª|°)/g, (_, a) => numberToEs(+a));
-  // 1.500 / 1 500 → mil quinientos
-  t = t.replace(/\b(\d{1,3})(?:[. ](\d{3}))\b/g, (_, a, b) => String(+a * 1000 + +b));
-  t = t.replace(/\d+(?:\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+))?/g, (m, next: string | undefined) => {
-    const n = Number(m.match(/^\d+/)![0]);
-    const w = numberToEs(n);
-    return next ? `${beforeNoun(w, next)} ${next}` : w;
+  t = t.replace(/\b([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)\s*(?:h\b)?/g, (_, h, m) => `${hour(+h)}${+m === 0 ? ' en punto' : +m < 10 ? ` y ${numberToEs(+m)}` : ` ${numberToEs(+m)}`}`);
+  t = t.replace(/\b(las?) (\d{1,2})\b(?!\s*[ºª])/gi, (m, art, h) => (+h <= 24 && (+h === 1) === /^la$/i.test(art) ? `${art} ${hour(+h)}` : m));
+  t = t.replace(/(\d+)[.,](\d{1,2})(?!\d)/g, (_, a, b) => decimal(a, b));
+  // 3º piso、2.ª planta
+  t = t.replace(/(\d+)\.?\s*([ºª])(\s+[a-zñáéíóú])?/gi, (_, a, o, next) => `${ordinal(+a, o === 'ª', !!next)}${next || ''}`);
+  t = t.replace(/(\d+)\s*[-–]\s*(\d+)/g, '$1 a $2');
+  // 剩下的整数
+  t = t.replace(/(?<![\p{L}\d])(\d+)(\s+)?(\p{L}+)?/gu, (m, a, gap = '', next = '') => {
+    if (!gap && next) return m;
+    const n = +a;
+    const words = agree(n, next);
+    return `${words}${next && !NOT_NOUN.test(next) && /mill(?:ón|ones)$/.test(words) ? ' de' : ''}${gap}${next}`;
   });
   return t;
 };

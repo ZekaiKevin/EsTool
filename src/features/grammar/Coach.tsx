@@ -1,5 +1,5 @@
 // 问老师：针对当前题目追问，回复流式显示；纯文本渲染，不执行任何 HTML。
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { store } from '../../lib/db/store';
 import { streamChat, explainAiError, validateSettings } from '../../lib/ai/client';
 import { splitThinking } from '../../lib/ai/questions';
@@ -33,6 +33,8 @@ export const Coach = ({ item, answer, check }: { item: Item; answer: Answer; che
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
+  // 离开这题：没答完的请求取消
+  useEffect(() => () => ctrl.current?.abort(), []);
   const configErr = validateSettings(store.settings.ai);
   const suggestions = [firstQuestion(item, answer, check), '给我一个对比例句', '这个考点还有哪些坑？'];
 
@@ -45,6 +47,7 @@ export const Coach = ({ item, answer, check }: { item: Item; answer: Answer; che
     setBusy(true);
     const c = new AbortController();
     ctrl.current = c;
+    let reply = '';
     try {
       // 第一轮把题目背景放进去；之后的追问带上历史
       const messages = history.map((m, i) => (i === 0 ? { role: m.role, content: buildCoachPrompt(item, answer, m.content) } : m));
@@ -53,12 +56,13 @@ export const Coach = ({ item, answer, check }: { item: Item; answer: Answer; che
         system: '你是耐心、讲重点的西班牙语老师，用中文回答，例句用西语并附中文。',
         messages,
         signal: c.signal,
-        maxTokens: 1200,
+        maxTokens: 3000,
         temperature: 0.4,
-        onText: (_d, full) => setMsgs([...history, { role: 'assistant', content: full }]),
+        onText: (_d, full) => setMsgs([...history, { role: 'assistant', content: (reply = full) }]),
       });
     } catch (e) {
-      setMsgs([...history, { role: 'assistant', content: explainAiError(e) }]);
+      // 断在半路：已经收到的留着
+      setMsgs([...history, { role: 'assistant', content: [reply, explainAiError(e)].filter(Boolean).join('\n\n') }]);
     } finally {
       setBusy(false);
       ctrl.current = null;

@@ -8,6 +8,7 @@ import type { BankEntry, BankKind } from './model';
 import { clipsOf, normalizeFinalContent, type FinalContent } from '../final/model';
 import { normalizeFinalGrammar } from '../ai/finalExam';
 import { normalizeCourseFile } from '../translate/course';
+import { importBank, loadBank, parseBankFile } from '../translate/bank';
 
 const finalClipIds = (c: FinalContent) => [...clipsOf(c, 'mc'), ...clipsOf(c, 'ty'), ...clipsOf(c, 'dc')];
 
@@ -16,6 +17,10 @@ export interface BankFile {
   version: 1;
   kind: 'all' | 'grammar' | 'listen' | 'read' | 'trans' | 'final' | 'fgram' | 'course';
   exportedAt: string;
+  /** 修正过的题库：比已导入的新，内容就换成这份的 */
+  rev?: number;
+  /** 作废的题：导入时从题库里删掉 */
+  removed?: string[];
   entries: BankEntry[];
 }
 
@@ -41,8 +46,12 @@ export const isBankFile = (x: unknown): x is BankFile => !!x && typeof x === 'ob
 export const importBankFiles = async (files: File[]): Promise<string> => {
   let added = 0;
   let merged = 0;
+  let updated = 0;
+  let removed = 0;
   let bad = 0;
   const audio: File[] = [];
+  /** 翻译句子的单独格式：交给翻译题库 */
+  const sentences: File[] = [];
   const seconds = new Map<string, Record<string, number>>();
   for (const f of files) {
     if (/\.(ogg|wav)$/i.test(f.name)) {
@@ -53,7 +62,8 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
     try {
       const data = JSON.parse(await f.text());
       if (!isBankFile(data)) {
-        bad++;
+        if (parseBankFile(data).sentences.length) sentences.push(f);
+        else bad++;
         continue;
       }
       // 课内翻译：Antigravity 整理的简单格式（或题库导出的完整条目）
@@ -92,9 +102,14 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
       });
       // 录音要跟着文件进来才算有：先清空，导入录音时再按原来的秒数补上
       for (const e of entries) if (e.kind === 'listen' || e.kind === 'final') seconds.set(e.id, e.audio || {});
-      const r = await bank.merge(entries.map((e) => (e.kind === 'listen' || e.kind === 'final' ? { ...e, audio: {} } : e)));
+      const r = await bank.merge(
+        entries.map((e) => ({ ...e, ...(data.rev && !e.rev ? { rev: data.rev } : {}), ...(e.kind === 'listen' || e.kind === 'final' ? { audio: {} } : {}) })),
+        Array.isArray(data.removed) ? data.removed.filter((x) => typeof x === 'string') : [],
+      );
       added += r.added;
       merged += r.merged;
+      updated += r.updated;
+      removed += r.removed;
     } catch (e) {
       if (e instanceof BankSaveError) throw e;
       bad++;
@@ -117,8 +132,14 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
     await bank.putClip(e.id, seg, clip);
     clips++;
   }
-  if (!added && !merged && !clips) throw new Error(bad ? '不是题库文件' : '没有找到题库文件');
-  return `已导入 ${added} 题${merged ? `，合并 ${merged} 题的作答记录` : ''}${clips ? `，${clips} 段录音` : ''}`;
+  const lines = sentences.length ? [await importBank(sentences)] : [];
+  if (sentences.length) bank.syncImported((await loadBank()).sentences);
+  if (added || merged || updated || removed || clips)
+    lines.unshift(
+      [`已导入 ${added} 题`, updated && `更新 ${updated} 题`, removed && `删除 ${removed} 题`, merged && `合并 ${merged} 题的作答记录`, clips && `${clips} 段录音`].filter(Boolean).join('，'),
+    );
+  if (!lines.length) throw new Error(bad ? '不是题库文件' : '没有找到题库文件');
+  return lines.join('；');
 };
 
 /** 下载一个 JSON（全部题，不含录音） */

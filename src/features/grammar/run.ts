@@ -148,6 +148,9 @@ export const startGrammarRun = (plan: Plan, settings: AiSettings, opts: { verify
   const corpus = cloneCorpus();
   fromBank.forEach((it) => corpus.addItem(it));
 
+  /** 复核模型用不了的原因：练习里一直显示 */
+  let unverified = '';
+  const noteOf = (...parts: string[]) => [...parts, unverified && `未复核：${unverified}`].filter(Boolean).join('；');
   void (async () => {
     try {
       await generateSlots(
@@ -163,6 +166,7 @@ export const startGrammarRun = (plan: Plan, settings: AiSettings, opts: { verify
             patch({ rejected: r });
           },
           onNote: (note) => patch({ note }),
+          onVerifierDown: (why) => (unverified = why),
         },
       );
       if (!alive()) return;
@@ -171,7 +175,7 @@ export const startGrammarRun = (plan: Plan, settings: AiSettings, opts: { verify
       patch({
         status: got >= want ? 'done' : got > 0 ? 'partial' : 'error',
         error: got ? '' : 'AI 没有返回可用的题目（格式错误或未通过复核）',
-        note: got && got < want ? `只生成了 ${got - fromBank.length} 题` : '',
+        note: noteOf(got && got < want ? `只生成了 ${got - fromBank.length} 题` : ''),
         total: got >= want ? want : got || want,
         pending: 0,
       });
@@ -183,7 +187,7 @@ export const startGrammarRun = (plan: Plan, settings: AiSettings, opts: { verify
         return;
       }
       const msg = explainAiError(e);
-      patch({ status: got ? 'partial' : 'error', error: got ? '' : msg, note: got ? `其余题目生成失败：${msg}` : '', total: got || run!.total, pending: 0 });
+      patch({ status: got ? 'partial' : 'error', error: got ? '' : msg, note: got ? noteOf(`其余题目生成失败：${msg}`) : '', total: got || run!.total, pending: 0 });
     } finally {
       if (controller === ctrl) controller = null;
     }

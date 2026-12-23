@@ -1,4 +1,5 @@
 // 听译批改的提示词与解析。
+import { readScore } from '../ai/reply';
 import type { FinalTy } from './model';
 
 export const TY_MARKER = '【听译批改】';
@@ -20,7 +21,7 @@ export const buildTyPrompt = (t: FinalTy, answer: string) =>
 export const parseTy = (raw: unknown): { score: number; comment: string } | null => {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  const score = Number(r.score);
-  if (!Number.isFinite(score)) return null;
-  return { score: Math.max(0, Math.min(2, Math.round(score * 2) / 2)), comment: typeof r.comment === 'string' ? r.comment.trim() : '' };
+  const score = readScore(r.score, 2);
+  if (score == null) return null;
+  return { score: Math.round(score * 2) / 2, comment: typeof r.comment === 'string' ? r.comment.trim() : '' };
 };
