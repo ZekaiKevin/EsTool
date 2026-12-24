@@ -73,6 +73,7 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
         const r = await bank.merge(c.entries);
         added += r.added;
         merged += r.merged;
+        updated += r.updated;
         continue;
       }
       // 期末听力、期末语法：内容不对的整条跳过

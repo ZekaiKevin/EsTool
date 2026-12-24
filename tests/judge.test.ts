@@ -36,7 +36,8 @@ test('西→中：照抄标准释义、写全、换顺序、只写一个，都�
 test('西→中：漏“的”、不写括号里的、省略号写法不同，算对', () => {
   const first = (f: (s: string) => string | null) => run((w) => f(splitSenses(w.cn)[0]), judgeMeaning);
   all(first((s) => (/.的$/.test(s) ? s.slice(0, -1) : null)));
-  all(first((s) => { const b = s.replace(/（[^）]*）|\([^)]*\)/g, '').trim(); return b && b !== s ? b : null; }));
+  // 诊（所，室）不写括号里的就不成词，不算
+  all(first((s) => { const b = s.replace(/（[^）]*）|\([^)]*\)/g, '').trim(); return b && b !== s && b !== '诊' ? b : null; }));
   all(first((s) => (/…/.test(s) ? s.replace(/…+/g, '...') : null)));
 });
 
@@ -45,6 +46,12 @@ test('西→中：括号里的半个词不算；括号里每种写法都算', ()
   assert.equal(j('7-posarse', '鸟'), false);
   assert.equal(j('5-consultorio', '室'), false);
   assert.equal(j('5-consultorio', '诊室'), true);
+  assert.equal(j('5-consultorio', '诊'), false);
+  // 自己写了括号的，括号里也要对
+  const car = { cn: '轿车（西班牙）', type: 'm.' };
+  for (const [u, ok] of [['轿车', true], ['轿车（西班牙）', true], ['轿车(西班牙)', true], ['轿车（拉美）', false], ['轿车（火车）', false]] as const) assert.equal(judgeMeaning(u, car).isCorrect, ok, u);
+  assert.equal(judgeMeaning('十一月（十二月）', { cn: '十一月', type: 'm.' }).isCorrect, false);
+  assert.equal(judgeMeaning('（独奏，独唱）音乐会', { cn: '朗诵会，（独奏，独唱）音乐会', type: 'm.' }).isCorrect, true);
   assert.equal(j('13-cometer', '罪'), false);
   assert.equal(j('13-cometer', '犯罪'), true);
   assert.equal(j('11-en-mi-vida', '没'), false);
@@ -103,9 +110,67 @@ test('中→西：冠词写错判错并给出对的；漏重音、ñ 写成 n �
   assert.equal(judgeSpanish('nino', { es: 'niño', type: 'm.', acceptedEs: ['niño'] }).isCorrect, false);
 });
 
+test('中→西：带冠词、形容词写阴性时，只漏重音的算只差重音；冠词也不对的仍算错', () => {
+  const plain = (s: string) => s.replace(/[áéíóú]/g, (c) => ({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' })[c]!);
+  let n = 0;
+  for (const w of words) {
+    const right = article(raw.get(w.entryId)!, true);
+    if (!right || plain(right) === right) continue;
+    n++;
+    const r = judgeSpanish(plain(right), w);
+    assert.deepEqual([r.isCorrect, r.isFuzzy, r.matchedAnswer], [false, true, right.toLowerCase()], right);
+    assert.equal(judgeSpanish(plain(article(raw.get(w.entryId)!, false)!), w).isFuzzy, undefined, w.es);
+  }
+  assert.ok(n > 80, `只查了 ${n} 个`);
+  assert.deepEqual(judgeSpanish('unica', { es: 'único', type: 'adj.', acceptedEs: ['único'] }), { isCorrect: false, isFuzzy: true, matchedAnswer: 'única' });
+  assert.equal(judgeSpanish('descortesa', { es: 'descortés', type: 'adj.', acceptedEs: ['descortés'] }).isCorrect, false);
+});
+
+test('中→西：单复数同形的名词，单数复数冠词都对', () => {
+  const j = (u: string, es: string, type = 'm.') => judgeSpanish(u, { es, type, acceptedEs: [es] }).isCorrect;
+  for (const [es, type] of [['lunes', 'm.'], ['miércoles', 'm.'], ['tesis', 'f.'], ['análisis', 'm.'], ['paraguas', 'm.'], ['cumpleaños', 'm.']]) {
+    const [one, many] = type === 'f.' ? ['la', 'las'] : ['el', 'los'];
+    assert.deepEqual([j(`${one} ${es}`, es, type), j(`${many} ${es}`, es, type)], [true, true], es);
+  }
+  for (const es of ['mes', 'dios', 'país', 'autobús', 'interés']) assert.deepEqual([j(`el ${es}`, es), j(`los ${es}`, es)], [true, false], es);
+});
+
 test('中→西：写了别的词，题面的义项它都有，就提示近义词', () => {
   const near = (id: string, u: string) => nearSynonym(u, find(id), words)?.es ?? null;
   assert.equal(near('5-aguantar', 'soportar'), 'soportar');
-  assert.equal(nearSynonym('mesa', { es: 'aguantar', cn: '忍受' }, words), null);
-  assert.equal(nearSynonym('aguantar', { es: 'aguantar', cn: '忍受' }, words), null);
+  assert.equal(nearSynonym('mesa', { es: 'aguantar', cn: '忍受', type: 'tr.' }, words), null);
+  assert.equal(nearSynonym('aguantar', { es: 'aguantar', cn: '忍受', type: 'tr.' }, words), null);
+  // 词性不一样的不算近义词
+  const of = (es: string) => words.find((w) => w.es === es)!;
+  assert.equal(nearSynonym('económico', of('economía'), words), null);
+  assert.equal(nearSynonym('madrugar', of('madrugador'), words), null);
+  assert.equal(nearSynonym('natación', of('nadar'), words), null);
+});
+
+test('只有标点的答案不算对', () => {
+  for (const u of ['/', ',,', '，', '/ /', ' , / ', '。', '()'])
+    assert.equal(words.filter((w) => judgeSpanish(u, w).isCorrect || judgeMeaning(u, w).isCorrect).length, 0, u);
+});
+
+test('中→西：成对的词和作名词的形容词，冠词要和写的那个词形一致；同义词看它自己的性', () => {
+  const of = (es: string) => words.filter((w) => w.es === es).at(-1)!;
+  const j = (es: string, u: string) => judgeSpanish(u, of(es), undefined, words);
+  for (const [es, right, wrong] of [
+    ['jefe, jefa', ['el jefe', 'la jefa', 'un jefe', 'una jefa'], ['la jefe', 'el jefa', 'los jefe']],
+    ['tigre, tigresa', ['el tigre', 'la tigresa'], ['la tigre', 'el tigresa']],
+    ['artista', ['el artista', 'la artista'], ['las artista']],
+    ['ciego, ciega', ['el ciego', 'la ciega'], ['la ciego', 'el ciega', 'las ciega']],
+    ['muerto', ['el muerto', 'la muerta'], ['la muerto', 'el muerta', 'los muerto']],
+    ['aborigen', ['el aborigen', 'la aborigen'], ['los aborigen']],
+    ['vacío, vacía', ['el vacío'], ['la vacío', 'el vacía']],
+    ['idioma', ['el idioma', 'la lengua'], ['la idioma', 'el lengua', 'las lengua']],
+    ['lengua', ['la lengua', 'el idioma'], ['la idioma', 'el lengua']],
+  ] as [string, string[], string[]][]) {
+    for (const u of right) assert.equal(j(es, u).isCorrect, true, `${es} ← ${u}`);
+    for (const u of wrong) assert.equal(j(es, u).isCorrect, false, `${es} ← ${u}`);
+  }
+  assert.equal(j('jefe, jefa', 'la jefe').msg, '阳性：el jefe');
+  assert.equal(j('jefe, jefa', 'el jefa').msg, '阴性：la jefa');
+  assert.equal(j('lengua', 'la idioma').msg, '阳性：el idioma');
+  assert.equal(judgeSpanish('la mar', { es: 'mar', type: 'amb.', acceptedEs: ['mar'] }).isCorrect, true);
 });

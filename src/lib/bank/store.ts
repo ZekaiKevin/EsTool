@@ -10,6 +10,7 @@ import { shuffle } from '../spanish/text';
 import type { Accent, ListenLevel } from '../listen/model';
 import type { ReadPaper } from '../read/model';
 import type { TransDir, TransLevel, TransSentence } from '../translate/model';
+import { finalTtsRequest } from '../final/model';
 import { loadClip } from '../listen/storage';
 import { canPlayOgg, encodeOggOpus, oggToWav } from '../audio/opus';
 import { backfillEntries } from './backfill';
@@ -56,14 +57,33 @@ export class BankSaveError extends Error {}
 
 /** 一条里的题目内容（其余是出题信息和作答记录） */
 const contentOf = (e: BankEntry): unknown => (e.kind === 'grammar' ? e.item : e.kind === 'passage' ? e.passage : e.kind === 'trans' ? e.s : e.kind === 'course' ? null : e.content);
-/** 题目内容换成 e 的，作答记录照旧；报告过的问题算解决了。听力改了台词的段，旧录音不能再用。内容没变返回 null */
+/** 只从导入文件来的两类：题目部分，用来看重新导入时有没有变。选项每次读进来都重新打乱，顺序不算 */
+const fromFile = (e: BankEntry) =>
+  e.kind === 'fgram'
+    ? JSON.stringify([e.content, e.course, e.set], (k, v) => (k === 'options' && Array.isArray(v) ? [...v].sort() : v))
+    : e.kind === 'course'
+      ? JSON.stringify([e.zh, e.es, e.ref, e.alt, e.note])
+      : '';
+/** 一段录音念的是什么。没有这一段返回 null */
+const spokenOf = (e: BankEntry, id: string): string | null => {
+  if (e.kind === 'final') {
+    try {
+      return JSON.stringify(finalTtsRequest(e.content, id));
+    } catch {
+      return null;
+    }
+  }
+  const seg = e.kind === 'listen' && e.content.segments.find((s) => s.id === id);
+  return seg ? JSON.stringify([seg.variety, seg.turns.map((t) => [t.s, t.text])]) : null;
+};
+/** 题目内容换成 e 的，作答记录照旧；报告过的问题算解决了。改了台词的段，旧录音不能再用。内容没变返回 null */
 const revised = (prev: BankEntry, e: BankEntry): BankEntry | null => {
   if (JSON.stringify(contentOf(prev)) === JSON.stringify(contentOf(e))) return null;
   const { flagged: _f, flagReason: _r, ...rest } = { ...e, t: prev.t, model: prev.model || e.model, attempts: prev.attempts };
   const next = rest as BankEntry;
+  if ((prev.kind === 'listen' || prev.kind === 'final') && (next.kind === 'listen' || next.kind === 'final'))
+    next.audio = Object.fromEntries(Object.entries(prev.audio).filter(([id]) => spokenOf(prev, id) === (spokenOf(next, id) ?? '')));
   if (next.kind === 'listen' && prev.kind === 'listen') {
-    const said = (x: ListenEntry, id: string) => JSON.stringify(x.content.segments.find((s) => s.id === id)?.turns);
-    next.audio = Object.fromEntries(Object.entries(prev.audio).filter(([id]) => said(prev, id) === said(next, id)));
     if (prev.voices) next.voices = prev.voices;
     if (prev.runs) next.runs = prev.runs;
   }
@@ -128,6 +148,9 @@ class BankStore {
   }
   get failing() {
     return !!this.queue?.failing;
+  }
+  get unsaved() {
+    return !!this.queue?.unsaved;
   }
 
   /** 测试用：清空内存（不动存储） */
@@ -339,6 +362,8 @@ class BankStore {
     let updated = 0;
     const changed: Item[] = [];
     const undo = new Map<string, BankEntry | undefined>();
+    /** 台词改了、不能再用的录音 */
+    const stale: string[] = [];
     for (const e of list) {
       if (!e?.id || !e.kind || !Array.isArray(e.attempts)) continue;
       const prev = this.entries.get(e.id);
@@ -346,6 +371,7 @@ class BankStore {
       if (!prev) {
         this.put(e);
         added++;
+        if (e.rev && e.kind === 'grammar') changed.push(e.item);
         continue;
       }
       const key = (a: BankAttempt) => `${a.t}|${a.right}|${a.total}|${a.score ?? ''}`;
@@ -360,6 +386,7 @@ class BankStore {
         if (!next.alt) delete next.alt;
         if (!next.note) delete next.note;
       }
+      const replaced = fromFile(next) !== fromFile(prev);
       if (e.flagged && !prev.flagged) next.flagged = e.flagged;
       if (e.kind === prev.kind && (e.rev ?? 0) > (prev.rev ?? 0)) {
         next.rev = e.rev;
@@ -367,12 +394,14 @@ class BankStore {
         if (fixed) {
           this.put(fixed);
           if (fixed.kind === 'grammar') changed.push(fixed.item);
+          if ('audio' in prev && 'audio' in fixed) stale.push(...Object.keys(prev.audio).filter((s) => !(s in fixed.audio)).map((s) => clipKeyOf(e.id, s)));
           updated++;
           continue;
         }
       }
       this.put(next);
-      merged++;
+      if (replaced) updated++;
+      else merged++;
     }
     const gone = removed.filter((id) => this.entries.has(id));
     for (const id of gone) {
@@ -383,9 +412,10 @@ class BankStore {
     if (!saved) for (const [id, prev] of undo) prev ? this.put(prev) : this.drop(id);
     this.emit();
     if (!saved) throw new BankSaveError(storageProblem.get() || '未能保存');
+    for (const k of stale) await bankDelete('audio', k).catch(() => {});
     // 错题本里存的是整道题：跟着换、跟着删
     changed.forEach((it) => store.reviseAi(it));
-    gone.filter((id) => id.startsWith('g:')).forEach((id) => store.removeAiMistake(id.slice(2)));
+    removed.filter((id) => id.startsWith('g:')).forEach((id) => store.removeAiMistake(id.slice(2)));
     return { added, merged, updated, removed: gone.length };
   }
 
@@ -439,8 +469,10 @@ class BankStore {
     this.put({ ...e, audio });
     this.emit();
   }
-  getClip(id: string, segId: string) {
-    return bankGet<BankClip>('audio', clipKeyOf(id, segId));
+  /** 条目上没记着的段算没有录音（台词改过，存着的还是旧的） */
+  async getClip(id: string, segId: string): Promise<BankClip | undefined> {
+    const e = this.entries.get(id);
+    return e && 'audio' in e && !(segId in e.audio) ? undefined : bankGet<BankClip>('audio', clipKeyOf(id, segId));
   }
   /** 播放用：浏览器放不了 Ogg 时现解成 WAV；返回能直接放的字节和类型 */
   async getPlayableClip(id: string, segId: string): Promise<{ data: Uint8Array; type: string; seconds: number } | null> {

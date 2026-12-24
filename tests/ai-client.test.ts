@@ -74,7 +74,7 @@ test('429 自动重试；401 不重试并给出可读的说明', async () => {
   globalThis.fetch = (async () => {
     n++;
     if (n === 1) return new Response('{"error":{"message":"rate"}}', { status: 429 });
-    return streamResponse([`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\n`]);
+    return streamResponse([`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\ndata: [DONE]\n\n`]);
   }) as unknown as typeof fetch;
   const retries: number[] = [];
   const out = await streamChat({ settings: base, system: 's', messages: [{ role: 'user', content: 'u' }], onRetry: (a, w) => retries.push(w) });
@@ -129,7 +129,8 @@ const serve = (...replies: (() => Response)[]) => {
   }) as typeof fetch;
   return bodies;
 };
-const ok = () => streamResponse([sse(said('ok'))]);
+const DONE = 'data: [DONE]\n\n';
+const ok = () => streamResponse([sse(said('ok')), DONE]);
 const refuse = (msg: string, status = 400) => () => new Response(JSON.stringify({ error: { message: msg } }), { status });
 
 test('温度：新的 Claude、GPT-5 起、o 系列和 Gemini 3 起不发，其他模型按调用方给的值', async () => {
@@ -185,6 +186,64 @@ test('输出被截断：说出来；整段读的把上限翻倍再试一次；�
   await assert.rejects(ask({}, s), /拦下/);
 });
 
+test('上限抬过头、接口说只能给多少：按它说的来，不会一直 400', async () => {
+  const reply = (b: Record<string, unknown>, cap: number, say: (sent: unknown) => string, reason: string) =>
+    Number(b.max_tokens) > cap ? new Response(JSON.stringify({ error: { message: say(b.max_tokens) } }), { status: 400 }) : streamResponse([sse({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'x' } }, { type: 'message_delta', delta: { stop_reason: reason } })]);
+  const says: [string, (sent: unknown) => string][] = [
+    ['claude-3-5-sonnet-20241022', (n) => `max_tokens: ${n} > 8192, which is the maximum allowed number of output tokens for claude-3-5-sonnet-20241022`],
+    ['claude-3-5-haiku-relay', () => 'Invalid max_tokens value, the valid range of max_tokens is [1, 8192]'],
+  ];
+  for (const [model, say] of says) {
+    const s = { protocol: 'anthropic' as const, model };
+    const sent: unknown[] = [];
+    let reason = 'max_tokens';
+    globalThis.fetch = (async (_u: string, i: RequestInit) => {
+      const b = JSON.parse(String(i.body));
+      sent.push(b.max_tokens);
+      return reply(b, 8192, say, reason);
+    }) as typeof fetch;
+    await assert.rejects(ask({ maxTokens: 6000 }, s), /截断/);
+    assert.deepEqual(sent, [6000, 12000, 8192], model);
+    reason = 'end_turn';
+    sent.length = 0;
+    assert.equal(await ask({ maxTokens: 6000 }, s), 'x');
+    assert.deepEqual(sent, [8192], '以后不再超');
+  }
+});
+
+test('空内容、断在半路：先重来一次；平时不发结束标记的接口照用', async () => {
+  const think = { choices: [{ delta: { reasoning_content: '…' }, finish_reason: 'stop' }] };
+  let bodies = serve(() => streamResponse([sse(think)]), ok);
+  assert.equal(await ask({}, { model: 'end-1' }), 'ok');
+  assert.equal(bodies.length, 2);
+  bodies = serve(() => streamResponse([sse(think)]));
+  await assert.rejects(ask({}, { model: 'end-1' }), /空内容/);
+  assert.equal(bodies.length, 2);
+  // 从来没见过结束标记的接口：收到什么算什么
+  const half = () => streamResponse([sse(said('{"ok":tr'))]);
+  bodies = serve(half);
+  assert.equal(await ask({}, { model: 'end-2' }), '{"ok":tr');
+  assert.equal(bodies.length, 1);
+  // 见过的：重来一次；还是没有就照用；边收边用的说明断了
+  serve(ok);
+  await ask({}, { model: 'end-2' });
+  bodies = serve(half, () => streamResponse([sse(said('{"ok":true}')), DONE]));
+  assert.equal(await ask({}, { model: 'end-2' }), '{"ok":true}');
+  bodies = serve(half);
+  assert.equal(await ask({}, { model: 'end-2' }), '{"ok":tr');
+  assert.equal(bodies.length, 2);
+  bodies = serve(half);
+  await assert.rejects(ask({ onText: () => {} }, { model: 'end-2' }), /输出中断/);
+  assert.equal(bodies.length, 1);
+});
+
+test('测试连接：限流、出错马上报，不等不重试', async () => {
+  const bodies = serve(() => new Response('{"error":{"message":"slow down"}}', { status: 429 }));
+  const t = Date.now();
+  await assert.rejects(ask({ once: true }), (e: unknown) => e instanceof AiError && e.status === 429);
+  assert.ok(bodies.length === 1 && Date.now() - t < 500);
+});
+
 test('200 里包着错误、返回一张网页，都不算成功', async () => {
   const json = (body: string, type = 'application/json') => () => new Response(body, { status: 200, headers: { 'content-type': type } });
   serve(json('{"error":{"message":"额度已用完","code":"insufficient_quota"}}'));
@@ -193,6 +252,12 @@ test('200 里包着错误、返回一张网页，都不算成功', async () => {
   await assert.rejects(ask(), /不是对话结果/);
   serve(json('{"object":"list","data":[]}'));
   await assert.rejects(ask(), /不是对话结果/);
+  serve(json('{"code":401,"message":"无效的令牌"}'));
+  await assert.rejects(ask(), (e: unknown) => e instanceof AiError && e.status === 401 && e.message === '无效的令牌');
+  serve(json('{"error":{"message":"额度已用完","code":"insufficient_quota"}}', 'text/event-stream'));
+  await assert.rejects(ask(), /额度已用完/, '标成事件流的 JSON 错误');
+  serve(() => streamResponse(['data: null\n\n', sse(said('ok')), DONE]));
+  assert.equal(await ask(), 'ok');
   const n = serve(() => streamResponse([sse({ error: { message: 'busy', type: 'overloaded_error' } })]), ok);
   assert.equal(await ask(), 'ok', '过载再试一次');
   assert.equal(n.length, 2);
@@ -271,7 +336,7 @@ test('用量：两种协议都记，按天累计', async () => {
   const { usageStore, usageSummary } = await import('../src/lib/ai/usage');
   const sum = () => usageSummary(usageStore.get())?.month || { requests: 0, input: 0, output: 0 };
   const before = sum();
-  serve(() => streamResponse([sse(said('ok'), { choices: [], usage: { prompt_tokens: 120, completion_tokens: 30 } })]));
+  serve(() => streamResponse([sse(said('ok'), { choices: [], usage: { prompt_tokens: 120, completion_tokens: 30 } }), DONE]));
   await ask();
   serve(() => streamResponse([sse({ type: 'message_start', message: { usage: { input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 1 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'ok' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 25 } })]));
   await ask({}, { protocol: 'anthropic' });

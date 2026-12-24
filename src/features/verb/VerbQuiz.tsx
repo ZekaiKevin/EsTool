@@ -7,7 +7,7 @@ import { alternatives, diagnoseVerbAnswer, tenseById, STEM_CHANGE_FAMILIES, type
 import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
 import { Button, Tag, cx } from '../../components/ui';
 import { IconSpeaker } from '../../components/icons';
-import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
+import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useLookPause, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
 import { ConjugationTable } from './ConjugationTable';
 import { SessionGone } from '../vocab/VocabQuiz';
 
@@ -34,6 +34,7 @@ export const VerbQuiz = () => {
   const [removed, setRemoved] = useState(false);
   /** 撤销“算我对” */
   const undo = useRef<(() => void) | null>(null);
+  const look = useLookPause();
   /** 答这题之前连对几题（改判后接上） */
   const streakBefore = useRef(0);
   const startedAt = useRef(Date.now() - (saved?.ms ?? 0));
@@ -53,6 +54,7 @@ export const VerbQuiz = () => {
     const diag = diagnoseVerbAnswer(user, { correct: q.correct, typeId: q.typeId, pIndex: q.pIndex, verbObj: q.verbObj });
     const verdict: Verdict = diag.isCorrect ? 'right' : diag.isFuzzy ? 'accent' : 'wrong';
     const before = store.getCard(cardId);
+    look.start(verdict);
     store.recordVerb(q.libId, q.verbObj.verb, q.typeId, q.pIndex, verdict, user);
     const item = { prompt: `${q.verbObj.verb} · ${tense.fullLabel}${q.pronoun ? ` · ${q.pronoun}` : ''}`, answer: q.correct, user, verdict, tag: tense.label, note: diag.msg, ref: cardId };
     judgeTransition(() => {
@@ -114,7 +116,7 @@ export const VerbQuiz = () => {
     navigate(`/result/${rec.id}`, { replace: true, onCommit: () => setActiveSession(null) });
   };
   const next = () => {
-    if (!session || !answered) return;
+    if (!session || !answered || !look.over()) return;
     if (idx >= qs.length - 1) return finish();
     withTransition(() => {
       setIdx(idx + 1);
@@ -162,7 +164,7 @@ export const VerbQuiz = () => {
       aside={<SpeakToggle />}
     >
       <StageTop>
-        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center">
+        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center short:gap-2">
           <div className="flex flex-wrap justify-center gap-2">
             <Tag tone="accent">{tense.fullLabel}</Tag>
             {/* 按作答前的状态显示：答错后不在题目上临时加标签，题目不会在判定时晃动 */}
@@ -174,8 +176,8 @@ export const VerbQuiz = () => {
             )}
           </div>
           <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
-            {q.pronoun && <span className="font-display text-[clamp(24px,4vw,36px)] font-semibold text-ink-3">{q.pronoun}</span>}
-            <span lang="es" className="font-display text-[clamp(48px,8vw,76px)] leading-none font-bold tracking-[-0.03em]">
+            {q.pronoun && <span className="font-display text-[clamp(24px,4vw,36px)] short:text-[24px] font-semibold text-ink-3">{q.pronoun}</span>}
+            <span lang="es" className="font-display text-[clamp(48px,8vw,76px)] short:text-[36px] leading-none font-bold tracking-[-0.03em]">
               {q.verbObj.verb}
             </span>
           </div>
@@ -205,7 +207,7 @@ export const VerbQuiz = () => {
             override();
           } else if (e.key === 'Enter') {
             e.preventDefault();
-            answered ? next() : submit();
+            if (!e.repeat) answered ? next() : submit();
           } else if (e.key === 'Delete' && answered && inBook) {
             e.preventDefault();
             removeFromBook();
@@ -233,7 +235,7 @@ export const VerbQuiz = () => {
                 撤销改判
               </Button>
             )}
-            {inBook && (
+            {(inBook || removed) && (
               <Button variant="ghost" kbd="Del" onClick={removeFromBook} disabled={removed}>
                 {removed ? '已移出错题本' : '移出错题本'}
               </Button>

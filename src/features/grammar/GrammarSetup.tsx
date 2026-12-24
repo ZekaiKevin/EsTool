@@ -14,6 +14,7 @@ import { RecentSessions } from '../common';
 import { SummaryPanel, useEnterToStart } from '../setupParts';
 import { AiSettingsForm } from '../settings/AiSettingsForm';
 import { startGrammarRun, startReplay } from './run';
+import { mayReplace } from '../ResumeStrip';
 import { sourceOf, type SourcePref } from '../../lib/bank/model';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
@@ -160,12 +161,13 @@ export const PracticeSetup = () => {
 
   const disabledReason = !selected.length ? '至少选一个考点' : !g.formats.length ? '至少选一种题型' : !slots.length ? '所选考点不支持这些题型' : src.mode === 'bank' && !take ? '题库里没有符合条件的题' : '';
 
-  const go = (plan: Plan, title: string, subtitle: string, source?: SourcePref) => {
+  const go = async (plan: Plan, title: string, subtitle: string, source?: SourcePref) => {
     // 只从题库挑时不用调 AI
     if (configErr && source?.mode !== 'bank') {
       setShowConfig(true);
       return toast(`AI 未配置：${configErr}`, 'bad');
     }
+    if (!(await mayReplace('grammar'))) return;
     startGrammarRun(plan, s.ai, { verify: g.verify, title, subtitle, source });
     navigate('/grammar/quiz');
   };
@@ -173,22 +175,22 @@ export const PracticeSetup = () => {
   const startSkills = () => {
     if (disabledReason) return toast(disabledReason);
     const names = selected.map((sk) => sk.name);
-    go(skillsPlan, `语法 · ${selected.length} 个考点`, names.length > 3 ? `${names.slice(0, 3).join('、')} 等` : names.join('、'), src);
+    void go(skillsPlan, `语法 · ${selected.length} 个考点`, names.length > 3 ? `${names.slice(0, 3).join('、')} 等` : names.join('、'), src);
   };
   useEnterToStart(startSkills, !disabledReason);
 
   const toggleSkill = (id: string) => set({ skills: g.skills.includes(id) ? g.skills.filter((x) => x !== id) : [...g.skills, id] });
   const toggleFormat = (f: Format) => set({ formats: g.formats.includes(f) ? g.formats.filter((x) => x !== f) : FORMATS.filter((x) => x === f || g.formats.includes(x)) });
 
-  const replay = () => {
-    if (!mistakes.length) return;
+  const replay = async () => {
+    if (!mistakes.length || !(await mayReplace('grammar'))) return;
     startReplay(mistakes.slice(0, 20).map((m) => m.item as Item));
     navigate('/grammar/quiz');
   };
   const variants = () => {
     if (!mistakes.length) return;
     const from = mistakes.slice(0, 10).map((m) => m.item as Item);
-    go({ kind: 'variants', level, from }, '语法 · 错题变式', `${from.length} 题`);
+    void go({ kind: 'variants', level, from }, '语法 · 错题变式', `${from.length} 题`);
   };
 
   const minutes = Math.max(1, Math.round((total * 40) / 60));

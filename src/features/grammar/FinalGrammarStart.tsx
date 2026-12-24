@@ -169,7 +169,7 @@ export const FinalGrammarStart = () => {
           </button>
         )}
       </aside>
-      <MobileStartBar watch={aside} label={label} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? '' : '题'} />
+      <MobileStartBar watch={aside} label={label} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? `第 ${cur.set} 套` : '题'} />
     </div>
   );
 };

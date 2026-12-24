@@ -247,7 +247,7 @@ export const FinalStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={startLabel} disabled={!ongoing && blocked} onClick={() => void start()} big={ongoing ? undefined : max} sub={ongoing ? '' : `分 · ${parts.length} 部分`} />
+      <MobileStartBar watch={aside} label={startLabel} disabled={!ongoing && blocked} onClick={() => void start()} big={ongoing ? undefined : max} sub={ongoing ? `第 ${ongoing.set} 套` : `分 · ${parts.length} 部分`} />
     </>
   );
 };

@@ -1,10 +1,10 @@
 // 没做完的一组练习：接着做，或者放弃。首页和各自的开始页顶上显示；一题没答的不显示。
 import { useSyncExternalStore } from 'react';
 import { navigate } from '../app/router';
-import { activeStore, getProgress, setActiveSession } from '../app/session';
-import { Button } from '../components/ui';
+import { activeStore, getActiveSession, getProgress, setActiveSession } from '../app/session';
+import { Button, confirmDialog } from '../components/ui';
 import { IconPen } from '../components/icons';
-import { clearGrammarRun, grammarProgress, useGrammarRun } from './grammar/run';
+import { clearGrammarRun, getGrammarRun, grammarProgress, useGrammarRun } from './grammar/run';
 
 interface Left {
   title: string;
@@ -13,6 +13,13 @@ interface Left {
   go: () => void;
   drop: () => void;
 }
+
+const askDrop = (title: string) => confirmDialog({ title: `放弃未完成的「${title}」？`, body: '已答的题不受影响。', confirmText: '放弃' });
+/** 开新的一组会顶掉没做完的那组：先问。语法自己占一个位置，单词和变位共用一个 */
+export const mayReplace = async (kind: 'vocab' | 'verb' | 'grammar'): Promise<boolean> => {
+  const left = kind === 'grammar' ? (grammarProgress()?.verdicts.length ? getGrammarRun() : null) : getProgress()?.verdicts.length ? getActiveSession() : null;
+  return !left || askDrop(left.title);
+};
 
 export const ResumeStrip = ({ kind }: { kind?: 'vocab' | 'verb' | 'grammar' }) => {
   const s = useSyncExternalStore(activeStore.subscribe, activeStore.get);
@@ -32,7 +39,7 @@ export const ResumeStrip = ({ kind }: { kind?: 'vocab' | 'verb' | 'grammar' }) =
         </span>
       </span>
       <span className="flex gap-1.5">
-        <Button size="sm" variant="ghost" onClick={x.drop}>
+        <Button size="sm" variant="ghost" onClick={async () => (await askDrop(x.title)) && x.drop()}>
           放弃
         </Button>
         <Button size="sm" variant="secondary" onClick={x.go}>

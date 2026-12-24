@@ -412,7 +412,7 @@ export const Toaster = () => {
 // ---------------------------------------------------------------- 对话框（替代 alert / confirm / prompt）
 
 type DialogReq =
-  | { kind: 'confirm'; title: string; body?: ReactNode; confirmText?: string; cancelText?: string; danger?: boolean; resolve: (v: boolean) => void }
+  | { kind: 'confirm'; title: string; body?: ReactNode; confirmText?: string; otherText?: string; danger?: boolean; resolve: (v: boolean | null) => void }
   | { kind: 'prompt'; title: string; body?: ReactNode; defaultValue?: string; confirmText?: string; resolve: (v: string | null) => void };
 
 let dialogReq: DialogReq | null = null;
@@ -422,8 +422,12 @@ const setDialog = (d: DialogReq | null) => {
   dialogListeners.forEach((l) => l());
 };
 
-export const confirmDialog = (opts: { title: string; body?: ReactNode; confirmText?: string; cancelText?: string; danger?: boolean }) =>
-  new Promise<boolean>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve }));
+export const confirmDialog = (opts: { title: string; body?: ReactNode; confirmText?: string; danger?: boolean }) =>
+  new Promise<boolean>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve: (v) => resolve(v === true) }));
+
+/** 二选一：主按钮 true，另一个按钮 false；按 Esc 或右上角关掉是 null，什么都不做 */
+export const chooseDialog = (opts: { title: string; body?: ReactNode; confirmText: string; otherText: string }) =>
+  new Promise<boolean | null>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve }));
 
 export const promptDialog = (opts: { title: string; body?: ReactNode; defaultValue?: string; confirmText?: string }) =>
   new Promise<string | null>((resolve) => setDialog({ kind: 'prompt', ...opts, resolve }));
@@ -454,7 +458,7 @@ export const DialogHost = () => {
     first?.focus();
     if (first instanceof HTMLInputElement) first.select();
   }, [req]);
-  const finish = (ok: boolean) => {
+  const finish = (ok: boolean | null) => {
     if (!req) return;
     if (req.kind === 'confirm') req.resolve(ok);
     else req.resolve(ok ? text.trim() || null : null);
@@ -466,7 +470,7 @@ export const DialogHost = () => {
       aria-labelledby="dialog-title"
       onCancel={(e) => {
         e.preventDefault();
-        finish(false);
+        finish(null);
       }}
       className="m-auto w-[min(440px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-0 text-ink shadow-lift backdrop:bg-black/40"
     >
@@ -481,7 +485,7 @@ export const DialogHost = () => {
         >
           <div className="flex items-start justify-between gap-4">
             <h2 id="dialog-title" className="text-lg font-bold leading-snug">{req.title}</h2>
-            <button type="button" aria-label="关闭" onClick={() => finish(false)} className="press -mt-1 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
+            <button type="button" aria-label="关闭" onClick={() => finish(null)} className="press -mt-1 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
               <IconX />
             </button>
           </div>
@@ -496,8 +500,8 @@ export const DialogHost = () => {
             />
           )}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <Button variant="ghost" data-first={(req.kind === 'confirm' && req.danger) || undefined} onClick={() => finish(false)}>
-              {(req.kind === 'confirm' && req.cancelText) || '取消'}
+            <Button variant="ghost" data-first={(req.kind === 'confirm' && req.danger) || undefined} onClick={() => finish(req.kind === 'confirm' && req.otherText ? false : null)}>
+              {(req.kind === 'confirm' && req.otherText) || '取消'}
             </Button>
             <Button type="submit" variant={req.kind === 'confirm' && req.danger ? 'danger' : 'primary'} data-first={(req.kind === 'confirm' && !req.danger) || undefined}>
               {req.confirmText || '确定'}

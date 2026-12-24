@@ -11,6 +11,8 @@ export class AiError extends Error {
   truncated = false;
   /** 接口要求等多久再来（毫秒） */
   retryAfter = 0;
+  /** 没见到结束标记就断了：已经收到的正文（可能是完整的，有的中转站不发结束标记） */
+  partial?: string;
   constructor(message: string, public status = 0, public retryable = false) {
     super(message);
     this.name = 'AiError';
@@ -47,9 +49,22 @@ const keyOf = (s: AiSettings) => `${chatEndpoint(s)}|${s.model.trim()}`;
 /** 被截断过的接口：以后输出上限至少给这么多 */
 const capFloor = new Map<string, number>();
 const MAX_CAP = 32_000;
+/** 接口自己说的输出上限（发多了报 400 时写在说明里） */
+const capLimit = new Map<string, number>();
 /** 输出上限。Anthropic 协议必须写；OpenAI 协议平时不发，由服务端定，被截断过才发 */
 const capFor = (o: StreamOptions) =>
-  Math.max(o.maxTokens ?? 8000, o.settings.protocol !== 'anthropic' || thinksByDefault(o.settings.model) ? MIN_THINKING_TOKENS : 0, capFloor.get(keyOf(o.settings)) || 0);
+  Math.min(
+    Math.max(o.maxTokens ?? 8000, o.settings.protocol !== 'anthropic' || thinksByDefault(o.settings.model) ? MIN_THINKING_TOKENS : 0, capFloor.get(keyOf(o.settings)) || 0),
+    capLimit.get(keyOf(o.settings)) ?? Infinity,
+  );
+/** “max_tokens: 16000 > 8192”“valid range is [1, 8192]”里允许的上限；说的不是这件事返回 0 */
+const limitIn = (msg: string, sent: number): number => {
+  if (!/max_(?:completion_|output_)?tokens|(?:output|completion) tokens/i.test(msg)) return 0;
+  const n = (msg.match(/\d[\d,]*/g) || []).map((x) => Number(x.replace(/,/g, ''))).filter((x) => x >= 256 && x < sent);
+  return n.length ? Math.max(...n) : 0;
+};
+/** 发过结束标记的接口：以后没见到就是断了 */
+const endsSeen = new Set<string>();
 
 /** 可有可无的参数。有的接口不认，回 400：去掉再试，成了就记住 */
 type Optional = 'temperature' | 'stream_options' | 'max_tokens';
@@ -118,6 +133,8 @@ export interface StreamOptions {
   totalTimeoutMs?: number;
   /** 输出字符上限（OpenAI 兼容接口没发 max_tokens，靠这个兜底） */
   maxChars?: number;
+  /** 出错马上报，不等不重试（测试连接） */
+  once?: boolean;
 }
 
 /** 本机和局域网地址 */
@@ -162,6 +179,15 @@ const apiError = (e: unknown): AiError => {
   const code = Number(x.code) >= 400 && Number(x.code) < 600 ? Number(x.code) : 0;
   const msg = String(x.message || '接口返回错误').slice(0, 240);
   return new AiError(msg, code, !outOfMoney(`${kind} ${msg}`) && (/overload|rate_limit|server_error|unavailable/i.test(kind) || code === 429 || code >= 500));
+};
+
+const EMPTY = '接口返回了空内容';
+/** 接口说成功、回来的却不是对话结果。中转站常把错误这样包着：{"code":401,"message":"无效的令牌"} */
+const notAnswer = (j: unknown): AiError => {
+  const x = (j && typeof j === 'object' ? j : {}) as { error?: unknown; message?: unknown; msg?: unknown; code?: unknown };
+  const message = x.message ?? x.msg;
+  if (x.error) return apiError(x.error);
+  return typeof message === 'string' && message ? apiError({ message, code: x.code }) : new AiError('接口返回的不是对话结果（地址可能有误）');
 };
 
 /** 结束原因不正常：被截断、被拦下 */
@@ -257,28 +283,37 @@ const streamOnce = async (o: StreamOptions, send: Optional[]): Promise<string> =
       } catch {
         throw new AiError('接口返回的不是对话结果（地址可能有误）');
       }
-      if (j?.error) throw apiError(j.error);
-      if (!j || typeof j !== 'object' || (!j.choices && !j.content)) throw new AiError('接口返回的不是对话结果（地址可能有误）');
+      if (!j || typeof j !== 'object' || (!j.choices && !j.content)) throw notAnswer(j);
+      if (j.error) throw apiError(j.error);
       full = textOf(j.choices?.[0]?.message?.content ?? j.content);
       meter(j.usage);
-      o.onText?.(full, full);
+      if (full) o.onText?.(full, full);
       checkFinish(j.choices?.[0]?.finish_reason ?? j.stop_reason);
+      if (!full.trim()) throw new AiError(EMPTY, 0, true);
       return full;
     }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
+    let ended = false;
+    /** 不是事件流格式的内容：有的中转站出错时照样标成事件流，正文却是一段 JSON */
+    let stray = '';
     const onLine = (line: string) => {
       const t = line.trim();
-      if (!t.startsWith('data:')) return;
+      if (!t.startsWith('data:')) {
+        if (!full && stray.length < 4000) stray += t;
+        return;
+      }
       const data = t.slice(5).trim();
+      if (data === '[DONE]') ended = true;
       if (!data || data === '[DONE]') return;
-      let evt: Record<string, unknown>;
+      let evt: Record<string, unknown> | null;
       try {
         evt = JSON.parse(data);
       } catch {
         return;
       }
+      if (!evt || typeof evt !== 'object') return;
       if (evt.error) throw apiError(evt.error);
       let delta = '';
       if (anthropic) {
@@ -290,7 +325,7 @@ const streamOnce = async (o: StreamOptions, send: Optional[]): Promise<string> =
         else if (evt.type === 'message_delta') {
           finish = d.stop_reason || finish;
           meter(evt.usage);
-        }
+        } else if (evt.type === 'message_stop') ended = true;
       } else {
         const choice = (evt.choices as { delta?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown }; finish_reason?: unknown }[] | undefined)?.[0];
         delta = textOf(choice?.delta?.content);
@@ -315,6 +350,17 @@ const streamOnce = async (o: StreamOptions, send: Optional[]): Promise<string> =
     // 最后一行可能没有换行
     onLine(buf + decoder.decode());
     checkFinish(finish);
+    if (!full.trim()) {
+      let j: unknown = null;
+      try {
+        j = JSON.parse(stray);
+      } catch {
+        /* 不是 JSON */
+      }
+      throw j ? notAnswer(j) : new AiError(EMPTY, 0, true);
+    }
+    if (ended || finish) endsSeen.add(keyOf(s));
+    else if (endsSeen.has(keyOf(s))) throw Object.assign(new AiError('输出中断', 0, true), { partial: full });
     return full;
   } catch (e) {
     if (o.signal?.aborted) throw cancelled();
@@ -355,6 +401,8 @@ export const streamChat = async (o: StreamOptions & { onRetry?: (attempt: number
   const host = chatEndpoint(s);
   let without: Optional[] = [];
   let cut = false;
+  /** 为“空内容”“没见到结束标记”已经重来过一次 */
+  let again = false;
   for (let attempt = 0; ; ) {
     let received = false;
     const pause = (pausedUntil.get(host) || 0) - Date.now();
@@ -377,6 +425,12 @@ export const streamChat = async (o: StreamOptions & { onRetry?: (attempt: number
     } catch (e) {
       if (!(e instanceof AiError)) throw e;
       if (e.status === 400 || e.status === 422) {
+        const sent = s.protocol === 'anthropic' || send.includes('max_tokens') ? capFor(o) : 0;
+        const limit = sent && limitIn(e.message, sent);
+        if (limit) {
+          capLimit.set(keyOf(s), limit);
+          continue;
+        }
         // 说明里点了名就去掉那一个，没点名就都去掉
         const named = send.filter((k) => e.message.toLowerCase().includes(k));
         const drop = named.length ? named : send;
@@ -385,10 +439,19 @@ export const streamChat = async (o: StreamOptions & { onRetry?: (attempt: number
         continue;
       }
       if (e.truncated) {
-        capFloor.set(keyOf(s), Math.min(MAX_CAP, 2 * capFor(o)));
-        // 审题、批改这种整段读的：上限翻倍再来一次
-        if (cut || o.onText) throw e;
+        const sent = capFor(o);
+        capFloor.set(keyOf(s), Math.min(MAX_CAP, 2 * sent));
+        // 审题、批改这种整段读的：上限翻倍再来一次。已经顶到接口允许的上限就不用了
+        if (cut || o.onText || capFor(o) <= sent) throw e;
         cut = true;
+        continue;
+      }
+      if (o.once) throw e;
+      if (e.partial !== undefined || e.message === EMPTY) {
+        if (received) throw e;
+        if (again && e.partial !== undefined) return e.partial;
+        if (again) throw e;
+        again = true;
         continue;
       }
       const limited = e.status === 429;

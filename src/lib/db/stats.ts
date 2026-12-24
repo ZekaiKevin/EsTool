@@ -32,12 +32,12 @@ const isRight = (l: LogEntry) => l.v === 'right' || l.v === 'override';
 /** 练过的日子（本地日期）：单词、变位、语法看作答日志，听力、阅读、翻译、模拟卷看练习记录；更早的在 store.days 里 */
 export const activeDays = (store: Pick<AppStore, 'logs' | 'sessions' | 'days'>): Set<string> => {
   const days = new Set(store.days);
-  // 日志按时间排好，同一天的不重复换算
-  let end = 0;
+  // 日志按时间排好，同一天的不重复换算。换夏令时那天不是 24 小时，结束时间按下一个零点算
+  let [start, end] = [0, 0];
   for (const l of store.logs) {
-    if (l.t < end && l.t >= end - DAY) continue;
-    const start = startOfDay(l.t);
-    end = start + DAY;
+    if (l.t >= start && l.t < end) continue;
+    start = startOfDay(l.t);
+    end = startOfDay(start + 1.5 * DAY);
     days.add(dayKey(l.t));
   }
   for (const s of store.sessions) days.add(dayKey(s.t));

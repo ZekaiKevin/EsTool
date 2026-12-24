@@ -9,7 +9,7 @@ import { normalizeAnswer, stripAccents } from '../../lib/spanish/text';
 import type { VerbPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { PageHeader, RecentSessions } from '../common';
-import { ResumeStrip } from '../ResumeStrip';
+import { ResumeStrip, mayReplace } from '../ResumeStrip';
 import { CheckChip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
 import { buildVerbSession, trainableVerbs } from './build';
 import { ConjugationTable } from './ConjugationTable';
@@ -184,14 +184,15 @@ export const VerbSetup = () => {
   const setTenses = (ids: TenseId[]) => set({ tenses: Object.fromEntries(TENSES.map((t) => [t.id, ids.includes(t.id)])) as Record<TenseId, boolean> });
   const toggleTense = (id: TenseId) => set({ tenses: { ...p.tenses, [id]: !p.tenses[id] } });
 
-  const start = () => {
+  const start = async () => {
     if (disabledReason) return toast(disabledReason);
     const sess = buildVerbSession(p, selected);
     if (typeof sess === 'string') return toast(sess);
+    if (!(await mayReplace('verb'))) return;
     setActiveSession(sess);
     navigate('/verb/quiz');
   };
-  useEnterToStart(start, !disabledReason);
+  useEnterToStart(() => void start(), !disabledReason);
 
   const samples = (onTenses.length ? onTenses : (['indicative'] as TenseId[])).slice(0, 3).map((id) => ({ id, ...SAMPLES[id] }));
   const tenseSummary =

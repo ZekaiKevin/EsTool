@@ -535,7 +535,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
             {exam ? '考试' : '练习'} · {max} 分
           </span>
         </div>
-        <ol aria-label="部分" className="ml-auto flex flex-wrap gap-1.5">
+        <ol aria-label="部分" className="flex flex-wrap gap-1.5 max-sm:order-last max-sm:w-full sm:ml-auto">
           {r.parts.map((pp, i) => {
             const cur = i === r.part;
             const done = exam ? r.played.includes(pp) : false;
@@ -559,7 +559,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
             );
           })}
         </ol>
-        <span role="timer" aria-label="已用时间" className="tabular flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 font-mono text-[15px] font-semibold">
+        <span role="timer" aria-label="已用时间" className="tabular flex min-h-10 items-center gap-2 rounded-[10px] max-sm:ml-auto border border-line bg-surface px-3.5 font-mono text-[15px] font-semibold">
           <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="text-ink-3">
             <circle cx="12" cy="13" r="8" />
             <path d="M12 9v4l2 2M9 2h6" />

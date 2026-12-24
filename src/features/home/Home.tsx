@@ -1,13 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { navigate } from '../../app/router';
 import { useCurrentLibrary, useDerived } from '../../app/hooks';
-import { setActiveSession } from '../../app/session';
+import { getActiveSession, setActiveSession } from '../../app/session';
 import { store } from '../../lib/db/store';
 import { activeDays, lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity } from '../../lib/db/stats';
 import { Button, Card, Notice, SectionTitle, cx, toast, toneBg, toneText } from '../../components/ui';
 import { IconArrowRight, IconFlame } from '../../components/icons';
 import { REVIEW_MAX, buildMultiReviewSession, buildReviewSession } from '../vocab/build';
-import { ResumeStrip } from '../ResumeStrip';
+import { ResumeStrip, mayReplace } from '../ResumeStrip';
 import { TENSES } from '../../lib/spanish/verbs';
 import { corpusNow, corpusStore } from '../../lib/read/corpus';
 import { bank } from '../../lib/bank/store';
@@ -67,8 +67,10 @@ export const Home = () => {
   );
   const othersDue = others.reduce((n, x) => n + x.queue.due.length, 0);
 
-  const begin = (s: ReturnType<typeof buildReviewSession>) => {
+  const begin = async (s: ReturnType<typeof buildReviewSession>) => {
     if (typeof s === 'string') return toast(s);
+    // 没做完的也是今日复习：剩下的词还在今天的队列里，不用问
+    if (!getActiveSession()?.compareKey.startsWith('review') && !(await mayReplace('vocab'))) return;
     setActiveSession(s);
     navigate('/vocab/quiz');
   };
@@ -196,17 +198,17 @@ export const Home = () => {
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {total > 0 && (
-              <Button variant="hero" size="lg" kbd="Enter" onClick={startReview}>
+              <Button variant="hero" size="lg" kbd="Enter" onClick={startReview} className="max-sm:w-full">
                 开始今日复习
               </Button>
             )}
             {othersDue > 0 && (
-              <button type="button" onClick={() => begin(buildMultiReviewSession(others))} className="press min-h-12 cursor-pointer rounded-[14px] border border-hero-track px-4 text-[15px] font-semibold hover:bg-hero-track">
+              <button type="button" onClick={() => begin(buildMultiReviewSession(others))} className="press min-h-12 cursor-pointer rounded-[14px] border border-hero-track px-4 text-[15px] font-semibold hover:bg-hero-track max-sm:w-full">
                 其他词库到期 <span className="tabular font-mono">{othersDue}</span>
               </button>
             )}
             {total > 0 && (
-              <span className="tabular ml-auto text-sm text-hero-ink-2">
+              <span className="tabular text-sm text-hero-ink-2 max-sm:order-first max-sm:w-full sm:ml-auto">
                 {total > group ? `本组 ${group} 个 · ` : ''}约 {minutes} 分钟
               </span>
             )}

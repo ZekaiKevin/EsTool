@@ -27,6 +27,27 @@ test('只差重音、人称弄混、时态弄混', () => {
   assert.equal(diagnoseVerbAnswer('advertimos', { correct: 'advirtamos', typeId: 'subjunctive', pIndex: 3, verbObj: advertir }).kind, 'tense');
 });
 
+test('词尾写错的不说成词根变音', () => {
+  const of = (verb: string) => verbs.find((v) => v.verb === verb)!;
+  const admitir = of('admitir');
+  assert.notEqual(diagnoseVerbAnswer('admitemos', { correct: 'admitimos', typeId: 'indicative', pIndex: 3, verbObj: admitir }).kind, 'stem');
+  // 本来就规则的形式，换掉一个元音都不算变音
+  for (const v of verbs) {
+    if (!/ir$/.test(v.verb)) continue;
+    const c = v.indicative?.[3] || '';
+    if (/imos$/.test(c)) assert.notEqual(diagnoseVerbAnswer(c.replace(/imos$/, 'emos'), { correct: c, typeId: 'indicative', pIndex: 3, verbObj: v }).kind, 'stem', v.verb);
+  }
+  // 真的变音照旧认得出：正写法跟着变的、词尾的 y
+  assert.equal(diagnoseVerbAnswer('sego', { correct: 'sigo', typeId: 'indicative', pIndex: 0, verbObj: { ...admitir, verb: 'seguir' } }).stemChange, 'e → i');
+  assert.equal(diagnoseVerbAnswer('leió', { correct: 'leyó', typeId: 'preterite', pIndex: 2, verbObj: { ...admitir, verb: 'leer' } }).stemChange, 'i → y');
+});
+
+test('虚拟式过去未完成时两种写法都算对，只打标点不算', () => {
+  const q = { correct: 'hablara / hablase', typeId: 'subjImperfect', pIndex: 0 } as const;
+  for (const u of ['hablara', 'hablase', 'hablara / hablase', 'hablase, hablara']) assert.equal(diagnoseVerbAnswer(u, q).isCorrect, true, u);
+  for (const u of ['/', ',', ' / ', 'hablara / hable', 'hablará']) assert.equal(diagnoseVerbAnswer(u, q).isCorrect, false, u);
+});
+
 test('变位表里标出不规则的那一段', () => {
   assert.deepEqual(irregularSpan('advierto', 'adverto'), [3, 5]);
   assert.deepEqual(irregularSpan('advirtió', 'advertió'), [3, 4]);

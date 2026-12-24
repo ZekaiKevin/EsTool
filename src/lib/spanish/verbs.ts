@@ -275,11 +275,10 @@ const NONFINITE_IRREGULAR_GERUNDS: Record<string, string> = {
   freir: 'friendo',
   freír: 'friendo',
 };
+/** 按词尾认。不变的不在里面：agredir → agrediendo、sumergir → sumergiendo */
 const NONFINITE_GERUND_E_TO_I = [
-  'pedir', 'servir', 'sentir', 'preferir', 'advertir', 'divertir',
-  'despedir', 'impedir', 'referir', 'vestir', 'repetir', 'seguir',
-  'conseguir', 'elegir', 'corregir', 'medir', 'competir', 'venir',
-  'herir', 'mentir', 'requerir',
+  'pedir', 'medir', 'ervir', 'entir', 'ertir', 'erir', 'estir', 'etir', 'eguir', 'erguir',
+  'elegir', 'colegir', 'regir', 'rendir', 'gemir', 'concebir', 'eñir', 'venir',
 ];
 const NONFINITE_GERUND_O_TO_U = ['dormir', 'morir'];
 
@@ -380,15 +379,17 @@ export const deriveGerund = (lemma: string, preterite: string[] = []): string[] 
   if (!form && info.type !== 'ar') {
     if (isEIStemVerb(info)) {
       form = deriveEIStemGerund(info);
-    } else if (NONFINITE_GERUND_E_TO_I.some((ending) => info.plainBase === ending || info.plainBase.endsWith(ending))) {
-      form = `${info.plainStem.replace(/e([^e]*)$/, 'i$1')}iendo`;
+    } else if (NONFINITE_GERUND_E_TO_I.some((ending) => info.base.endsWith(ending))) {
+      form = `${info.stem.replace(/e([^e]*)$/, 'i$1')}iendo`;
     } else if (NONFINITE_GERUND_O_TO_U.some((ending) => info.plainBase === ending || info.plainBase.endsWith(ending))) {
       form = `${info.plainStem.replace(/o([^o]*)$/, 'u$1')}iendo`;
-    } else if (/[aeiou]$/i.test(stripSpanishAccents(info.stem))) {
-      form = `${info.stem}yendo`;
+    } else if (/([aeo]|[^gq]u|ü)$/i.test(info.stem.normalize('NFC').replace(/[áéó]$/i, stripSpanishAccents))) {
+      // distinguir、delinquir 的 u 不发音：照规则加 -iendo；argüir → arguyendo
+      form = `${info.stem.replace(/ü$/, 'u')}yendo`;
     }
   }
   if (!form) form = info.type === 'ar' ? `${info.stem}ando` : `${info.stem}iendo`;
+  form = form.replace(/(ñ|ll)iendo$/, '$1endo');
   return [addReflexiveToGerund(form, info.reflexive)];
 };
 
@@ -576,14 +577,15 @@ const STEM_CHANGES: { from: string; to: string; label: string }[] = [
 /**
  * 找出“用户只是没做某个词根变音”的情况。
  * 旧版用 replace(/i/g,'e') 把所有 i 都换掉，像 pidiendo 这种多个 i 的词就认不出来；
- * 这里逐个位置尝试，只还原一处变音。
+ * 这里逐个位置尝试，只还原一处变音；stemEnd 之后是词尾，不算（admitemos 是词尾写错）。
  */
-const findStemChange = (correctPlain: string, userPlain: string): string | null => {
+const findStemChange = (correctPlain: string, userPlain: string, stemEnd: number): string | null => {
   for (const change of STEM_CHANGES) {
     let at = correctPlain.indexOf(change.to);
     while (at !== -1) {
       const reverted = correctPlain.slice(0, at) + change.from + correctPlain.slice(at + change.to.length);
-      if (reverted === userPlain) return change.label;
+      // y 顶替的是词尾的 i（leyó），紧跟在词干后面
+      if (reverted === userPlain && at < stemEnd + (change.to === 'y' ? 1 : 0)) return change.label;
       at = correctPlain.indexOf(change.to, at + 1);
     }
   }
@@ -623,7 +625,7 @@ export const diagnoseVerbAnswer = (user: string, q: VerbQuestionLike): Diagnosis
   if (alts.length > 1) {
     // 两种写法（-ra / -se）：写一种、两种都写都算对；诊断按更接近的那一种
     const typed = user.split(/[/,，]/).map((x) => normalizeAnswer(x)).filter(Boolean);
-    if (typed.every((x) => alts.some((a) => normalizeAnswer(a) === x))) return { isCorrect: true, isFuzzy: false };
+    if (typed.length && typed.every((x) => alts.some((a) => normalizeAnswer(a) === x))) return { isCorrect: true, isFuzzy: false };
     const hit = alts.find((a) => plain(a) === plain(user)) || alts[0];
     return diagnoseVerbAnswer(user, { ...q, correct: hit });
   }
@@ -638,10 +640,13 @@ export const diagnoseVerbAnswer = (user: string, q: VerbQuestionLike): Diagnosis
   const real = otherForm(q, (f) => normalizeAnswer(f) === u) || otherForm(q, (f) => plain(f) === uNoAcc);
   if (real) return real;
 
-  const stem = findStemChange(cNoAcc, uNoAcc);
+  const reg = regularized(q);
+  // 不知道原形时只能都算词干；这个形式本来就规则的，谈不上变音
+  const lemma = stripSpanishAccents(q.verbObj?.verb || '').replace(/\(?se\)?$/i, '');
+  const stemEnd = lemma ? cNoAcc.lastIndexOf(' ') + 1 + lemma.length - 2 : Infinity;
+  const stem = plain(reg) === cNoAcc ? null : findStemChange(cNoAcc, uNoAcc, stemEnd);
   if (stem) return { isCorrect: false, kind: 'stem', stemChange: stem, msg: `词根变音 ${stem}` };
 
-  const reg = regularized(q);
   if (reg && plain(reg) === uNoAcc) return { isCorrect: false, kind: 'regular', msg: '按规则动词变了，这里不规则' };
 
   const pro = /^(?:no )?(me|te|se|nos|os) /.exec(c);

@@ -38,6 +38,26 @@ export const TabTaken = () => {
   );
 };
 
+/** 让给了别的标签页，但还有记录没写进去：只剩这一页有，先导出 */
+export const TabLeft = () => (
+  <Screen
+    title="已在另一个标签页打开"
+    actions={
+      <>
+        <Button variant="primary" onClick={backupFile}>
+          导出备份
+        </Button>
+        <Button variant="ghost" onClick={() => location.reload()}>
+          重新打开
+        </Button>
+      </>
+    }
+  >
+    <p className="text-sm leading-relaxed text-ink-2">{storageProblem.get() || '部分记录未保存'}</p>
+    <p className="text-sm leading-relaxed text-ink-3">未保存的记录仅保留在此页，关闭后丢失。</p>
+  </Screen>
+);
+
 export const LoadFailed = () => (
   <Screen
     title="无法读取学习数据"

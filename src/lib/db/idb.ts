@@ -1,5 +1,6 @@
 // 极简 IndexedDB 封装：整库读入内存，写入走“合并 + 延迟落盘”。
 // 浏览器没有 IndexedDB 时退化为纯内存，界面会提示；打不开或读不出来时抛错，由 store 转成只读。
+import { writingStopped } from './health';
 
 export const DB_NAME = 'xiyu-assistant';
 // 2：新增 aiBank（本地题库）；3：新增 aiFlags（“这题有问题”）；4：新增 saved（阅读 / 听力 / 翻译的错题和收藏）。升级只新建缺少的表，已有数据不动。
@@ -104,7 +105,7 @@ export const readKv = async (db: IDBDatabase): Promise<ReadResult<Record<string,
 
 type Op = { type: 'put'; value: unknown; key?: IDBValidKey } | { type: 'delete'; key: IDBValidKey } | { type: 'clear' };
 
-/** 一次提交的内容。后面的提交可能先成功，所以失败的要放回去时得知道顺序 */
+/** 一次提交的内容。页面要关时会有几批同时在写 */
 interface Batch<S extends string> {
   ops: Map<S, Map<string, Op>>;
   adds: Map<S, unknown[]>;
@@ -174,6 +175,11 @@ export class WriteQueue<S extends string = StoreName> {
     return this.fails > 0;
   }
 
+  /** 还有没写进去的 */
+  get unsaved() {
+    return this.pending.size > 0 || this.appends.size > 0 || this.batches.length > 0;
+  }
+
   private op(store: S, id: string, op: Op) {
     if (!this.pending.has(store)) this.pending.set(store, new Map());
     const map = this.pending.get(store)!;
@@ -200,7 +206,7 @@ export class WriteQueue<S extends string = StoreName> {
   flush(now = false): Promise<boolean> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    if (!this.db) return Promise.resolve(false);
+    if (!this.db || writingStopped()) return Promise.resolve(false);
     if (this.running && (!now || this.lost)) return this.running.then(() => (this.pending.size || this.appends.size ? this.flush() : true));
     if (!this.pending.size && !this.appends.size) return this.running ?? Promise.resolve(true);
     const p: Promise<boolean> = (this.lost ? this.reconnect() : this.commit()).then((ok) => {
@@ -236,11 +242,15 @@ export class WriteQueue<S extends string = StoreName> {
         if (batch.state !== 'run') return;
         batch.state = ok ? 'ok' : 'fail';
         if (!ok) {
-          this.restore(batch);
           if ((e as Error)?.name === 'InvalidStateError') this.lost = true;
           this.hooks.onError?.(e);
         }
-        while (this.batches.length && this.batches[0].state !== 'run') this.batches.shift();
+        // 同时在写的几批都有结果了再收拾：后面的成没成，决定前面的要不要重写
+        if (!this.batches.some((b) => b.state === 'run')) {
+          const first = this.batches.findIndex((b) => b.state === 'fail');
+          if (first >= 0) this.restore(this.batches.slice(first));
+          this.batches = [];
+        }
         resolve(ok);
       };
       let tx: IDBTransaction | null = null;
@@ -284,16 +294,33 @@ export class WriteQueue<S extends string = StoreName> {
     });
   }
 
-  /** 没写进去的放回队列；之后又写过（或清空过）的以新的为准 */
-  private restore(b: Batch<S>) {
-    const later = this.batches.slice(this.batches.indexOf(b) + 1).filter((x) => x.state !== 'fail');
-    const cleared = (name: S) => !!this.pending.get(name)?.has(CLEAR) || later.some((x) => x.ops.get(name)?.has(CLEAR));
-    for (const [name, values] of b.adds) if (!cleared(name)) this.appends.set(name, [...values, ...(this.appends.get(name) || [])]);
-    for (const [name, ops] of b.ops) {
-      if (cleared(name)) continue;
-      const newer = this.pending.get(name) || new Map<string, Op>();
-      const back = [...ops].filter(([id]) => !newer.has(id) && !later.some((x) => x.ops.get(name)?.has(id)));
-      this.pending.set(name, new Map([...back, ...newer]));
+  /**
+   * 有没写进去的：从最早失败的那批起按顺序重新排好，再接上之后新写的。
+   * 中间已经写成的，前面要重做清空时得跟着再写一遍；不用重做清空时，它比前面同名的新，前面的作废
+   */
+  private restore(batches: Batch<S>[]) {
+    for (const name of new Set(batches.flatMap((b) => [...b.ops.keys(), ...b.adds.keys()]))) {
+      let ops = new Map<string, Op>();
+      let adds: unknown[] = [];
+      const apply = (o?: Map<string, Op>, a: unknown[] = []) => {
+        if (o?.has(CLEAR)) [ops, adds] = [new Map(), []];
+        for (const [id, op] of o ?? []) {
+          ops.delete(id);
+          ops.set(id, op);
+        }
+        adds.push(...a);
+      };
+      for (const b of batches) {
+        const o = b.ops.get(name);
+        if (b.state === 'ok' && o?.has(CLEAR)) [ops, adds] = [new Map(), []];
+        else if (b.state === 'fail' || ops.has(CLEAR)) apply(o, b.adds.get(name));
+        else for (const id of o?.keys() ?? []) ops.delete(id);
+      }
+      apply(this.pending.get(name), this.appends.get(name));
+      if (ops.size) this.pending.set(name, ops);
+      else this.pending.delete(name);
+      if (adds.length) this.appends.set(name, adds);
+      else this.appends.delete(name);
     }
   }
 }

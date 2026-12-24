@@ -10,13 +10,21 @@ const KINDS = new Set(['vocab', 'verb', 'ai', 'listen', 'read', 'translate', 'fi
 const VERDICTS = new Set(['right', 'accent', 'wrong', 'override']);
 
 const isCard = (x: unknown): x is Card =>
-  obj(x) && str(x.id) && (x.kind === 'vocab' || x.kind === 'verb') && str(x.libId) && obj(x.meta) && obj(x.srs) && ['due', 'stability', 'difficulty', 'reps', 'last'].every((k) => num((x.srs as Rec)[k]));
+  obj(x) &&
+  str(x.id) &&
+  (x.kind === 'vocab' || x.kind === 'verb') &&
+  str(x.libId) &&
+  obj(x.meta) &&
+  obj(x.srs) &&
+  ['due', 'stability', 'difficulty', 'reps', 'last'].every((k) => num((x.srs as Rec)[k])) &&
+  ['ok', 'confused'].every((k) => x[k] === undefined || Array.isArray(x[k]));
 
 const isLog = (x: unknown): x is LogEntry => obj(x) && num(x.t) && (x.k === 'vocab' || x.k === 'verb' || x.k === 'ai') && str(x.id) && VERDICTS.has(x.v as string) && typeof x.g === 'string';
 
-const isSession = (x: unknown): x is Session => obj(x) && str(x.id) && num(x.t) && KINDS.has(x.kind as string) && typeof x.title === 'string' && num(x.total) && num(x.right) && Array.isArray(x.items);
+const isSession = (x: unknown): x is Session => obj(x) && str(x.id) && num(x.t) && KINDS.has(x.kind as string) && typeof x.title === 'string' && num(x.total) && num(x.right) && Array.isArray(x.items) && x.items.every(obj);
 
-const isSaved = (x: unknown): x is SavedItem => obj(x) && str(x.id) && num(x.t) && (x.kind === 'trans' ? obj(x.s) : (x.kind === 'read' || x.kind === 'listen') && obj(x.q));
+export const isSaved = (x: unknown): x is SavedItem =>
+  obj(x) && str(x.id) && num(x.t) && (x.kind === 'trans' ? obj(x.s) && str(x.s.src) : (x.kind === 'read' || x.kind === 'listen') && obj(x.task) && obj(x.q) && Array.isArray(x.q.choices));
 
 const isFlag = (x: unknown): x is AiFlag => obj(x) && str(x.id) && num(x.t);
 

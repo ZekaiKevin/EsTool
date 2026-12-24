@@ -98,10 +98,17 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
   const keyOf = (it: Item) => it.id.toLowerCase();
   const verifyGate = limiter(3);
   let failedVerify = 0;
-  /** 复核接口：一开始就说 Key、模型名不对，或者连着 3 题请求失败，就不再发 */
+  /** 复核接口：一开始就说 Key、模型名不对，或者连着 3 题请求失败、回复看不懂，就不再发 */
   let verifierDown = false;
   let verifierOk = false;
   let verifierFails = 0;
+  /** 连着几次回复看不懂 */
+  let unreadable = 0;
+  const stopVerifying = (why: string) => {
+    if (verifierDown) return;
+    verifierDown = true;
+    if (hooks.alive()) hooks.onVerifierDown(why);
+  };
   /** 出好的题都存进题库（不管这一组最后用没用上） */
   const archive = (item: Item) => bank.addGrammar(item, { model: settings.model, verifier: job.verify ? verifySettings.model : undefined });
 
@@ -125,7 +132,11 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
           verifierOk = true;
           verifierFails = 0;
           const res = parseVerify(text, item);
-          if (res.pass) accepted = { ...item, verified: true };
+          unreadable = res.code === 'unparsable' ? unreadable + 1 : 0;
+          if (unreadable >= 3) {
+            stopVerifying('复核模型的回复无法识别');
+            accepted = { ...item, verified: false };
+          } else if (res.pass) accepted = { ...item, verified: true };
           else {
             failedVerify++;
             if (hooks.alive()) hooks.onReject(res.code || 'mismatch');
@@ -135,10 +146,7 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
           if ((e as Error)?.name === 'AbortError') return;
           if (attempt === 0 && !isFinalError(e)) continue;
           accepted = { ...item, verified: false };
-          if (!verifierDown && ((isConfigError(e) && !verifierOk) || ++verifierFails >= 3)) {
-            verifierDown = true;
-            if (hooks.alive()) hooks.onVerifierDown(explainAiError(e));
-          }
+          if ((isConfigError(e) && !verifierOk) || ++verifierFails >= 3) stopVerifying(explainAiError(e));
         }
       }
       if (accepted) archive(accepted);
@@ -160,6 +168,8 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
     const checks: Promise<void>[] = [];
     let produced = 0;
     let seq = 0;
+    /** 题号从几开始：有的模型从 0 数 */
+    let first = 1;
     failedVerify = 0;
     const broke: unknown = await streamChat({
       settings,
@@ -176,7 +186,9 @@ export const generateSlots = async (job: GenJob, hooks: GenHooks): Promise<numbe
         for (const obj of parser.push(delta)) {
           // 模型没写题号时按顺序对
           seq++;
-          const n = Number((obj as { slot?: unknown })?.slot ?? seq);
+          const given = (obj as { slot?: unknown })?.slot;
+          if (seq === 1 && given !== undefined && Number(given) === 0) first = 0;
+          const n = given === undefined ? seq : Number(given) - first + 1;
           if (!Number.isInteger(n) || n < 1 || n > need.length || taken.has(n)) continue;
           const slot = need[n - 1];
           taken.add(n);

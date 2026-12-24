@@ -21,6 +21,13 @@ test('副动词：跟着简单过去时第三人称变音', () => {
   ]) assert.deepEqual(deriveGerund(inf, ['', '', third, '', '', '']), [want], inf);
   assert.deepEqual(deriveGerund('llover', ['llovió']), ['lloviendo']);
   assert.deepEqual(deriveGerund('pedir'), ['pidiendo']);
+  // 词库里没有简单过去时的，只看原形
+  for (const [inf, want] of [
+    ['distinguir', 'distinguiendo'], ['extinguir', 'extinguiendo'], ['delinquir', 'delinquiendo'], ['argüir', 'arguyendo'], ['huir', 'huyendo'], ['construir', 'construyendo'], ['caer', 'cayendo'],
+    ['reñir', 'riñendo'], ['teñir', 'tiñendo'], ['gruñir', 'gruñendo'], ['bullir', 'bullendo'], ['tañer', 'tañendo'],
+    ['convertir', 'convirtiendo'], ['sugerir', 'sugiriendo'], ['hervir', 'hirviendo'], ['arrepentirse', 'arrepintiéndose'], ['vestir', 'vistiendo'], ['seguir', 'siguiendo'], ['elegir', 'eligiendo'], ['concebir', 'concibiendo'],
+    ['agredir', 'agrediendo'], ['sumergir', 'sumergiendo'], ['recibir', 'recibiendo'], ['admitir', 'admitiendo'], ['dormir', 'durmiendo'], ['leer', 'leyendo'], ['oír', 'oyendo'], ['sonreír', 'sonriendo'],
+  ]) assert.deepEqual(deriveGerund(inf), [want], inf);
 });
 
 test('过去分词：复合动词跟着词根走，两种写法都对的都给', () => {

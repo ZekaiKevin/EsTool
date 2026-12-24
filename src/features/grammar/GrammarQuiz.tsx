@@ -15,7 +15,7 @@ import { FORMAT_LABEL, type Answer, type Item, type ItemCheck } from '../../lib/
 import type { Session, Verdict } from '../../lib/db/types';
 import { Button, IconButton, Kbd, Notice, Tag, cx, toast } from '../../components/ui';
 import { IconBulb, IconStop } from '../../components/icons';
-import { Counter, isMilestone, isOverrideKey, QuizFrame, QuizProgress, useQuizKeys, type Seg } from '../quiz/parts';
+import { Counter, isMilestone, isOverrideKey, QuizFrame, QuizProgress, followFocus, optionKeys, useLookPause, useQuizKeys, type Seg } from '../quiz/parts';
 import { cancelGrammarRun, clearGrammarRun, grammarProgress, setGrammarProgress, startGrammarRun, useGrammarRun } from './run';
 import { Coach } from './Coach';
 import { GapInput, type GapInputHandle } from './GapInput';
@@ -138,6 +138,7 @@ export const GrammarQuiz = () => {
   const shownAt = useRef(Date.now());
   /** 撤销“算我对” */
   const undo = useRef<(() => void) | null>(null);
+  const look = useLookPause();
   /** 答这题之前连对几题（改判后接上） */
   const streakBefore = useRef(0);
   const gapRefs = useRef<(GapInputHandle | null)[]>([]);
@@ -191,6 +192,7 @@ export const GrammarQuiz = () => {
     setStreak(s);
     setBest((b) => Math.max(b, s));
     if (item.format === 'choice' && judge === 'end') return advance(vs, list, Math.max(best, s));
+    look.start(verdict);
     setAnswered({ verdict, answer, check });
     if (verdict === 'right') sfx.right();
     else if (verdict === 'accent') sfx.almost();
@@ -279,7 +281,7 @@ export const GrammarQuiz = () => {
     }, 'card');
     undo.current = null;
   };
-  const next = () => run && answered && advance(verdicts, log, best);
+  const next = () => run && answered && look.over() && advance(verdicts, log, best);
 
   // 等题时生成结束了：后面没有题了，直接出结果
   useEffect(() => {
@@ -324,6 +326,7 @@ export const GrammarQuiz = () => {
       if (i >= 0 && i < opts.length) {
         e.preventDefault();
         tap(opts[i]);
+        followFocus(i);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -355,6 +358,7 @@ export const GrammarQuiz = () => {
       override();
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (e.repeat) return;
       if (answered) return next();
       if (item?.format === 'cloze' && i < item.gaps.length - 1 && !(inputs[i + 1] || '').trim()) return gapRefs.current[i + 1]?.focus();
       submitCurrent();
@@ -567,7 +571,7 @@ export const GrammarQuiz = () => {
                           if (e.nativeEvent.isComposing) return;
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            submitCurrent();
+                            if (!e.repeat) submitCurrent();
                           } else if (e.key === 'Escape') {
                             e.preventDefault();
                             setSel(null);
@@ -613,11 +617,7 @@ export const GrammarQuiz = () => {
                     aria-pressed={judge === 'pick' ? undefined : isSel || isPicked}
                     disabled={!!answered}
                     onClick={() => tap(opt)}
-                    onKeyDown={(e) => {
-                      if (e.key !== 'Enter' || judge === 'pick' || choice === null) return;
-                      e.preventDefault();
-                      submitCurrent();
-                    }}
+                    onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: choice === opt, pick: () => tap(opt), confirm: submitCurrent })}
                     className={cx(
                       'press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left transition-[border-color,background-color,opacity] duration-300 disabled:cursor-default',
                       !answered && (isSel ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent'),
@@ -706,14 +706,14 @@ export const GrammarQuiz = () => {
                       撤销改判
                     </Button>
                   )}
-                  <Button variant="primary" kbd="Enter" onClick={next} className="max-sm:hidden">
+                  <Button variant="primary" kbd="Enter" onClick={next} className="max-sm:hidden short:hidden">
                     {last ? '看结果' : '下一题'}
                   </Button>
                 </div>
               </div>
               {/* 手机上解析很长：下一题固定在屏幕底部，不用往下找 */}
-              <div className="h-14 sm:hidden" />
-              <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/92 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-md sm:hidden">
+              <div className="hidden h-14 max-sm:block short:block" />
+              <div className="fixed inset-x-0 bottom-0 z-20 hidden border-t border-line bg-bg/92 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-md max-sm:block short:block short:pt-2 short:pb-2">
                 <Button variant="primary" onClick={next} className="w-full">
                   {last ? '看结果' : '下一题'}
                 </Button>

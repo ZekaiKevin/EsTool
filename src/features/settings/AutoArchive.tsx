@@ -1,9 +1,8 @@
 // 设置页 · 自动存档：选一个本地文件夹，之后备份、练习记录、错题本自动写进去。
 import { useState, useSyncExternalStore } from 'react';
 import { navigate } from '../../app/router';
-import { Button, Notice, Switch, confirmDialog, toast } from '../../components/ui';
+import { Button, Notice, Switch, chooseDialog, toast } from '../../components/ui';
 import { archiveStore, flushArchive, pickArchiveFolder, resumeArchive, setArchiveKeys, stopArchive, type FoundBackup } from '../../lib/db/archive';
-import { store } from '../../lib/db/store';
 
 const FILES: [string, string][] = [
   ['备份/', '每日一份'],
@@ -19,22 +18,25 @@ const ago = (t: number) => {
   return s < 60 ? '刚刚' : s < 3600 ? `${Math.floor(s / 60)} 分钟前` : new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-const askRestore = (b: FoundBackup) =>
-  confirmDialog({
-    title: '恢复文件夹里的备份？',
+const askRestore = ({ backup, bank, mine }: FoundBackup) =>
+  chooseDialog({
+    title: backup ? '恢复文件夹里的备份？' : '恢复文件夹里的题库？',
     body: (
       <>
-        <p>
-          {Number(b.date.slice(5, 7))} 月 {Number(b.date.slice(8))} 日的备份：{b.cards.toLocaleString()} 张卡片、{b.logs.toLocaleString()} 条作答记录
-        </p>
-        <p>
-          本机：{store.cards.size.toLocaleString()} 张卡片、{store.logs.length.toLocaleString()} 条作答记录
-        </p>
+        {backup && (
+          <>
+            <p>
+              {Number(backup.date.slice(5, 7))} 月 {Number(backup.date.slice(8))} 日的备份：{backup.has}
+            </p>
+            <p>本机：{mine}</p>
+          </>
+        )}
+        {bank > 0 && <p>题库：{bank.toLocaleString()} 题本机没有</p>}
         <p className="mt-2 text-sm text-ink-3">恢复后两边合并，较新的为准。</p>
       </>
     ),
     confirmText: '恢复',
-    cancelText: '不恢复',
+    otherText: '不恢复',
   });
 
 export const AutoArchive = () => {

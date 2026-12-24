@@ -1,18 +1,20 @@
 // 自动存档：用户在设置里选一个本地文件夹（Chrome / Edge 的文件系统访问接口），之后数据一有变化就自动写进去：
 //   备份/西语助手备份-YYYY-MM-DD.json   每天一份完整备份（同一天覆盖），保留最近 30 份，可用“导入备份”恢复
-//                                        要写的比文件里的记录还少时（清过数据、换了电脑），原来那份先改名成 …-HHMM.json 留着
+//                                        文件里有本机没有的记录时（清过数据、换了电脑、网盘同步来的），原来那份先改名成 …-HHMM.json 留着
 //   练习记录/YYYY-MM.md                  按月的练习记录：每组的成绩、用时、做错的题。只增不减：软件里只留最近 60 组，更早的以文件里的为准
 //   错题本.md                            当前错题本（单词 / 变位 / 语法）
 //   设置.json                            设置和各模块偏好（AI 接口地址和模型、主题、各页的选择……），可用“导入备份”恢复
 //   听力录音/<日期 时间 DELE 级别>/        最近 5 套听力的录音（每段一个 .ogg，Opus 32 kbps；编码不了就存 .wav）和 录音稿.md
 //                                        每套只写一次（记在存档自己的小库里），之后浏览器里的录音被清掉也不影响存档
-//   题库/语法.json 听力.json 阅读.json 翻译.json   题库（出过的所有题和每次作答，不进每天的备份），可在设置 → 题库里导入
+//   题库/语法.json 听力.json 阅读.json 翻译.json   题库（出过的所有题和每次作答，不进每天的备份），可在设置 → 题库里导入；
+//                                        文件里有本机没有的题时同样先改名留着
 //   题库/录音/<条目>/<段>.ogg               题库里听力题的录音（每段写一次）
 // API Key 默认不写进存档（文件夹同步到网盘时会跟着上传）；打开“存档里包含 API Key”才写。
 // 文件夹的授权句柄存在 IndexedDB 里；浏览器收回授权后需要用户点一下“继续自动存档”。
 // 写失败（网盘正占着文件、移动硬盘没插）隔一会儿自动重试。
-import { store } from './store';
-import { joinRecords, splitRecords } from './records';
+import { MAX_SESSIONS, store } from './store';
+import { writingStopped } from './health';
+import { joinRecords, mergeRecords, splitRecords } from './records';
 import type { Session } from './types';
 import { tenseById } from '../spanish/verbs';
 import type { VerbCardMeta, VocabCardMeta } from './types';
@@ -22,7 +24,8 @@ import { encodeOggOpus } from '../audio/opus';
 import type { SavedItem, SavedListen, SavedRead } from './types';
 import { paperTag } from '../../features/mistakes/labels';
 import { bank } from '../bank/store';
-import { BANK_FILES, audioDirOf, bankFile, importBankFiles } from '../bank/io';
+import { MAX_ATTEMPTS, type BankEntry } from '../bank/model';
+import { BANK_FILES, audioDirOf, bankFile, importBankFiles, isBankFile } from '../bank/io';
 
 type Perm = 'granted' | 'denied' | 'prompt';
 interface DirHandle {
@@ -50,6 +53,8 @@ export interface ArchiveState {
 }
 
 const KEEP_BACKUPS = 30;
+/** 题库每个文件改名留着的旧份数 */
+const KEEP_BANK = 5;
 const DEBOUNCE_MS = 4000;
 const RETRY_MS = [15_000, 60_000, 300_000];
 const BACKUP_NAME = /^西语助手备份-\d{4}-\d{2}-\d{2}(-\d{4})?\.json$/;
@@ -98,8 +103,7 @@ const dur = (ms: number) => {
 const one = (s: string) => (s || '').replace(/\s+/g, ' ').trim();
 
 const sessionMd = (s: Session) => {
-  const d = new Date(s.t);
-  const lines = [`## ${d.getMonth() + 1} 月 ${d.getDate()} 日 ${pad(d.getHours())}:${pad(d.getMinutes())} · ${one(s.title)}`, ''];
+  const lines: string[] = [];
   const score = s.exam ? `${s.exam.score} / ${s.exam.max}` : `${s.right} / ${s.total}`;
   lines.push([one(s.subtitle), `成绩 ${score}`, `用时 ${dur(s.durationMs)}`].filter(Boolean).join('，'), '');
   const wrong = s.items.filter((it) => it.verdict === 'wrong' || it.verdict === 'accent');
@@ -187,8 +191,26 @@ const mistakesMd = () => {
 const written = new Map<string, string>();
 /** 月份 → 那个月的全部记录（文件里原有的 + 这次的） */
 const records = new Map<string, Map<string, string>>();
-/** 当天备份里现在有多少条 */
-let inFile: { name: string; cards: number; logs: number } | null = null;
+
+/**
+ * 自己上次写完时每个文件的修改时间和大小，以及当天备份里有多少条。对不上就是别处改过：
+ * 网盘同步来了另一台电脑的、手动换过、或者换了文件夹。覆盖前要先看里面有没有本机没有的
+ */
+interface Memo {
+  stamps: Record<string, string>;
+  backup: { name: string; cards: number; logs: number } | null;
+}
+let memo: Memo | null = null;
+let memoDirty = false;
+const NO_MEMO = (): Memo => ({ stamps: {}, backup: null });
+const loadMemo = async () => (memo ??= (await kv<Memo | undefined>('readonly', (s) => s.get('memo')).catch(() => undefined)) ?? NO_MEMO());
+const saveMemo = async () => {
+  if (!memoDirty || !memo) return;
+  memoDirty = false;
+  await kv('readwrite', (s) => s.put(memo, 'memo')).catch(() => {});
+};
+/** 有记录没读出来时，这次打开后第一次写备份前留一份 */
+let keptBroken = false;
 
 const put = async (dir: DirHandle, name: string, data: string | Uint8Array) => {
   const f = await dir.getFileHandle(name, { create: true });
@@ -212,6 +234,30 @@ const readFile = async (dir: DirHandle, name: string): Promise<File | null> => {
     throw e;
   }
 };
+const stampOf = (f: File) => `${f.lastModified}:${f.size}`;
+/** 别处写的内容。没有这个文件，或者就是自己上次写的，返回 null */
+const foreign = async (dir: DirHandle, name: string, path: string): Promise<string | null> => {
+  const f = await readFile(dir, name);
+  return !f || (await loadMemo()).stamps[path] === stampOf(f) ? null : f.text();
+};
+/** 写完记下修改时间，下次就认得是自己写的 */
+const putOwn = async (dir: DirHandle, name: string, path: string, text: string) => {
+  await put(dir, name, text);
+  const f = await readFile(dir, name);
+  const m = await loadMemo();
+  if (f) m.stamps[path] = stampOf(f);
+  memoDirty = true;
+};
+const names = async (dir: DirHandle, ok: (n: string) => boolean) => {
+  const out: string[] = [];
+  for await (const n of dir.keys()) if (ok(n)) out.push(n);
+  return out.sort();
+};
+const removeOldest = async (dir: DirHandle, list: string[], keep: number) => {
+  for (const n of list.slice(0, Math.max(0, list.length - keep))) await dir.removeEntry(n).catch(() => {});
+};
+const clock = (d: Date) => `${pad(d.getHours())}${pad(d.getMinutes())}`;
+
 const subDir = async (dir: DirHandle, name: string): Promise<DirHandle | null> => {
   try {
     return await dir.getDirectoryHandle(name);
@@ -231,6 +277,48 @@ const parseBackup = (text: string): Backup | null => {
   }
 };
 
+const lost = (list: unknown, known: (x: { id: string; t: number }) => boolean) => (Array.isArray(list) ? list.filter((x) => x && !known(x)).length : 0);
+const keysOf = (x: unknown) => (x && typeof x === 'object' ? Object.keys(x) : []);
+/**
+ * 备份里有、本机没有的一共几条。错题和收藏可能是自己移出的，deliberate 为真时缺了大半才算
+ */
+const lackOf = (d: Backup, deliberate = false): number => {
+  const logs = new Set(store.logs.map((l) => `${l.t}:${l.id}`));
+  const sessions = new Set(store.sessions.map((s) => s.id));
+  // 练习记录只留最近几十组，更早的不算缺
+  const since = store.sessions.length >= MAX_SESSIONS ? store.sessions[store.sessions.length - 1].t : 0;
+  const book = lost(d.aiMistakes, (m) => store.aiMistakes.has(m.id)) + lost(d.saved, (x) => store.saved.has(x.id));
+  return (
+    lost(d.cards, (c) => store.cards.has(c.id)) +
+    lost(d.logs, (l) => logs.has(`${l.t}:${l.id}`)) +
+    (deliberate && book * 2 <= (d.aiMistakes?.length ?? 0) + (d.saved?.length ?? 0) ? 0 : book) +
+    lost(d.sessions, (s) => s.t < since || sessions.has(s.id)) +
+    lost(d.libraries, (l) => store.libraries.some((x) => x.id === l.id)) +
+    keysOf(d.examples).filter((id) => !store.examples.has(id)).length +
+    keysOf(d.confusables).filter((id) => !store.confusables.has(id)).length
+  );
+};
+
+/** 题库文件里的题，以及其中本机没有的（或缺了作答记录的）。不是题库文件返回 null */
+const lackInBank = (text: string): { all: string[]; lack: string[] } | null => {
+  let d: unknown;
+  try {
+    d = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isBankFile(d)) return null;
+  const list = d.entries.filter((e: BankEntry | null) => !!e?.id);
+  const lack = list.filter((e) => {
+    const mine = bank.entries.get(e.id);
+    if (!mine) return true;
+    const have = new Set(mine.attempts.map((a) => a.t));
+    const since = mine.attempts.length >= MAX_ATTEMPTS ? mine.attempts[0].t : 0;
+    return (e.attempts ?? []).some((a) => a.t >= since && !have.has(a.t));
+  });
+  return { all: list.map((e) => e.id), lack: lack.map((e) => e.id) };
+};
+
 const writeBackup = async (root: DirHandle) => {
   // exportedAt 每次都变，比较时留空
   const backup = { ...store.exportBackup(state.keys), exportedAt: '' };
@@ -239,26 +327,30 @@ const writeBackup = async (root: DirHandle) => {
   const dir = await root.getDirectoryHandle('备份', { create: true });
   const now = new Date();
   const name = `西语助手备份-${day(now.getTime())}.json`;
+  const path = `备份/${name}`;
   const cards = backup.cards.length;
   const logs = backup.logs.length;
-  let old: string | null = null;
-  if (inFile?.name !== name) {
-    old = (await (await readFile(dir, name))?.text()) ?? null;
-    const d = old === null ? null : parseBackup(old);
-    inFile = { name, cards: old === null ? 0 : (d?.cards.length ?? Infinity), logs: old === null ? 0 : (d?.logs.length ?? Infinity) };
+  const m = await loadMemo();
+  const other = await foreign(dir, name, path);
+  const parsed = other === null ? null : parseBackup(other);
+  const shrunk = m.backup?.name === name && (cards < m.backup.cards || logs < m.backup.logs);
+  const broken = store.broken.length > 0 && !keptBroken;
+  // 别处写的那份里有本机没有的（或者看不懂）、要写的比自己上次写的少、有记录没读出来：原来那份留着
+  if ((other !== null && (!parsed || lackOf(parsed) > 0)) || shrunk || broken) {
+    const old = other ?? (await (await readFile(dir, name))?.text());
+    if (old) {
+      // 两台电脑同时写一个同步文件夹时会反复碰上：一天最多留 3 份（最早两份和最新一份），不挤掉以前每天的备份
+      const today = await names(dir, (n) => n.startsWith(name.replace('.json', '-')));
+      for (const n of today.slice(2)) await dir.removeEntry(n).catch(() => {});
+      await put(dir, name.replace('.json', `-${clock(now)}.json`), old);
+    }
+    keptBroken = true;
   }
-  // 要写的比文件里的少，或者有记录没读出来：原来那份留着
-  if (cards < inFile.cards || logs < inFile.logs || (old !== null && store.broken.length > 0)) {
-    old ??= (await (await readFile(dir, name))?.text()) ?? null;
-    if (old !== null) await put(dir, name.replace('.json', `-${pad(now.getHours())}${pad(now.getMinutes())}.json`), old);
-  }
-  await put(dir, name, body.replace('"exportedAt":""', `"exportedAt":"${now.toISOString()}"`));
+  await putOwn(dir, name, path, body.replace('"exportedAt":""', `"exportedAt":"${now.toISOString()}"`));
   written.set('backup', body);
-  inFile = { name, cards, logs };
-  const names: string[] = [];
-  for await (const n of dir.keys()) if (BACKUP_NAME.test(n)) names.push(n);
-  names.sort();
-  for (const n of names.slice(0, Math.max(0, names.length - KEEP_BACKUPS))) await dir.removeEntry(n).catch(() => {});
+  for (const k of Object.keys(m.stamps)) if (k.startsWith('备份/') && k !== path) delete m.stamps[k];
+  m.backup = { name, cards, logs };
+  await removeOldest(dir, await names(dir, (n) => BACKUP_NAME.test(n)), KEEP_BACKUPS);
 };
 
 const writeRecords = async (root: DirHandle) => {
@@ -271,13 +363,18 @@ const writeRecords = async (root: DirHandle) => {
   if (!by.size) return;
   const dir = await root.getDirectoryHandle('练习记录', { create: true });
   for (const [m, list] of by) {
-    if (!records.has(m)) records.set(m, splitRecords((await (await readFile(dir, `${m}.md`))?.text()) ?? ''));
+    const name = `${m}.md`;
+    const path = `练习记录/${name}`;
+    const other = await foreign(dir, name, path);
+    // 别处加过几组的并进来
+    if (other !== null) records.set(m, new Map([...(records.get(m) ?? []), ...splitRecords(other)]));
+    else if (!records.has(m)) records.set(m, splitRecords((await (await readFile(dir, name))?.text()) ?? ''));
     const recs = records.get(m)!;
-    for (const s of list) {
-      const text = sessionMd(s);
-      recs.set(text.split('\n', 1)[0], text);
-    }
-    await writeFile(dir, `${m}.md`, joinRecords(m, recs), `rec:${m}`);
+    mergeRecords(recs, list.map((s) => ({ id: s.id, t: s.t, name: one(s.title), body: sessionMd(s) })));
+    const text = joinRecords(m, recs);
+    if (other === null && written.get(path) === text) continue;
+    await putOwn(dir, name, path, text);
+    written.set(path, text);
   }
 };
 
@@ -291,9 +388,9 @@ let timer = 0;
 const AUDIO_SETS = 5;
 let audioDone: Set<string> | null = null;
 
-/** 录音写过就不再写（换文件夹、清过浏览器数据后会从头检查一遍） */
+/** 录音已经写过的不再写（换文件夹、清过浏览器数据后会从头检查一遍）；大小不一样说明重新合成过 */
 const writeBytes = async (dir: DirHandle, name: string, data: Uint8Array) => {
-  if ((await readFile(dir, name))?.size) return;
+  if ((await readFile(dir, name))?.size === data.length) return;
   await put(dir, name, data);
 };
 
@@ -362,25 +459,44 @@ const writeBank = async (root: DirHandle) => {
     // exportedAt 每次都变：比较时去掉
     const cmp = body.replace(/"exportedAt": "[^"]*"/, '');
     if (written.get(`bank:${f.name}`) === cmp) continue;
-    await writeFile(dir, f.name, body, `bank-file:${f.name}`);
+    const path = `题库/${f.name}`;
+    const other = await foreign(dir, f.name, path);
+    if (other && lackInBank(other)?.lack.length !== 0) {
+      const stem = f.name.replace('.json', '-');
+      const now = new Date();
+      await put(dir, `${stem}${day(now.getTime())}-${clock(now)}.json`, other);
+      await removeOldest(dir, await names(dir, (n) => n.startsWith(stem) && /-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(n)), KEEP_BANK);
+    }
+    await putOwn(dir, f.name, path, body);
     written.set(`bank:${f.name}`, cmp);
   }
   if (!bankAudioDone) bankAudioDone = new Set((await kv<string[] | undefined>('readonly', (st) => st.get('bankAudioDone')).catch(() => undefined)) || []);
   let wrote = false;
   for (const e of [...bank.list('listen'), ...bank.list('final')]) {
-    for (const seg of Object.keys(e.audio)) {
-      const key = `${e.id}/${seg}`;
+    for (const [seg, seconds] of Object.entries(e.audio)) {
+      const key = `${e.id}/${seg}@${seconds}`;
       if (bankAudioDone.has(key)) continue;
       const c = await bank.getClip(e.id, seg).catch(() => undefined);
       const data = c?.ogg || c?.wav;
       if (data) {
         const rec = await dir.getDirectoryHandle('录音', { create: true });
-        const sub = await rec.getDirectoryHandle(audioDirOf(e.id), { create: true });
-        await writeBytes(sub, `${seg}.${c!.ogg ? 'ogg' : 'wav'}`, data);
+        await writeBytes(await rec.getDirectoryHandle(audioDirOf(e.id), { create: true }), `${seg}.${c!.ogg ? 'ogg' : 'wav'}`, data);
       }
       bankAudioDone.add(key);
       wrote = true;
     }
+  }
+  // 台词改过、录音作废的段：文件夹里那份也删掉，免得恢复时和新台词对不上
+  for (const key of bankAudioDone) {
+    const [, id, seg] = /^(.*)\/(.*?)(?:@.*)?$/.exec(key)!;
+    const e = bank.entries.get(id);
+    if (!e || !('audio' in e) || key === `${id}/${seg}@${e.audio[seg]}`) continue;
+    bankAudioDone.delete(key);
+    wrote = true;
+    if (seg in e.audio) continue;
+    const rec = await subDir(dir, '录音');
+    const sub = rec && (await subDir(rec, audioDirOf(id)));
+    for (const ext of ['ogg', 'wav']) await sub?.removeEntry(`${seg}.${ext}`).catch(() => {});
   }
   if (wrote) await kv('readwrite', (st) => st.put([...bankAudioDone!], 'bankAudioDone')).catch(() => {});
 };
@@ -399,6 +515,7 @@ const writeAll = async () => {
   }
   await writeAudio(root);
   await writeBank(root);
+  await saveMemo();
   set({ status: 'on', lastWrite: Date.now(), error: '', fails: 0 });
 };
 
@@ -406,7 +523,7 @@ const active = () => state.status === 'on' || state.status === 'error';
 
 /** 立刻写一次（并发时排队，只补写一次）。写进去了返回 true */
 export const flushArchive = async (): Promise<boolean> => {
-  if (!active()) return false;
+  if (!active() || writingStopped()) return false;
   if (running) {
     again = true;
     await running;
@@ -463,7 +580,7 @@ const activate = (h: DirHandle) => {
   handle = h;
   written.clear();
   records.clear();
-  inFile = null;
+  keptBroken = false;
   set({ status: 'on', folder: h.name, error: '', fails: 0 });
   wire();
   void flushArchive();
@@ -498,30 +615,75 @@ export const initArchive = async () => {
 };
 
 export interface FoundBackup {
-  /** 备份日期 YYYY-MM-DD */
-  date: string;
-  cards: number;
-  logs: number;
+  /** 有本机没有的记录的那份备份：日期 YYYY-MM-DD 和内容 */
+  backup: { date: string; has: string } | null;
+  /** 本机没有的题库题数 */
+  bank: number;
+  /** 本机现有的 */
+  mine: string;
 }
 
-/** 文件夹里的备份有没有本机没有的记录（换电脑、清过浏览器数据后重新选回来）。看最近 3 份，取缺得最多的 */
-const findBackup = async (root: DirHandle): Promise<(FoundBackup & { data: Backup }) | null> => {
-  const dir = await subDir(root, '备份');
-  if (!dir) return null;
-  const names: string[] = [];
-  for await (const n of dir.keys()) if (BACKUP_NAME.test(n)) names.push(n);
-  const have = new Set(store.logs.map((l) => `${l.t}:${l.id}`));
-  let best: (FoundBackup & { data: Backup }) | null = null;
+/** 有内容的几项：2,345 张卡片、21,580 条作答记录、1 套词库 */
+const describe = (n: { cards: number; logs: number; book: number; sessions: number; libraries: number }) =>
+  (
+    [
+      [n.cards, '张卡片'],
+      [n.logs, '条作答记录'],
+      [n.book, '题错题与收藏'],
+      [n.sessions, '组练习'],
+      [n.libraries, '套词库'],
+    ] as const
+  )
+    .filter(([k]) => k > 0)
+    .map(([k, unit]) => `${k.toLocaleString()} ${unit}`)
+    .join('、') || '无记录';
+const count = (x: unknown) => (Array.isArray(x) ? x.length : 0);
+
+/** 文件夹里有没有本机没有的记录和题（换电脑、清过浏览器数据后重新选回来）。备份看最近 3 份，取缺得最多的 */
+const findBackup = async (root: DirHandle): Promise<{ found: FoundBackup; data: Backup | null } | null> => {
+  let data: Backup | null = null;
+  let date = '';
   let most = 0;
-  for (const n of names.sort().slice(-3)) {
-    const data = parseBackup((await (await readFile(dir, n))?.text()) ?? '');
-    if (!data) continue;
-    const lack = data.cards.filter((c) => !store.cards.has(c?.id)).length + data.logs.filter((l) => !have.has(`${l?.t}:${l?.id}`)).length;
-    if (lack < most || !lack) continue;
+  const dir = await subDir(root, '备份');
+  for (const n of dir ? (await names(dir, (x) => BACKUP_NAME.test(x))).slice(-3) : []) {
+    const d = parseBackup((await (await readFile(dir!, n))?.text()) ?? '');
+    const lack = d ? lackOf(d, true) : 0;
+    if (!lack || lack < most) continue;
     most = lack;
-    best = { date: n.slice(7, 17), cards: data.cards.length, logs: data.logs.length, data };
+    data = d;
+    date = n.slice(7, 17);
   }
-  return best;
+  const all = new Set<string>();
+  const lack = new Set<string>();
+  const bankDir = await subDir(root, '题库');
+  if (bankDir) {
+    await bank.load();
+    for (const n of await names(bankDir, (x) => /\.json$/i.test(x))) {
+      const r = lackInBank((await (await readFile(bankDir, n))?.text()) ?? '');
+      r?.all.forEach((id) => all.add(id));
+      r?.lack.forEach((id) => lack.add(id));
+    }
+  }
+  // 题也可能是自己删的：缺了大半才问
+  const short = lack.size * 2 > all.size ? lack.size : 0;
+  if (!data && !short) return null;
+  return {
+    data,
+    found: {
+      backup: data && {
+        date,
+        has: describe({ cards: data.cards.length, logs: data.logs.length, book: count(data.aiMistakes) + count(data.saved), sessions: count(data.sessions), libraries: count(data.libraries) }),
+      },
+      bank: short,
+      mine: describe({
+        cards: store.cards.size,
+        logs: store.logs.length,
+        book: store.aiMistakes.size + store.saved.size,
+        sessions: store.sessions.length,
+        libraries: store.libraries.filter((l) => !l.builtin).length,
+      }),
+    },
+  };
 };
 
 /** 存档里的“题库”文件夹（连录音）导回来 */
@@ -547,29 +709,36 @@ const restoreBank = async (root: DirHandle): Promise<string> => {
 };
 
 /**
- * 选文件夹（要在点击里调用）。文件夹里有本机没有的记录时先问要不要恢复（ask），回答之前什么也不写。
+ * 选文件夹（要在点击里调用）。文件夹里有本机没有的记录时先问要不要恢复（ask，关掉不选是 null），回答之前什么也不写。
  * 没选返回 null，用不了就抛错；否则返回给用户看的一句话
  */
-export const pickArchiveFolder = async (ask: (b: FoundBackup) => Promise<boolean>): Promise<string | null> => {
+export const pickArchiveFolder = async (ask: (b: FoundBackup) => Promise<boolean | null>): Promise<string | null> => {
   const pick = picker();
   if (!pick) return null;
   try {
     const h = await pick({ id: 'xiyu-archive', mode: 'readwrite', startIn: 'documents' });
     clearTimeout(timer);
     if (running) await running;
-    const found = await findBackup(h);
+    const r = await findBackup(h);
+    const restore = r ? await ask(r.found) : false;
+    if (restore === null) {
+      schedule();
+      return null;
+    }
     let msg = '已开启自动存档';
-    if (found && (await ask(found))) {
-      const done = store.importData(found.data);
-      const fromBank = await restoreBank(h).catch(() => '');
+    if (r && restore) {
+      const done = r.data ? store.importData(r.data) : '';
+      const fromBank = await restoreBank(h).then((x) => x && `题库${x}`, (e) => `题库恢复失败（${(e as Error)?.message || String(e)}）`);
       await bank.load().then(() => bank.backfill());
-      msg = [done, fromBank && `题库${fromBank}`].filter(Boolean).join('；');
+      msg = [done, fromBank].filter(Boolean).join('；');
     }
     // 换了文件夹：录音从头检查一遍，缺的补写
     audioDone = new Set();
     bankAudioDone = new Set();
     await kv('readwrite', (s) => s.delete('audioDone')).catch(() => {});
     await kv('readwrite', (s) => s.delete('bankAudioDone')).catch(() => {});
+    memo = NO_MEMO();
+    await kv('readwrite', (s) => s.delete('memo')).catch(() => {});
     // 存不进去（极少数情况）也照常存档，只是下次打开要重新选
     await kv('readwrite', (s) => s.put(h, 'dir')).catch(() => {});
     activate(h);

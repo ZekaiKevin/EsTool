@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived } from '../../app/hooks';
 import { confetti } from '../../app/feedback';
@@ -14,6 +14,7 @@ import { ReadReport } from '../read/ReadReport';
 import { TranslateReport } from '../translate/TranslateReport';
 import { FinalReport } from '../final/FinalReport';
 import { missedRefs, setActiveSession } from '../../app/session';
+import { mayReplace } from '../ResumeStrip';
 import { buildVocabRetry } from '../vocab/build';
 import { buildVerbRetry } from '../verb/build';
 import { startReplay } from '../grammar/run';
@@ -43,6 +44,9 @@ export const Result = ({ id }: { id: string }) => {
     if (s.right === s.total) return true;
     return earlier.length > 0 && earlier.every((x) => pctOf(s) > pctOf(x));
   }, [s]);
+  const buildAgain = () => (s?.kind === 'vocab' ? buildVocabRetry(s) : s?.kind === 'verb' ? buildVerbRetry(s) : null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const againCount = useMemo(() => buildAgain()?.questions.length ?? 0, [s]);
   const pct = s && s.total ? Math.round((s.right / s.total) * 100) : 0;
   const frac = useCountUp(s?.right || 0);
   const fired = useRef(false);
@@ -83,21 +87,17 @@ export const Result = ({ id }: { id: string }) => {
   // 语法题：错题本或题库里还有整道题的才能直接重练
   const itemOf = (id: string) => store.aiMistakes.get(id)?.item ?? (bank.get(bankId.grammar(id)) as GrammarEntry | undefined)?.item ?? [];
   const redo = s.kind === 'ai' ? missedRefs(s.items).flatMap(itemOf) : [];
-  const retry = () => {
+  const count = s.kind === 'ai' ? redo.length : againCount;
+  const retry = async () => {
+    // 一题都找不回来（词库删了、题删了）：去错题本
+    if (!count) return navigate('/mistakes');
+    if (!(await mayReplace(s.kind === 'ai' ? 'grammar' : 'vocab'))) return;
     if (s.kind === 'ai') {
-      if (!redo.length) return navigate('/mistakes');
       startReplay(redo);
       return navigate('/grammar/quiz');
     }
-    const next = s.kind === 'vocab' ? buildVocabRetry(s) : buildVerbRetry(s);
-    if (next) {
-      setActiveSession(next);
-      return navigate(`/${s.kind}/quiz`);
-    }
-    // 以前的记录不知道是哪几题：去错题范围
-    if (s.kind === 'vocab') store.updateSettings({ vocab: { scope: 'mistakes' } });
-    else store.updateSettings({ verb: { scope: 'mistakes' } });
-    navigate(`/${s.kind}`);
+    setActiveSession(buildAgain());
+    navigate(`/${s.kind}/quiz`);
   };
   const rejected = Object.entries(s.rejected || {})
     .filter(([, n]) => (n || 0) > 0)
@@ -164,7 +164,7 @@ export const Result = ({ id }: { id: string }) => {
           <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-2.5">
             {misses.length > 0 && (
               <Button variant="primary" size="lg" onClick={retry}>
-                {s.kind !== 'ai' ? `重练 ${misses.length} 题` : redo.length ? `重练 ${redo.length} 题` : '打开错题本'}
+                {count ? `重练 ${count} 题` : '打开错题本'}
               </Button>
             )}
             <Button variant="secondary" size="lg" onClick={() => navigate(back)}>

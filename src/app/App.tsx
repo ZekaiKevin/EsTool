@@ -4,7 +4,7 @@ import { useApplyTheme, useStoreVersion } from './hooks';
 import { Shell } from './Shell';
 import { store } from '../lib/db/store';
 import { tabState } from './tab';
-import { LoadFailed, StorageBanner, TabTaken } from './Guard';
+import { LoadFailed, StorageBanner, TabLeft, TabTaken } from './Guard';
 import { DialogHost, Toaster, Button } from '../components/ui';
 import { Home } from '../features/home/Home';
 import { VocabSetup } from '../features/vocab/VocabSetup';
@@ -109,6 +109,13 @@ export const App = () => {
   useStoreVersion();
   const tab = useSyncExternalStore(tabState.subscribe, tabState.get);
   if (tab === 'taken') return <TabTaken />;
+  if (tab === 'left')
+    return (
+      <>
+        <TabLeft />
+        <Toaster />
+      </>
+    );
   if (!store.ready && !store.loadError) return null;
   return (
     <ErrorBoundary>

@@ -274,7 +274,7 @@ export const ExamStart = () => {
           </button>
         )}
       </aside>
-      <MobileStartBar watch={aside} label={ongoing ? `继续作答 · 已答 ${answered}` : `开始一套${spec.name}`} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? '' : `题${totals.points != null ? ` · ${totals.points} 分` : ''}`} />
+      <MobileStartBar watch={aside} label={ongoing ? `继续作答 · 已答 ${answered}` : `开始一套${spec.name}`} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? spec.name : `题${totals.points != null ? ` · ${totals.points} 分` : ''}`} />
     </div>
   );
 };

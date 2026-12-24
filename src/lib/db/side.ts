@@ -1,6 +1,6 @@
 // 主库之外的几个小库（题库、录音和进行中的卷子、语料库、翻译题库、词典）共用的读写。
 // 没有 IndexedDB 时退回内存（刷新就没了）。写失败返回 false，不抛错；连接断开的重连一次。
-import { clearStorage, reportStorage, storageReason, type StoreArea } from './health';
+import { clearStorage, reportStorage, storageReason, writingStopped, type StoreArea } from './health';
 
 export interface SideDb<S extends string> {
   /** 没有 IndexedDB 返回 null；打不开抛错 */
@@ -64,6 +64,7 @@ export const sideDb = <S extends string>(name: string, stores: readonly S[], rep
   };
 
   const write = async (fn: (tx: IDBTransaction) => void, scope: S[], noDb: () => void): Promise<boolean> => {
+    if (writingStopped()) return false;
     try {
       await withDb(
         (db) =>

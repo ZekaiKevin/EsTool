@@ -193,7 +193,7 @@ export const TranslateStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={running ? `继续 · 已做 ${doneN} 题` : empty ? '题库里没有' : `开始 ${n} 题`} disabled={(!!configErr || empty) && !running} onClick={start} big={running ? undefined : n} sub={running ? '' : `题 · ${p.level === 8 ? '专八' : '专四'}`} />
+      <MobileStartBar watch={aside} label={running ? `继续 · 已做 ${doneN} 题` : empty ? '题库里没有' : `开始 ${n} 题`} disabled={(!!configErr || empty) && !running} onClick={start} big={running ? undefined : n} sub={running ? '未完成' : `题 · ${p.level === 8 ? '专八' : '专四'}`} />
     </div>
   );
 };

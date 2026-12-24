@@ -243,6 +243,42 @@ test('导入修正过的题库：内容换成新的，作答照留，报告标�
   assert.equal(itemOf('g:a').gaps[0].answer, 'sino que');
 });
 
+test('更新听力题：念的内容没变的录音留着，变了的作废（期末听力也一样）', async () => {
+  const fs = await import('node:fs');
+  const { importBankFiles } = await import('../src/lib/bank/io');
+  const read = (f: string) => JSON.parse(fs.readFileSync(new URL(`../data/${f}`, import.meta.url), 'utf8')).entries[0];
+  const listen = read('听力题库-270份.json');
+  const final = read('期末听力-6套.json');
+  const load = (rev: number, ...entries: unknown[]) => importBankFiles([new File([JSON.stringify({ format: 'xiyu-bank', version: 1, kind: 'all', rev, entries })], 'x.json')]);
+  await load(0, listen, final);
+  const clip = { ogg: new Uint8Array([1]), seconds: 3 };
+  const segs: string[] = listen.content.segments.map((x: { id: string }) => x.id);
+  const ty: number[] = final.content.ty.map((x: { n: number }) => x.n);
+  for (const x of segs) await bank.putClip(listen.id, x, clip);
+  for (const x of [final.content.mc.segments[0].id, `ty-${ty[0]}`, `ty-${ty[1]}`, 'dc-full', 'dc-1']) await bank.putClip(final.id, x, clip);
+  const audio = (id: string) => Object.keys((bank.get(id) as unknown as { audio: Record<string, number> }).audio).sort();
+  const had = audio(final.id);
+  // 只改译文、解析和参考答案：录音都还能用
+  const l2 = structuredClone(listen);
+  l2.content.segments[0].turns[0].zh = '改过的译文';
+  const f2 = structuredClone(final);
+  f2.content.mc.qs[0].why = '改过的解析';
+  await load(1, l2, f2);
+  assert.deepEqual(audio(listen.id), [...segs].sort());
+  assert.deepEqual(audio(final.id), had);
+  // 改了一段台词、一句听译：只有这两段作废
+  const l3 = structuredClone(l2);
+  l3.content.segments[0].turns[0].text = 'Texto nuevo.';
+  const f3 = structuredClone(f2);
+  f3.content.ty[0].zh = '换了一句。';
+  await load(2, l3, f3);
+  assert.deepEqual(audio(listen.id), segs.slice(1).sort());
+  assert.deepEqual(audio(final.id), had.filter((x) => x !== `ty-${ty[0]}`));
+  assert.equal(await bank.getClip(listen.id, segs[0]), undefined);
+  assert.equal(await bank.getClip(final.id, `ty-${ty[0]}`), undefined);
+  assert.ok(await bank.getClip(final.id, `ty-${ty[1]}`));
+});
+
 test('模拟卷：专四题不管考点都能抽到；按考点权重分名额；整份导入的题随机抽', () => {
   const add = (id: string, skill: string, level: 4 | 8 = 4) => bank.addGrammar(item({ id, skill, level, format: 'choice', trigger: id }), { model: 'm', t: 1 });
   for (let i = 0; i < 40; i++) {

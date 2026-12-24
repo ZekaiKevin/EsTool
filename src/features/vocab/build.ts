@@ -6,7 +6,7 @@ import { pickMistakes } from '../../lib/db/mistakes';
 import type { Session, VocabMode, VocabPrefs } from '../../lib/db/types';
 import { buildChoice } from '../../lib/spanish/choice';
 import type { TodayQueue } from '../../lib/db/stats';
-import { missedRefs, newId, type ActiveSession, type VocabQ } from '../../app/session';
+import { isMiss, missedRefs, newId, type ActiveSession, type VocabQ } from '../../app/session';
 
 /** 今日复习一组最多几个词 */
 export const REVIEW_MAX = 60;
@@ -98,16 +98,18 @@ export const buildVocabSession = (prefs: VocabPrefs, libs: LibRange[]): ActiveSe
   };
 };
 
-/** 成绩页“重练”：只练这一组没做对的词，方向和原来一样。以前的记录没存是哪个词，返回 null */
+/** 成绩页“重练”：只练这一组没做对的词，方向和原来一样。一个都找不到（词库删了）返回 null */
 export const buildVocabRetry = (s: Session): ActiveSession | null => {
   const wanted = new Set(missedRefs(s.items));
   const asked = new Map(s.items.map((it) => [it.ref, it.prompt]));
+  // 以前的记录没存是哪个词：按题面和答案对
+  const pairs = new Set(s.items.filter((it) => isMiss(it) && !it.ref).map((it) => `${it.prompt}\n${it.answer}`));
   const questions = store.libraries.flatMap((l) => {
     const p = store.parsedLibrary(l);
     return p.words.flatMap((w) => {
       const id = vocabCardId(l.id, w.entryId);
-      if (!wanted.delete(id)) return [];
-      return [toQ(w, p, asked.get(id) === w.es ? 'es_to_cn' : 'cn_to_es', store.settings.vocab.mode)];
+      const dir = wanted.delete(id) ? (asked.get(id) === w.es ? 'es_to_cn' : 'cn_to_es') : pairs.delete(`${w.cn}\n${w.es}`) ? 'cn_to_es' : pairs.delete(`${w.es}\n${w.cn}`) ? 'es_to_cn' : null;
+      return dir ? [toQ(w, p, dir, store.settings.vocab.mode)] : [];
     });
   });
   if (!questions.length) return null;

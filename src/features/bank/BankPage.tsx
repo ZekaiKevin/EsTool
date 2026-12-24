@@ -33,6 +33,7 @@ import { Pills } from '../listen/ListenStart';
 import { ItemWithAnswer } from '../mistakes/MistakeBook';
 import { Para, paragraphs } from '../read/parts';
 import { startReplay } from '../grammar/run';
+import { mayReplace } from '../ResumeStrip';
 import { startExamFromPassages } from '../grammar/exam';
 import { answeredCount, getListen, listenConfigError, startListen } from '../listen/run';
 import { getRead, readAnswered, startRead } from '../read/run';
@@ -527,6 +528,7 @@ export const BankPage = () => {
     const list = selected;
     if (!list.length) return;
     if (kind === 'grammar') {
+      if (!(await mayReplace('grammar'))) return;
       startReplay(
         (list as GrammarEntry[]).map((e) => e.item),
         { title: '语法 · 题库练习', fromBank: true },

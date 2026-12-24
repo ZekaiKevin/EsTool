@@ -377,7 +377,7 @@ export const CourseStart = () => {
           </button>
         )}
       </aside>
-      <MobileStartBar watch={aside} label={label} disabled={(!!aiErr || empty) && !running} onClick={start} big={running || empty ? undefined : take} sub={running ? '' : '句 · 课内'} />
+      <MobileStartBar watch={aside} label={label} disabled={(!!aiErr || empty) && !running} onClick={start} big={running || empty ? undefined : take} sub={running ? '未完成' : '句 · 课内'} />
     </div>
   );
 };

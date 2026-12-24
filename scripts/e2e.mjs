@@ -189,10 +189,11 @@ const FAKE_FOLDER = () => {
   const mkDir = (name) => {
     const files = new Map();
     const dirs = new Map();
+    const times = new Map();
     return {
       name, kind: 'directory', files, dirs,
       async getDirectoryHandle(n, o) { if (!dirs.has(n)) { if (!o?.create) throw new DOMException('', 'NotFoundError'); dirs.set(n, mkDir(n)); } return dirs.get(n); },
-      async getFileHandle(n, o) { if (!files.has(n) && !o?.create) throw new DOMException('', 'NotFoundError'); return { async getFile() { return new File([files.get(n)], n); }, async createWritable() { const parts = []; return { async write(d) { parts.push(d); }, async close() { files.set(n, parts.every((x) => typeof x === 'string') ? parts.join('') : parts[0]); } }; } }; },
+      async getFileHandle(n, o) { if (!files.has(n) && !o?.create) throw new DOMException('', 'NotFoundError'); return { async getFile() { return new File([files.get(n)], n, { lastModified: times.get(n) ?? 0 }); }, async createWritable() { const parts = []; return { async write(d) { parts.push(d); }, async close() { files.set(n, parts.every((x) => typeof x === 'string') ? parts.join('') : parts[0]); times.set(n, Date.now()); } }; } }; },
       async removeEntry(n) { files.delete(n); },
       async *keys() { yield* dirs.keys(); yield* files.keys(); },
       async queryPermission() { return 'granted'; },
@@ -290,6 +291,18 @@ const run = async () => {
   });
   const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
   const S = (fn, arg) => page.evaluate(fn, arg);
+  // 答错后 400 毫秒内的 Enter 不算“下一题”：像人一样隔一会儿再按
+  const press = page.keyboard.press.bind(page.keyboard);
+  page.keyboard.press = async (key, o) => {
+    if (key === 'Enter') await page.waitForTimeout(420);
+    return press(key, o);
+  };
+  /** 点开始；还有没做完的一组时会先问，选“放弃” */
+  const begin = async (button) => {
+    await button.click();
+    const ask = page.locator('dialog[open]', { hasText: '放弃未完成的' });
+    if (await ask.waitFor({ timeout: 300 }).then(() => true, () => false)) await ask.getByRole('button', { name: '放弃' }).click();
+  };
 
   // ---------------------------------------------------------- 旧数据迁移
   log('写入旧版 localStorage 数据并首次打开');
@@ -421,7 +434,7 @@ const run = async () => {
   log('结果页“重练”练的就是刚错的；首页点课次就练那一课');
   const missed = await S(() => window.__xiyu.store.sessions[0].items.filter((x) => x.verdict === 'wrong' || x.verdict === 'accent').map((x) => x.ref).sort());
   assert(missed.length > 0, '这一组应有错题');
-  await page.getByRole('button', { name: `重练 ${missed.length} 题` }).click();
+  await begin(page.getByRole('button', { name: `重练 ${missed.length} 题` }));
   await page.waitForSelector('#answer');
   const redone = await S(() => window.__xiyu.getActiveSession().questions.map((q) => `v::${q.libId}::${q.word.entryId}`).sort());
   assert(JSON.stringify(redone) === JSON.stringify(missed), `重练的不是刚错的：${redone.length} / ${missed.length}`);
@@ -442,7 +455,7 @@ const run = async () => {
   await page.getByRole('radio', { name: '10', exact: true }).click();
   await page.waitForTimeout(500);
   await shot('06-vocab-setup');
-  await page.getByRole('button', { name: /开始默写/ }).click();
+  await begin(page.getByRole('button', { name: /开始默写/ }));
   await page.waitForSelector('#answer');
   c = await current();
   await page.fill('#answer', c.q.word.cn.split(/[，,；;]/)[0]);
@@ -463,6 +476,11 @@ const run = async () => {
   await page.getByRole('button', { name: '退出练习' }).click();
   await page.getByRole('button', { name: '退出', exact: true }).click();
   await page.locator('[data-testid=resume]').getByRole('button', { name: '放弃' }).click();
+  await page.waitForSelector('dialog[open] >> text=放弃未完成的');
+  await page.keyboard.press('Escape');
+  assert((await page.locator('[data-testid=resume]').count()) === 1, '按 Esc 应该留着没做完的那组');
+  await page.locator('[data-testid=resume]').getByRole('button', { name: '放弃' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: '放弃' }).click();
   await page.waitForFunction(() => !document.querySelector('[data-testid=resume]'));
   await page.waitForSelector('text=开始默写');
 
@@ -470,7 +488,7 @@ const run = async () => {
   log('单词默写：选择 · 中 → 西，选错一题再选对一题');
   await page.getByRole('radio', { name: /^选择/ }).click();
   await page.getByRole('radio', { name: '中 → 西' }).click();
-  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await begin(page.getByRole('button', { name: /开始默写/ }).first());
   await page.waitForSelector('[aria-label="选项"]');
   c = await current();
   assert(c.q.choice && c.q.choice.options.length === 4 && c.q.choice.options[c.q.choice.answer] === c.q.word.es, `选择题选项不对：${JSON.stringify(c.q.choice)}`);
@@ -491,7 +509,7 @@ const run = async () => {
 
   log('选择题判定：确认后 / 做完后');
   await S(() => window.__xiyu.store.updateSettings({ choiceJudge: 'confirm' }));
-  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await begin(page.getByRole('button', { name: /开始默写/ }).first());
   await page.waitForSelector('[aria-label="选项"]');
   c = await current();
   const cardOf = (q) => S((x) => window.__xiyu.store.getCard(`v::${x.libId}::${x.word.entryId}`)?.srs.reps || 0, q);
@@ -508,7 +526,7 @@ const run = async () => {
   await page.getByRole('button', { name: '退出', exact: true }).click();
   await page.waitForSelector('text=开始默写');
   await S(() => window.__xiyu.store.updateSettings({ choiceJudge: 'end' }));
-  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await begin(page.getByRole('button', { name: /开始默写/ }).first());
   await page.waitForSelector('[aria-label="选项"]');
   for (let i = 0; i < 60 && !(await page.locator('text=本组结果').count()); i++) {
     const opt = page.locator('[aria-label="选项"] button').first();
@@ -535,7 +553,7 @@ const run = async () => {
   await page.getByRole('radio', { name: /错题本/ }).click();
   await page.waitForTimeout(400);
   await shot('07-verb-setup');
-  await page.getByRole('button', { name: /开始特训/ }).click();
+  await begin(page.getByRole('button', { name: /开始特训/ }));
   await page.waitForSelector('#verb-answer');
   await page.fill('#verb-answer', 'advertamos');
   await page.keyboard.press('Enter');
@@ -548,7 +566,7 @@ const run = async () => {
   log('变位特训：普通一组，答对一题');
   await page.goto(`${url}#/verb`);
   await page.getByRole('radio', { name: '全部动词' }).click();
-  await page.getByRole('button', { name: /开始特训/ }).click();
+  await begin(page.getByRole('button', { name: /开始特训/ }));
   await page.waitForSelector('#verb-answer');
   const vq = await S(() => window.__xiyu.getActiveSession().questions[0]);
   await page.fill('#verb-answer', vq.correct);
@@ -562,7 +580,7 @@ const run = async () => {
   await page.getByRole('button', { name: /过去时 hablara/ }).click();
   await page.waitForTimeout(400);
   await shot('07b-verb-tenses');
-  await page.getByRole('button', { name: /开始特训/ }).click();
+  await begin(page.getByRole('button', { name: /开始特训/ }));
   await page.waitForSelector('#verb-answer');
   const cq = await S(() => window.__xiyu.getActiveSession().questions[0]);
   assert(/\s/.test(cq.correct) || cq.correct.includes('/'), `新时态的题目不对：${cq.typeId} ${cq.correct}`);
@@ -694,7 +712,7 @@ const run = async () => {
   log('语法练习：错题原题重练');
   await page.goto(`${url}#/grammar`);
   await page.waitForSelector('text=开始出题');
-  await page.getByRole('button', { name: /重练错题/ }).click();
+  await begin(page.getByRole('button', { name: /重练错题/ }));
   await page.waitForSelector('main p[lang=es]');
   await page.waitForTimeout(500);
   await shot('12-grammar-replay');
@@ -842,7 +860,7 @@ const run = async () => {
   await page.waitForSelector('h2:has-text("默认词库（第二册）")');
   assert((await page.locator('section[aria-label="词库"] [aria-pressed=true]').count()) === 2, '多选后应选中两本');
   await shot('05b-vocab-multi-lib');
-  await page.getByRole('button', { name: /开始默写/ }).first().click();
+  await begin(page.getByRole('button', { name: /开始默写/ }).first());
   await page.waitForSelector('#answer');
   const sub = await S(() => document.body.innerText);
   assert(sub.includes('导回来的第二册') && sub.includes('默认词库（第二册）'), '多选词库的题目副标题应列出两本');
@@ -1497,7 +1515,7 @@ const run = async () => {
   await page.waitForSelector('text=已选 2 题');
   await shot('25b-bank-selected');
   const callsBefore = aiCalls;
-  await page.getByRole('button', { name: '开始练习' }).click();
+  await begin(page.getByRole('button', { name: '开始练习' }));
   await page.waitForURL(/#\/grammar\/quiz/);
   await page.waitForTimeout(600);
   assert(aiCalls === callsBefore, '从题库练不应调 AI 出题');
@@ -1660,7 +1678,7 @@ const run = async () => {
   await shot('17-home-dark');
   await page.goto(`${url}#/verb`);
   await page.getByRole('radio', { name: '全部动词' }).click();
-  await page.getByRole('button', { name: /开始特训/ }).click();
+  await begin(page.getByRole('button', { name: /开始特训/ }));
   await page.waitForSelector('#verb-answer');
   await page.fill('#verb-answer', 'zzz');
   await page.keyboard.press('Enter');

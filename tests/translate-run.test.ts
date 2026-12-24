@@ -1,7 +1,7 @@
 // 翻译出题：真实文章里的句子按原句对译文，断流后补缺。
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startTranslate, transNow } from '../src/features/translate/run';
+import { closestSentence, startTranslate, transNow } from '../src/features/translate/run';
 import { importCorpus } from '../src/lib/read/corpus';
 import { bank } from '../src/lib/bank/store';
 import { store } from '../src/lib/db/store';
@@ -56,6 +56,12 @@ test('西译中：模型漏一句、坏一行、顺序打乱，译文都不会�
     assert.equal(r.items.length, 5, name);
     for (const e of bank.list('trans')) assert.equal(e.s.ref, ZH[e.s.src], name);
   }
+});
+
+test('原句很像的两句：对到更像的那句', () => {
+  const list = [{ text: 'El tren de Madrid sale a las ocho de la mañana todos los lunes.' }, { text: 'El tren de Madrid sale a las nueve de la mañana todos los martes.' }];
+  assert.equal(closestSentence(list, 'El tren de Madrid sale a las nueve de la mañana todos los martes'), list[1]);
+  assert.equal(closestSentence(list, 'La abuela prepara la cena.'), undefined);
 });
 
 test('翻译出题断流：出过的留下，再补一轮', async () => {

@@ -100,3 +100,17 @@ test('答错后的记忆时长：不超过官方实现的上限', () => {
   srs = review(srs, Rating.Again, DAY * 4);
   assert.ok(srs.stability <= 3.173 / Math.exp(0.51655 * 0.6621) + 1e-9, String(srs.stability));
 });
+
+test('换夏令时那天只有 23 小时：第二天零点刚过练的也算第二天', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/Madrid';
+  try {
+    const logs = [at('2027-03-28T12:00:00'), at('2027-03-29T00:30:00')].map((t) => ({ t, k: 'vocab' as const, id: 'x', v: 'right' as const, g: '' }));
+    const days = activeDays({ logs, sessions: [], days: new Set() });
+    assert.deepEqual([...days], ['2027-03-28', '2027-03-29']);
+    assert.equal(streakDays(days, at('2027-03-29T00:40:00')), 2);
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});

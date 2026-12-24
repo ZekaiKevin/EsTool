@@ -17,6 +17,7 @@ import { PageHeader } from '../common';
 import { startGrammarRun, startReplay } from '../grammar/run';
 import { Para, paragraphs } from '../read/parts';
 import { clipUrl } from '../listen/run';
+import { mayReplace } from '../ResumeStrip';
 import { startTranslate, transConfigError } from '../translate/run';
 import { Feedback, scoreTone } from '../translate/TranslateQuiz';
 import { RedoTags, StarTag, listenChoice, readChoice, startRedo } from './RedoPage';
@@ -289,7 +290,7 @@ const TransRow = ({ x, open, onToggle }: { x: SavedTrans; open: boolean; onToggl
       <div className="flex min-w-0 items-baseline gap-2">
         <span className="shrink-0 text-xs text-ink-3">你写</span>
         <span lang={zh ? 'es' : 'zh-CN'} className={cx('min-w-0 flex-1 text-sm text-ink-2', !open && 'truncate', zh && 'font-display')}>
-          {x.answer || '已跳过'}
+          {x.answer || (x.grade ? '没写' : '已跳过')}
         </span>
         {x.grade && (
           <Toggle open={open} onClick={onToggle}>
@@ -337,14 +338,14 @@ export const MistakeBook = () => {
   const savedShown = saved.filter((x) => x.kind === kindOf(tab) && pass(filter, x.wrong, x.starred));
   const filterable = tab !== 'vocab' && tab !== 'verb';
 
-  const replayOriginals = () => {
-    if (!aiShown.length) return;
+  const replayOriginals = async () => {
+    if (!aiShown.length || !(await mayReplace('grammar'))) return;
     startReplay(aiShown.slice(0, REDO_MAX).map((m) => m.item));
     navigate('/grammar/quiz');
   };
 
   /** 变式重练：同考点、同细项、同陷阱的新句子（需要 AI） */
-  const replayVariants = () => {
+  const replayVariants = async () => {
     if (!aiShown.length) return;
     const s = store.settings;
     const err = validateSettings(s.ai);
@@ -353,6 +354,7 @@ export const MistakeBook = () => {
       navigate('/grammar');
       return;
     }
+    if (!(await mayReplace('grammar'))) return;
     const from = aiShown.slice(0, 10).map((m) => m.item);
     const level = from.some((it) => it.level === 8) ? 8 : 4;
     startGrammarRun({ kind: 'variants', level, from }, s.ai, {
@@ -383,7 +385,7 @@ export const MistakeBook = () => {
     } else if (tab === 'verb') {
       store.updateSettings({ verb: { scope: 'mistakes' } });
       navigate('/verb');
-    } else if (tab === 'ai') replayOriginals();
+    } else if (tab === 'ai') void replayOriginals();
     else redoSaved(savedShown);
   };
 

@@ -251,7 +251,7 @@ export const ListenStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : n} sub={ongoing ? '' : only ? `题 · ${only.length} 部分` : '题 · 40 分钟'} />
+      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : n} sub={ongoing ? `DELE ${level}` : only ? `题 · ${only.length} 部分` : '题 · 40 分钟'} />
     </div>
   );
 };

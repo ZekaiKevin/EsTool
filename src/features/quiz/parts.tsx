@@ -100,7 +100,7 @@ export const QuizFrame = ({
   const { wrap, head } = useHeaderHeight();
   return (
     <div ref={wrap} className="flex min-h-dvh flex-col">
-      <header ref={head} className="sticky top-0 z-20 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 backdrop-blur-md sm:px-8">
+      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 short:py-2 backdrop-blur-md sm:px-8">
         <button
           type="button"
           aria-label="退出练习"
@@ -123,7 +123,7 @@ export const QuizFrame = ({
       {stage ? (
         <main className="mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-4 pb-16 sm:px-8">{children}</main>
       ) : (
-        <main className={cx('mx-auto flex w-full flex-1 flex-col gap-8 px-4 pt-10 pb-12 sm:pt-12', wide ? 'max-w-[1240px] sm:px-8' : 'max-w-[780px]')}>{children}</main>
+        <main className={cx('mx-auto flex w-full flex-1 flex-col gap-8 px-4 pt-10 pb-12 sm:pt-12 short:gap-5 short:pt-4', wide ? 'max-w-[1240px] sm:px-8' : 'max-w-[780px]')}>{children}</main>
       )}
       {hints && (
         <footer className="hidden flex-wrap justify-center gap-x-6 gap-y-2 border-t border-line px-4 py-3.5 text-[13px] text-ink-3 sm:flex">{hints}</footer>
@@ -133,7 +133,7 @@ export const QuizFrame = ({
 };
 
 /** 舞台上半部分：高度算到答题线为止，题目贴着底边（离线 36px） */
-export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9">{children}</div>;
+export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9 short:pt-3 short:pb-3">{children}</div>;
 
 export const Hint = ({ k, children }: { k: string; children: ReactNode }) => (
   <span className="flex items-center gap-1.5">
@@ -321,12 +321,12 @@ export const AnswerLine = forwardRef<
   const typedName = `typed-${vtKey}`;
   const answerName = `answer-${vtKey}`;
   // 中文释义可能很长：按长度收字号，尽量一行放下
-  const cnSize = (t: string) => (t.length <= 6 ? 'text-[clamp(34px,8vw,56px)]' : t.length <= 11 ? 'text-[clamp(28px,6vw,40px)]' : 'text-[clamp(22px,4.5vw,30px)]');
-  const face = (t: string) => (spanish ? 'font-display text-[clamp(34px,8vw,56px)] font-semibold tracking-[-0.02em]' : cx('font-sans font-bold', cnSize(t)));
+  const cnSize = (t: string) => (t.length <= 6 ? 'text-[clamp(34px,8vw,56px)] short:text-[34px]' : t.length <= 11 ? 'text-[clamp(28px,6vw,40px)]' : 'text-[clamp(22px,4.5vw,30px)]');
+  const face = (t: string) => (spanish ? 'font-display text-[clamp(34px,8vw,56px)] short:text-[34px] font-semibold tracking-[-0.02em]' : cx('font-sans font-bold', cnSize(t)));
 
   return (
     <div className="flex w-full max-w-[680px] flex-col items-center">
-      <label htmlFor={id} className="relative flex min-h-[84px] w-full cursor-text items-center justify-center">
+      <label htmlFor={id} className="relative flex min-h-[84px] w-full cursor-text items-center justify-center short:min-h-[60px]">
         <input
           ref={input}
           id={id}
@@ -523,6 +523,35 @@ export const VerdictBadge = ({ v, children }: { v: Verdict; children: ReactNode 
   );
 };
 
+/** 答错后留一小会儿看答案：这期间连按 Enter、连点按钮不算“下一题” */
+export const useLookPause = () => {
+  const until = useRef(0);
+  return useRef({
+    start: (v: Verdict) => void (until.current = v === 'right' ? 0 : Date.now() + 400),
+    over: () => Date.now() >= until.current,
+  }).current;
+};
+
+/**
+ * 选项上的键盘操作：方向键在选项间移动；Enter 提交已选中的，焦点在别的选项上时先选中它。
+ * instant：点了就判的（选中 = 作答），方向键只移动焦点，Enter 交给按钮自己
+ */
+export const optionKeys = (e: KeyboardEvent<HTMLButtonElement>, o: { instant: boolean; selected: boolean; pick: () => void; confirm: () => void }) => {
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (step) {
+    e.preventDefault();
+    const all = [...e.currentTarget.parentElement!.querySelectorAll('button')];
+    const to = all[(all.indexOf(e.currentTarget) + step + all.length) % all.length];
+    to.focus();
+    if (!o.instant) to.click();
+  } else if (e.key === 'Enter' && !o.instant) {
+    e.preventDefault();
+    if (!e.repeat) (o.selected ? o.confirm : o.pick)();
+  }
+};
+/** 焦点已经在选项上时，按数字键选了哪个，焦点跟到哪个 */
+export const followFocus = (i: number) => document.activeElement?.closest('[aria-label="选项"]')?.querySelectorAll('button')[i]?.focus();
+
 /** “算我对”：Ctrl / ⌘ + Enter */
 export const isOverrideKey = (e: { key: string; ctrlKey: boolean; metaKey: boolean }) => e.key === 'Enter' && (e.ctrlKey || e.metaKey);
 
@@ -535,6 +564,8 @@ export const useQuizKeys = (handlers: { enter?: () => void; override?: () => voi
       if (e.isComposing || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       const tag = t?.tagName;
+      // 按住不放：不当成一次次地按（焦点在“下一题”上时会一路跳过去）
+      if (e.key === 'Enter' && e.repeat && tag !== 'TEXTAREA') return e.preventDefault();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
       if (document.querySelector('dialog[open]')) return;
       if (isOverrideKey(e) && ref.current.override) {
@@ -551,6 +582,7 @@ export const useQuizKeys = (handlers: { enter?: () => void; override?: () => voi
         ref.current.del();
       } else if (/^[1-9]$/.test(e.key) && ref.current.digit && !e.ctrlKey && !e.metaKey && !e.altKey) {
         ref.current.digit(Number(e.key));
+        followFocus(Number(e.key) - 1);
       }
     };
     window.addEventListener('keydown', onKey);

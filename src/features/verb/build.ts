@@ -7,7 +7,7 @@ import { TENSES, EXPERIENCER_PRONOUNS, classifyVerbRegularity, type Tense, type 
 import { store, verbCardId, type ParsedLibrary } from '../../lib/db/store';
 import { pickMistakes } from '../../lib/db/mistakes';
 import type { Card, Session, VerbCardMeta, VerbPrefs } from '../../lib/db/types';
-import { missedRefs, newId, type ActiveSession, type VerbQ } from '../../app/session';
+import { isMiss, missedRefs, newId, type ActiveSession, type VerbQ } from '../../app/session';
 
 export const makeVerbQ = (verbObj: VerbObj, libId: string, t: Tense, forced: number | null = null): VerbQ => {
   const forms = verbObj[t.id] || [];
@@ -46,10 +46,18 @@ const fromCards = (cards: Card[]): VerbQ[] => {
   });
 };
 
-/** 成绩页“重练”：只练这一组没做对的。以前的记录没存是哪一题，返回 null */
+/** 以前的记录没存是哪一题：从题面“hacer · 陈述式现在时 · Yo”找回卡片 */
+const cardOfPrompt = (prompt: string): Card | undefined => {
+  const [verb, tense, who = ''] = prompt.split(' · ');
+  const t = TENSES.find((x) => x.fullLabel === tense);
+  const own = [...store.cards.values()].filter((c) => c.kind === 'verb' && (c.meta as VerbCardMeta).verb === verb && (c.meta as VerbCardMeta).typeId === t?.id);
+  return own.find((c) => fromCards([c])[0]?.pronoun === who);
+};
+
+/** 成绩页“重练”：只练这一组没做对的。一题都找不到返回 null */
 export const buildVerbRetry = (s: Session): ActiveSession | null => {
-  const cards = missedRefs(s.items).map((id) => store.cards.get(id)).filter((c): c is Card => c?.kind === 'verb');
-  const questions = shuffle(fromCards(cards).filter((q) => !!q.correct));
+  const cards = new Set([...missedRefs(s.items).map((id) => store.cards.get(id)), ...s.items.filter((it) => isMiss(it) && !it.ref).map((it) => cardOfPrompt(it.prompt))]);
+  const questions = shuffle(fromCards([...cards].filter((c): c is Card => c?.kind === 'verb')).filter((q) => !!q.correct));
   if (!questions.length) return null;
   return { id: newId(), kind: 'verb', title: '变位特训 · 错题重练', subtitle: `${questions.length} 题`, compareKey: `retry:${s.id}`, questions, fromMistakes: true, home: '/verb' };
 };

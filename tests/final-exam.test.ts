@@ -68,7 +68,7 @@ test('期末语法：从文件导入进题库（坏的一套跳过），再导�
   bank.record('fg:es3-1', { t: 1, right: 30, total: 40 });
   const edited = structuredClone(file);
   edited.entries[0].content.mix[0].expl = '改过的解析';
-  await importBankFiles([new File([JSON.stringify(edited)], '期末语法-15套.json')]);
+  assert.equal(await importBankFiles([new File([JSON.stringify(edited)], '期末语法-15套.json')]), '已导入 0 题，更新 1 题，合并 14 题的作答记录');
   assert.equal(bank.list('fgram').length, 15);
   const e1 = bank.get('fg:es3-1') as FinalGrammarEntry;
   assert.equal(e1.content.mix[0].expl, '改过的解析');

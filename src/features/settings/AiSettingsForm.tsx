@@ -38,8 +38,7 @@ export const AiSettingsForm = ({ compact }: { compact?: boolean }) => {
     setSuggest([]);
     const ping = async (settings: AiSettings) => {
       const t0 = performance.now();
-      const reply = await streamChat({ settings, system: '只回复 OK。', messages: [{ role: 'user', content: '测试连接：请只回复 OK' }], maxTokens: 500, temperature: 0, firstByteTimeoutMs: 30_000 });
-      if (!reply.trim()) throw new AiError('接口返回了空内容');
+      await streamChat({ settings, system: '只回复 OK。', messages: [{ role: 'user', content: '测试连接：请只回复 OK' }], maxTokens: 500, temperature: 0, firstByteTimeoutMs: 30_000, once: true });
       return Math.round(performance.now() - t0);
     };
     try {

@@ -113,11 +113,16 @@ const lastObject = (text: string, key: string): Record<string, unknown> | null =
 };
 
 const wordsOf = (s: string) => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g));
-/** 模型抄回来的原句是不是这一句（允许改几个词） */
-const sameSentence = (a: string, b: string) => {
+/** 两句有多像（一样的词占几成） */
+const likeness = (a: string, b: string) => {
   const x = wordsOf(a);
   const y = wordsOf(b);
-  return [...x].filter((w) => y.has(w)).length / Math.max(x.size, y.size, 1) >= 0.7;
+  return [...x].filter((w) => y.has(w)).length / Math.max(x.size, y.size, 1);
+};
+/** 模型抄回来的是哪一句：取最像的，允许改几个词；都不像返回 undefined */
+export const closestSentence = <T extends { text: string }>(list: T[], src: string): T | undefined => {
+  const best = list.map((x) => ({ x, k: likeness(x.text, src) })).sort((a, b) => b.k - a.k)[0];
+  return best && best.k >= 0.7 ? best.x : undefined;
 };
 
 const genAI = async (id: string, dir: TransDir, n: number, given: { text: string; source?: TransSentence['source'] }[] | null, exclude: Set<string>, signal: AbortSignal) => {
@@ -143,7 +148,7 @@ const genAI = async (id: string, dir: TransDir, n: number, given: { text: string
         for (const obj of parser.push(delta)) {
           if (!obj || typeof obj !== 'object' || !('ref' in (obj as object))) continue;
           // 按原句对应，不按顺序：漏译一句时后面的不会错位
-          const g = giv?.find((x) => !doneGiven.has(x.text) && sameSentence(x.text, String((obj as { src?: unknown }).src || '')));
+          const g = giv && closestSentence(giv.filter((x) => !doneGiven.has(x.text)), String((obj as { src?: unknown }).src || ''));
           if (giv && !g) continue;
           // 真实句子：原句以挑出来的为准（模型可能改动）
           const s = parseGenObject(g ? { ...(obj as object), src: g.text } : obj, dir, p.level, g ? 'corpus' : 'ai');
@@ -327,7 +332,7 @@ const tallyOf = (r: TransResult): Pick<Session, 'subtitle' | 'total' | 'right' |
   const counted = r.items.filter((x) => !x.flagged);
   const right = counted.filter(passes).length;
   return {
-    subtitle: r.course?.grade === 'self' ? `自己对照 · 记住 ${right}/${counted.length}` : `${r.course ? '' : r.level === 8 ? '专八 · ' : '专四 · '}平均 ${r.avg} 分`,
+    subtitle: r.course?.grade === 'self' ? `自己对照 · 记住 ${right}/${counted.length}` : `${r.course ? '' : r.level === 8 ? '专八 · ' : '专四 · '}${counted.length ? `平均 ${r.avg} 分` : '未计分'}`,
     total: counted.length,
     right,
     items: r.items.map((x) => ({

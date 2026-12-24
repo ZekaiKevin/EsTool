@@ -5,9 +5,17 @@ import { store } from '../../lib/db/store';
 import { parseLibraryFile, exportLibraryFile, downloadText, splitExamples } from '../../lib/spanish/libraryFile';
 import { isExamplesFile } from '../../lib/spanish/examples';
 import { isConfuseFile } from '../../lib/spanish/confusables';
-import { Button, Card, confirmDialog, cx, promptDialog, toast } from '../../components/ui';
+import { Button, Card, chooseDialog, confirmDialog, cx, promptDialog, toast } from '../../components/ui';
 import { IconCheck, IconDownload, IconEdit, IconPlus, IconTrash } from '../../components/icons';
 import { PageHeader } from '../common';
+
+const nameTaken = (name: string) => store.libraries.some((l) => l.name === name);
+/** 名字已经有了就加编号：第三册 → 第三册（2） */
+const freeName = (name: string) => {
+  let out = name;
+  for (let i = 2; nameTaken(out); i++) out = `${name}（${i}）`;
+  return out;
+};
 
 export const LibraryManager = () => {
   const s = useSettings();
@@ -70,14 +78,15 @@ export const LibraryManager = () => {
         const diff = old && store.libraryDiff(old.id, data);
         const update =
           !!diff?.same &&
-          (await confirmDialog({
+          (await chooseDialog({
             title: `更新词库「${old!.name}」？`,
             body: `${diff.same.toLocaleString()} 个词保留学习进度${diff.added ? `，新增 ${diff.added.toLocaleString()} 个` : ''}${diff.removed ? `，移除 ${diff.removed.toLocaleString()} 个` : ''}。`,
             confirmText: '更新',
-            cancelText: '另存一套',
+            otherText: '另存一套',
           }));
+        if (update === null) continue;
         if (update) store.updateLibrary(old!.id, data);
-        const id = update ? old!.id : store.addLibrary(name || lib.name, data).id;
+        const id = update ? old!.id : store.addLibrary(freeName(name || lib.name), data).id;
         if (Object.keys(examples).length) store.setExamples(id, examples);
         ok.push(name || lib.name);
       } catch (e) {
@@ -136,7 +145,9 @@ export const LibraryManager = () => {
                   disabled={x.lib.builtin}
                   onClick={async () => {
                     const name = await promptDialog({ title: '重命名词库', defaultValue: x.lib.name, confirmText: '保存' });
-                    if (name) store.renameLibrary(x.lib.id, name);
+                    if (!name || name === x.lib.name) return;
+                    if (nameTaken(name)) return toast('已有同名词库', 'bad');
+                    store.renameLibrary(x.lib.id, name);
                   }}
                   className="press grid size-10 cursor-pointer place-items-center rounded-[10px] text-ink-3 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
                 >

@@ -24,6 +24,11 @@ export const storageReason = (e: unknown): string => {
   return (e as Error)?.message || String(e || '未知错误');
 };
 
+let stopped = false;
+/** 这一页让给别的标签页以后什么都不再写：内存里的数据从那一刻起就旧了 */
+export const stopWriting = () => void (stopped = true);
+export const writingStopped = () => stopped;
+
 export const reportStorage = (area: StoreArea, text: string) => {
   problems.set(area, text);
   refresh();

@@ -171,8 +171,7 @@ const forgetUrls = (entryId: string, clipIds?: string[]) => {
   for (const k of [...urls.keys()]) {
     const [eid, cid] = [k.slice(0, k.lastIndexOf('/')), k.slice(k.lastIndexOf('/') + 1)];
     if (eid !== entryId || (clipIds && !clipIds.includes(cid))) continue;
-    void urls.get(k)!.then((u) => u && URL.revokeObjectURL(u.url));
-    urls.delete(k);
+    dropUrl(k);
   }
 };
 
@@ -194,23 +193,28 @@ export const resynthSet = async (entryId: string) => {
   forgetUrls(entryId);
 };
 
-// 录音地址：按题库条目 + 段缓存
-const urls = new Map<string, Promise<{ url: string; seconds: number } | null>>();
+// 录音地址：按题库条目 + 段缓存。length 是条目上记的秒数，变了说明录音换过
+const urls = new Map<string, { length?: number; url: Promise<{ url: string; seconds: number } | null> }>();
+const dropUrl = (k: string) => {
+  void urls.get(k)?.url.then((u) => u && URL.revokeObjectURL(u.url));
+  urls.delete(k);
+};
 export const finalClipUrl = (entryId: string, clipId: string) => {
   const k = `${entryId}/${clipId}`;
-  if (!urls.has(k)) {
-    urls.set(
-      k,
-      bank.getPlayableClip(entryId, clipId).then((p) => {
-        if (!p) {
-          urls.delete(k);
-          return null;
-        }
-        return { url: URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.type })), seconds: p.seconds };
-      }),
-    );
-  }
-  return urls.get(k)!;
+  const e = bank.get(entryId);
+  const length = e?.kind === 'final' ? e.audio[clipId] : undefined;
+  const hit = urls.get(k);
+  if (hit && hit.length === length) return hit.url;
+  dropUrl(k);
+  const url = bank.getPlayableClip(entryId, clipId).then((p) => {
+    if (!p) {
+      urls.delete(k);
+      return null;
+    }
+    return { url: URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.type })), seconds: p.seconds };
+  });
+  urls.set(k, { length, url });
+  return url;
 };
 
 // ------------------------------------------------------------------ 作答

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WriteQueue, type StoreName } from '../src/lib/db/idb';
 import { AppStore, vocabCardId } from '../src/lib/db/store';
-import { joinRecords, splitRecords } from '../src/lib/db/records';
+import { joinRecords, mergeRecords, splitRecords } from '../src/lib/db/records';
 import type { Card, LogEntry, Session } from '../src/lib/db/types';
 import type { Item } from '../src/lib/ai/model';
 
@@ -120,6 +120,33 @@ test('失败之后清空过的表：旧的不再写回来', async () => {
   assert.deepEqual(db.logs, []);
 });
 
+test('清空那批没写成，后面几批成没成都不丢后写的', async () => {
+  for (const both of [true, false]) {
+    const db = fakeDb();
+    const q = queueOf(db);
+    db.held = [];
+    db.fail = both ? ['QuotaExceededError', 'QuotaExceededError'] : ['QuotaExceededError'];
+    q.put('cards', { id: '清空前' });
+    q.clear('cards');
+    q.clear('logs');
+    q.put('cards', { id: 'a' });
+    q.add('logs', { t: 1 });
+    const first = q.flush();
+    q.put('cards', { id: 'b' });
+    q.add('logs', { t: 2 });
+    const second = q.flush(true);
+    const [one, two] = db.held;
+    db.held = null;
+    one();
+    two();
+    await Promise.all([first, second]);
+    await q.flush();
+    assert.deepEqual(db.rows('cards').map((r) => r[0]).sort(), ['a', 'b'], both ? '两批都失败' : '后一批成功');
+    assert.deepEqual(db.logs, [{ t: 1 }, { t: 2 }]);
+    assert.equal(q.unsaved, false);
+  }
+});
+
 test('一条坏记录只跳过它自己；连接断了自动重连', async () => {
   const db = fakeDb();
   const skipped: unknown[] = [];
@@ -184,6 +211,18 @@ test('导入：较新的卡片为准；坏记录跳过并报数', () => {
   assert.equal(s.settings.vocab.count, 'all');
 });
 
+test('导入：“算我对”记住的写法两边都留，哪边的卡片新都一样', () => {
+  for (const [mine, file] of [[500, 100], [100, 500]]) {
+    const s = new AppStore();
+    const c = { ...card(s, 0, mine), ok: ['天空'] };
+    s.cards.set(c.id, c);
+    s.importData(backup({ cards: [{ ...card(s, 0, file), ok: ['苍穹', '天空'] }, { ...card(s, 1, 1), ok: '坏的' }] }));
+    assert.deepEqual([...s.cards.get(c.id)!.ok!].sort(), ['天空', '苍穹']);
+    assert.equal(s.cards.get(c.id)!.srs.last, 500);
+    assert.equal(s.cards.size, 1);
+  }
+});
+
 test('导入设置换了接口地址：现有的 Key 不带给新地址', () => {
   const s = new AppStore();
   s.updateSettings({ ai: { baseUrl: 'https://mine.test/v1', apiKey: 'sk-mine' } });
@@ -194,6 +233,51 @@ test('导入设置换了接口地址：现有的 Key 不带给新地址', () => 
   assert.match(msg, /需重新填写 API Key/);
   s.importData(backup({ kind: 'settings', settings: { ai: { baseUrl: 'https://third.test/v1', apiKey: 'sk-file' } } }));
   assert.equal(s.settings.ai.apiKey, 'sk-file');
+});
+
+test('导入完整备份的设置：没改过的用备份里的，备份里没改过的不动现在的，都改过的较新的为准', () => {
+  // 配置接口之前导出的备份：不清掉现在的接口、Key 和别的设置
+  const s = new AppStore();
+  const early = JSON.parse(JSON.stringify(s.exportBackup()));
+  s.updateSettings({ ai: { baseUrl: 'https://mine.test/v1', model: 'm1', apiKey: 'sk-mine', rememberKey: true }, theme: 'dark', newPerDay: 30, verb: { tenses: { subjFuture: true } } });
+  const msg = s.importData(early);
+  assert.deepEqual([s.settings.ai.baseUrl, s.settings.ai.model, s.settings.ai.apiKey, s.settings.theme, s.settings.newPerDay, s.settings.verb.tenses.subjFuture], ['https://mine.test/v1', 'm1', 'sk-mine', 'dark', 30, true]);
+  assert.doesNotMatch(msg, /API Key/);
+  // 新电脑：整套拿过来
+  const late = JSON.parse(JSON.stringify(s.exportBackup()));
+  const t = new AppStore();
+  t.importData(late);
+  assert.deepEqual([t.settings.ai.baseUrl, t.settings.ai.model, t.settings.ai.apiKey, t.settings.theme, t.settings.newPerDay, t.settings.verb.tenses.subjFuture], ['https://mine.test/v1', 'm1', '', 'dark', 30, true]);
+  // 两边都改过：备份旧就留现在的（接口整套留，不会地址是这边的、模型是那边的），备份新就用备份的
+  const u = new AppStore();
+  u.updateSettings({ ai: { baseUrl: 'https://new.test/v1', model: 'm2', apiKey: 'sk-new', protocol: 'anthropic' }, theme: 'light' });
+  u.importData({ ...late, settingsAt: 1000 });
+  assert.deepEqual([u.settings.ai.baseUrl, u.settings.ai.model, u.settings.ai.protocol, u.settings.ai.apiKey, u.settings.theme, u.settings.newPerDay], ['https://new.test/v1', 'm2', 'anthropic', 'sk-new', 'light', 30]);
+  const later = u.importData({ ...late, settingsAt: Date.now() + 60_000 });
+  assert.deepEqual([u.settings.ai.baseUrl, u.settings.ai.model, u.settings.ai.apiKey, u.settings.theme], ['https://mine.test/v1', 'm1', '', 'dark']);
+  assert.match(later, /需重新填写 API Key/);
+});
+
+test('导入损坏的备份：坏的词库、收藏和错题跳过，不影响别的', () => {
+  const s = new AppStore();
+  const word = { id: 'w1', es: 'casa', cn: ['房子'], pos: ['f'] };
+  const lib = (id: string, lessons: unknown) => ({ id, name: id, createdAt: 1, data: { format: 'xiyu-library', version: 2, name: id, verbs: {}, lessons } });
+  const read = (id: string, q: unknown) => ({ id, kind: 'read', t: 1, wrong: 1, paper: 'B1', task: { id: 'T1', no: 'T1', name: 'x', kind: 'mc' }, texts: [], q });
+  const msg = s.importData(
+    backup({
+      libraries: [lib('好', [{ n: 1, words: [word] }]), lib('缺词表', [{ n: 1 }]), lib('缺释义', [{ n: 1, words: [{ id: 'w', es: 'x' }] }])],
+      saved: [read('read:1', { no: 1, stem: 's', choices: ['a', 'b'], answer: 0 }), read('read:2', {})],
+      aiMistakes: [{ id: 'g1', count: 1, lastWrong: 1, item: { id: 'g1', skill: 'x', gaps: [] } }],
+      sessions: [{ ...session('a', 1), items: [null] }],
+    }),
+  );
+  assert.deepEqual(s.libraries.map((l) => l.name), [s.libraries[0].name, '好']);
+  assert.deepEqual([...s.saved.keys()], ['read:1']);
+  assert.equal(s.aiMistakes.size + s.sessions.length, 0);
+  assert.match(msg, /跳过 5 条无效记录/);
+  // 以前已经存进去的坏词库：当成空的，别处照常能用
+  s.libraries = [...s.libraries, lib('坏', [{ n: 1 }]) as unknown as (typeof s.libraries)[number]];
+  assert.equal(s.parsedLibrary(s.libraries[2]).words.length, 0);
 });
 
 test('错题变式点“算我对”：改这次的日志，原题以前那条不动', () => {
@@ -237,4 +321,24 @@ test('月记录：文件里原有的组留着，和新的合在一起按时间�
   const next = joinRecords('2026-12', recs);
   assert.match(next, /共 3 组/);
   assert.deepEqual([...splitRecords(next.replace(/\n/g, '\r\n')).keys()].map((k) => k.slice(-1)), ['B', 'C', 'A']);
+});
+
+test('月记录：同一分钟的两组同名练习都在；再写一次不多也不少；旧版写成一样标题的也不丢', () => {
+  const at = (sec: number) => new Date(2026, 11, 24, 10, 0, sec).getTime();
+  const a = { id: 'a', t: at(5), name: '单词默写', body: '成绩 20 / 20\n' };
+  const b = { id: 'b', t: at(45), name: '单词默写', body: '成绩 3 / 3\n' };
+  const recs = splitRecords('');
+  mergeRecords(recs, [a]);
+  mergeRecords(recs, [b, a]);
+  const text = joinRecords('2026-12', recs);
+  assert.deepEqual([...recs.keys()].sort(), ['## 12 月 24 日 10:00 · 单词默写', '## 12 月 24 日 10:00:45 · 单词默写']);
+  // 早的那组已经不在软件里（只留最近几十组）：文件里两组都还在
+  const later = splitRecords(text);
+  mergeRecords(later, [b]);
+  assert.equal(joinRecords('2026-12', later), text);
+  // 旧版写的：两段标题一样
+  const old = splitRecords(['# 2026 年 12 月 · 练习记录', '', '共 2 组', '', '## 12 月 24 日 10:00 · 单词默写\n\n成绩 3 / 3\n', '## 12 月 24 日 10:00 · 单词默写\n\n成绩 20 / 20\n'].join('\n'));
+  assert.equal(old.size, 2);
+  mergeRecords(old, [b, a]);
+  assert.equal(joinRecords('2026-12', old), text);
 });

@@ -245,7 +245,7 @@ export const ReadStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : totals.count} sub={ongoing ? '' : only ? `题 · ${only.length} 部分` : `题${paper.minutes ? ` · ${paper.minutes} 分钟` : ''}`} />
+      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : totals.count} sub={ongoing ? paper.name : only ? `题 · ${only.length} 部分` : `题${paper.minutes ? ` · ${paper.minutes} 分钟` : ''}`} />
     </div>
   );
 };

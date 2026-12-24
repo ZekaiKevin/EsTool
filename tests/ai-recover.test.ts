@@ -115,6 +115,31 @@ test('复核模型不可用：只试开头几题，其余直接标未复核，�
   assert.ok(calls.verify <= 3, `发了 ${calls.verify} 次`);
 });
 
+test('复核模型一直回空内容、答非所问：几次之后就不再问，题标成未复核', async () => {
+  const replies: [string, () => Response, RegExp][] = [
+    ['只有思考', () => stream('data: {"choices":[{"delta":{"reasoning_content":"…"},"finish_reason":"stop"}]}\n\n'), /^未复核：接口返回了空内容/],
+    ['不是 JSON', () => stream(sse('这道题没有问题。')), /^未复核：复核模型的回复无法识别/],
+  ];
+  for (const [name, reply, note] of replies) {
+    calls = { gen: 0, verify: 0 };
+    clearGrammarRun();
+    bank.reset();
+    serve((_n, lines) => stream(sse(lines.join('\n'))), reply);
+    start(10);
+    const r = await settle();
+    assert.equal(r.items.length, 10, name);
+    assert.match(r.note, note, name);
+    assert.ok(calls.verify <= 10, `${name}：发了 ${calls.verify} 次`);
+  }
+});
+
+test('题号从 0 数的模型：题不错位', async () => {
+  serve((_n, lines) => stream(sse(lines.map((l) => l.replace(/"slot":(\d+)/, (_m, d) => `"slot":${Number(d) - 1}`)).join('\n'))));
+  start(4, false);
+  const r = await settle();
+  assert.deepEqual([r.status, r.items.length, calls.gen], ['done', 4, 1]);
+});
+
 test('点停止之后不再发请求', async () => {
   serve((_n, lines) => stream(sse(lines.join('\n'))));
   start(10);

@@ -1,7 +1,7 @@
 // 全局数据仓库：启动时把 IndexedDB 整库读进内存，界面同步读取，写入异步合并落盘。
 import { openDb, readAll, readKv, WriteQueue, type StoreName } from './idb';
 import { clearStorage, reportStorage, storageReason } from './health';
-import { checker, twoLevel } from './validate';
+import { checker, isSaved, twoLevel } from './validate';
 import { migrateLegacy, snapshotLocalStorage, isLegacyArchive, type MigrationResult } from './migrate';
 import { DEFAULT_GRAMMAR_PREFS, FORMATS, LEGACY_TOPIC_TO_SKILL, MAX_ITEMS, SKILL_IDS, fingerprintOf, type Format, type GrammarPrefs, type Item } from '../ai/model';
 import { legacyToItem } from '../ai/item';
@@ -89,7 +89,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const SESSION_KEY_NAME = 'xiyu_ai_key';
 const SESSION_TTS_KEY = 'xiyu_tts_key';
-const MAX_SESSIONS = 60;
+export const MAX_SESSIONS = 60;
+/** 每个词最多记几种“算我对”的写法 */
+const MAX_OK = 8;
 
 export interface ParsedLibrary {
   lib: Library;
@@ -194,7 +196,7 @@ export const migrateGrammarPrefs = (raw: unknown): GrammarPrefs => {
 export const toAiMistake = (raw: unknown): AiMistake | null => {
   if (!raw || typeof raw !== 'object') return null;
   const m = raw as Partial<AiMistake> & Partial<LegacyAiMistake>;
-  if (m.item && typeof m.item === 'object' && m.item.id && Array.isArray(m.item.gaps)) {
+  if (m.item && typeof m.item === 'object' && m.item.id && typeof m.item.text === 'string' && Array.isArray(m.item.gaps)) {
     const out: AiMistake = { id: m.item.id, skill: m.item.skill, item: m.item, count: m.starred ? Math.max(0, Number(m.count) || 0) : Math.max(1, Number(m.count) || 1), lastWrong: Number(m.lastWrong) || 0, lastInput: m.lastInput };
     if (m.starred) out.starred = true;
     if (m.last) out.last = m.last;
@@ -220,6 +222,8 @@ export class AppStore {
   version = 0;
   migration: { at: number; stats: MigrationResult['stats'] } | null = null;
   settings: Settings = DEFAULT_SETTINGS;
+  /** 最近一次改设置的时间（导入备份时看哪边新） */
+  private settingsAt = 0;
   libraries: Library[] = [BUILTIN_LIBRARY];
   cards = new Map<string, Card>();
   aiMistakes = new Map<string, AiMistake>();
@@ -340,8 +344,9 @@ export class AppStore {
     this.broken = bad.flatMap(([name, keys]) => keys.map((k): [StoreName, IDBValidKey] => [name, k]));
     // 全部读完才接上写入
     this.queue = this.queueFor(db);
-    saved.value.forEach((x) => x?.id && x.kind && this.saved.set(x.id, x));
+    saved.value.forEach((x) => isSaved(x) && this.saved.set(x.id, x));
     this.settings = this.withGrammarMigrated(kv.settings);
+    this.settingsAt = Number(kv.settingsAt) || 0;
     this.migration = (kv.migration as AppStore['migration']) || null;
     this.libraries = [BUILTIN_LIBRARY, ...libs.value.sort((a, b) => a.createdAt - b.createdAt)];
     cards.value.forEach((c) => this.cards.set(c.id, c));
@@ -528,7 +533,8 @@ export class AppStore {
 
   // ------------------------------------------------------------------ 设置
 
-  private saveSettings() {
+  private saveSettings(at = this.settingsAt) {
+    if (at !== this.settingsAt) this.queue.put('kv', (this.settingsAt = at), 'settingsAt');
     const { apiKey, rememberKey } = this.settings.ai;
     const tts = this.settings.tts;
     let toSave = rememberKey ? this.settings : deepMerge(this.settings, { ai: { apiKey: '' } });
@@ -547,14 +553,14 @@ export class AppStore {
   updateSettings(patch: DeepPartial<Settings> | ((s: Settings) => DeepPartial<Settings>)) {
     const p = typeof patch === 'function' ? patch(this.settings) : patch;
     this.settings = deepMerge(this.settings, p);
-    this.saveSettings();
+    this.saveSettings(Date.now());
     this.emit();
   }
 
   /** 整体替换某一块设置（用于需要删除键的场景，例如 topicConfigs）。 */
   replaceSettings<K extends keyof Settings>(key: K, value: Settings[K]) {
     this.settings = { ...this.settings, [key]: value };
-    this.saveSettings();
+    this.saveSettings(Date.now());
     this.emit();
   }
 
@@ -568,12 +574,20 @@ export class AppStore {
     const data = upgradeLibrary(lib).data;
     const hit = this.parsed.get(lib.id);
     if (hit && hit.data === data && hit.value.lib.name === lib.name) return hit.value;
-    const vocab = toVocab(data);
+    let vocab: VocabData = {};
+    let verbs: VerbObj[] = [];
+    try {
+      verbs = toVerbs(data);
+      vocab = toVocab(data);
+    } catch (e) {
+      // 内容坏了的词库当成空的：别的页面照常用，在词库页可以删掉
+      console.warn(`词库读取失败：${lib.name}`, e);
+    }
     const value: ParsedLibrary = {
       lib,
       vocab,
       words: Object.values(vocab).flat(),
-      verbs: toVerbs(data),
+      verbs,
       lessons: Object.keys(vocab).map(Number).sort((a, b) => a - b),
     };
     this.parsed.set(lib.id, { data, value });
@@ -786,7 +800,7 @@ export class AppStore {
     const after = this.cards.get(id)!;
     const base: Card = before || { id, kind: 'vocab', libId, srs: newSrs(now), wrong: 0, lastWrong: 0, meta: after.meta };
     const t = input.trim();
-    const ok = t ? [...(base.ok || []).filter((x) => x !== t), t].slice(-8) : base.ok;
+    const ok = t ? [...(base.ok || []).filter((x) => x !== t), t].slice(-MAX_OK) : base.ok;
     this.putCard({ ...base, meta: after.meta, srs: this.schedule(base.srs, 'override', now), wrong: Math.max(0, base.wrong - 1), ...(ok ? { ok } : {}) });
     const undoLog = this.fixLastLog(id, 'override');
     this.emit();
@@ -984,6 +998,7 @@ export class AppStore {
   /** 导入了修正过的题：错题本里存的整道题一起换，报告过的问题算解决了 */
   reviseAi(item: Item) {
     const m = this.aiMistakes.get(item.id);
+    if (!m && !this.aiFlags.has(item.id)) return;
     if (m) {
       const next: AiMistake = { ...m, skill: item.skill, item };
       this.aiMistakes.set(m.id, next);
@@ -994,7 +1009,7 @@ export class AppStore {
   }
 
   removeAiMistake(id: string) {
-    this.aiMistakes.delete(id);
+    if (!this.aiMistakes.delete(id)) return;
     this.queue.delete('aiMistakes', id);
     this.emit();
   }
@@ -1134,7 +1149,7 @@ export class AppStore {
 
   /** 只有设置的文件（自动存档里的 设置.json），也能用“导入备份”导入 */
   exportSettings(includeKeys = false) {
-    return { app: 'xiyu-assistant', format: 1, kind: 'settings' as const, exportedAt: new Date().toISOString(), settings: this.settingsForExport(includeKeys) };
+    return { app: 'xiyu-assistant', format: 1, kind: 'settings' as const, exportedAt: new Date().toISOString(), settingsAt: this.settingsAt, settings: this.settingsForExport(includeKeys) };
   }
 
   exportBackup(includeKeys = false) {
@@ -1142,6 +1157,7 @@ export class AppStore {
       app: 'xiyu-assistant',
       format: 1,
       exportedAt: new Date().toISOString(),
+      settingsAt: this.settingsAt,
       settings: this.settingsForExport(includeKeys),
       libraries: this.libraries.filter((l) => !l.builtin),
       cards: [...this.cards.values()],
@@ -1172,7 +1188,10 @@ export class AppStore {
     // 旧备份里的词库是文本格式、卡片用旧编号：先升级，再合并
     const fileLibs = ok.libraries(d.libraries).flatMap((l) => {
       try {
-        return [upgradeLibrary(l)];
+        const lib = upgradeLibrary(l);
+        toVocab(lib.data);
+        toVerbs(lib.data);
+        return [lib];
       } catch {
         ok.bad++;
         return [];
@@ -1185,7 +1204,11 @@ export class AppStore {
     const cards = ok.cards(d.cards).map((c) => upgradeCard(c, maps));
     for (const c of cards) {
       const prev = this.cards.get(c.id);
-      if (!prev || (c.srs.last || 0) > (prev.srs?.last || 0)) this.putCard(c);
+      const [next, other] = !prev || (c.srs.last || 0) > (prev.srs?.last || 0) ? [c, prev] : [prev, c];
+      // “算我对”记住的写法两边都留
+      const taught = [...new Set([...(other?.ok ?? []), ...(next.ok ?? [])])].slice(-MAX_OK);
+      if (taught.length > (next.ok?.length ?? 0)) this.putCard({ ...next, ok: taught });
+      else if (next === c) this.putCard(c);
     }
     let mistakes = 0;
     for (const raw of Array.isArray(d.aiMistakes) ? d.aiMistakes : []) {
@@ -1230,7 +1253,7 @@ export class AppStore {
     this.logs.sort((a, b) => a.t - b.t);
     this.mergeSessions(ok.sessions(d.sessions));
     this.addDays(Array.isArray(d.days) ? d.days : []);
-    const keyDropped = this.importSettings(d.settings);
+    const keyDropped = this.importSettings(d.settings, d.kind === 'settings' ? Infinity : Number(d.settingsAt) || Date.parse(String(d.exportedAt)) || 0);
     this.emit();
     const tail = `${ok.bad ? `，跳过 ${ok.bad} 条无效记录` : ''}${keyDropped ? '。接口地址已更换，需重新填写 API Key' : ''}`;
     if (d.kind === 'settings') return `已导入设置${tail}`;
@@ -1238,23 +1261,37 @@ export class AppStore {
   }
 
   /**
-   * 合并文件里的设置。Key 只留给原来的接口地址：文件把地址换掉时，不把现有的 Key 带给新地址。
+   * 合并文件里的设置，一块一块地取：文件里没改过的不动现在的；现在没改过的用文件里的；
+   * 两边都改过的，较新的为准。at：文件里的设置是什么时候的（只含设置的文件是 Infinity，照用）。
+   * Key 只留给原来的接口地址：文件把地址换掉时，不把现有的 Key 带给新地址。
    * 返回是否因此清掉了 Key
    */
-  private importSettings(raw: unknown): boolean {
+  private importSettings(raw: unknown, at: number): boolean {
     if (!isPlain(raw)) return false;
-    const { grammar, ...patch } = raw as Partial<Settings>;
+    const { grammar: g, ...patch } = raw as Partial<Settings>;
     const rest = sameShape(DEFAULT_SETTINGS, patch) as Partial<Settings>;
-    const site = (u?: string) => (u || '').trim().replace(/\/+$/, '').toLowerCase();
-    const keyFor = (cur: { baseUrl: string; apiKey: string }, next?: { baseUrl?: string; apiKey?: string }) =>
-      next?.baseUrl === undefined || site(next.baseUrl) === site(cur.baseUrl) ? cur.apiKey || next?.apiKey || '' : next.apiKey || '';
+    const untouched = (k: keyof Settings, s: Settings) =>
+      k === 'ai' ? !s.ai.baseUrl : JSON.stringify(k === 'tts' ? { ...s.tts, apiKey: '', rememberKey: false } : s[k]) === JSON.stringify(DEFAULT_SETTINGS[k]);
+    const theirs = this.withGrammarMigrated({ ...rest, grammar: g });
+    /** 这一块留现在的，不用文件里的 */
+    const keep = (k: keyof Settings) =>
+      untouched(k, theirs) ? at !== Infinity || k === 'ai' || k === 'tts' : !untouched(k, this.settings) && this.settingsAt > at;
     const before = this.settings;
-    const ai = keyFor(before.ai, rest.ai);
-    const tts = keyFor(before.tts, rest.tts);
+    const file: { ai?: { baseUrl?: string; apiKey?: string }; tts?: { baseUrl?: string; apiKey?: string } } = { ai: rest.ai, tts: rest.tts };
+    for (const k of Object.keys(rest) as (keyof Settings)[]) if (k in DEFAULT_SETTINGS && keep(k)) delete rest[k];
+    const site = (u?: string) => (u || '').trim().replace(/\/+$/, '').toLowerCase();
+    const keyFor = (k: 'ai' | 'tts') => {
+      const cur = before[k];
+      const next = file[k];
+      if (next?.baseUrl === undefined || site(next.baseUrl) === site(cur.baseUrl)) return cur.apiKey || next?.apiKey || '';
+      return rest[k] ? next.apiKey || '' : cur.apiKey;
+    };
+    const ai = keyFor('ai');
+    const tts = keyFor('tts');
     this.settings = deepMerge(before, { ...rest, ai: { ...rest.ai, apiKey: ai }, tts: { ...rest.tts, apiKey: tts } });
-    if (grammar) this.settings = { ...this.settings, grammar: migrateGrammarPrefs(grammar) };
+    if (g && !keep('grammar')) this.settings = { ...this.settings, grammar: theirs.grammar };
     this.fixCurrentLibrary();
-    this.saveSettings();
+    this.saveSettings(Math.max(this.settingsAt, at === Infinity ? Date.now() : at));
     return (!!before.ai.apiKey && !ai) || (!!before.tts.apiKey && !tts);
   }
 
@@ -1277,6 +1314,7 @@ export class AppStore {
     this.days.clear();
     this.libraries = [BUILTIN_LIBRARY];
     this.settings = DEFAULT_SETTINGS;
+    this.settingsAt = 0;
     this.migration = null;
     try {
       sessionStorage.removeItem(SESSION_KEY_NAME);
@@ -1293,9 +1331,14 @@ export class AppStore {
     return this.queue.flush(now);
   }
 
-  /** 有没写进去的记录 */
+  /** 有写入失败、还没补上的记录 */
   get failing() {
     return this.queue.failing;
+  }
+
+  /** 还有没写进去的记录 */
+  get unsaved() {
+    return this.queue.unsaved;
   }
 }
 

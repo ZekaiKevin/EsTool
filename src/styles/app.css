@@ -389,6 +389,10 @@
   .stage-top {
     height: max(96px, calc(var(--line-y) - var(--hdr, 72px) - 84px));
     min-height: fit-content;
+    /* 横屏手机太矮：不留空，题目、作答、下一题要在一屏里 */
+    @media (max-height: 500px) {
+      height: auto;
+    }
   }
   /* 答对：下划线从左到右画出 */
   .draw {

@@ -19,14 +19,15 @@ export const TranslateReport = ({ s }: { s: Session }) => {
     const k = r.items.findIndex((x) => !x.grade || x.grade.score < PASS);
     return k >= 0 ? k : null;
   });
+  // 报告过问题的句子不计分：总分、按考点、失分要点都不算它
   const counted = r.items.filter((x) => !x.flagged);
   const passed = counted.filter(passes).length;
   const topics = useMemo(() => {
     const m = new Map<string, TransItem[]>();
-    for (const x of r.items) m.set(x.s.topic, [...(m.get(x.s.topic) || []), x]);
+    for (const x of r.items) if (!x.flagged) m.set(x.s.topic, [...(m.get(x.s.topic) || []), x]);
     return [...m].map(([name, xs]) => ({ name, n: xs.length, avg: avgOf(xs) })).sort((a, b) => a.avg - b.avg);
   }, [r]);
-  const missed = useMemo(() => r.items.flatMap((x) => (x.grade ? x.s.points.filter((_, i) => !x.grade!.points[i]?.ok).map((p) => p.hint) : [])), [r]);
+  const missed = useMemo(() => r.items.flatMap((x) => (x.grade && !x.flagged && x.grade.was == null ? x.s.points.filter((_, i) => !x.grade!.points[i]?.ok).map((p) => p.hint) : [])), [r]);
   const course = r.course;
   const self = course?.grade === 'self';
   const courseRedo = course ? r.items.filter((x) => !x.flagged && (!x.grade || x.grade.score < PASS)).map((x) => x.s.id) : [];
@@ -72,7 +73,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-6 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <RollNumber text={self ? String(passed) : r.avg.toFixed(1)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9]" />
+              <RollNumber text={self ? String(passed) : counted.length ? r.avg.toFixed(1) : '—'} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {self ? counted.length : 10}</span>
             </div>
             <span className="text-sm text-hero-ink-2">{self ? '记住了' : `平均分 · 过关 ${passed} / ${counted.length}`}</span>
@@ -123,7 +124,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
                       <span lang={x.s.dir === 'zh-es' ? 'zh-CN' : 'es'} className={cx('text-[15.5px] leading-snug', x.s.dir === 'es-zh' && 'font-display')}>
                         {x.s.src}
                       </span>
-                      {!on && <span className="truncate text-[13px] text-ink-3">{x.answer || '已跳过'}</span>}
+                      {!on && <span className="truncate text-[13px] text-ink-3">{x.answer || (x.grade ? '没写' : '已跳过')}</span>}
                     </span>
                   </button>
                   {on && (
