@@ -104,16 +104,20 @@ export interface FinalEntry extends BaseEntry {
   /** 存了录音的段：段 id → 秒数 */
   audio: Record<string, number>;
 }
-/** 期末语法单选（一套 = 介词 + 综合两部分，全是四选一），只从导入文件来 */
+/** 期末语法单选（一套 = 介词 + 综合；真题卷有三选一，也可以只有一部分），只从导入文件来 */
 export interface FinalGrammarEntry extends BaseEntry {
   kind: 'fgram';
-  /** 第几套 */
+  /** 第几套；真题卷填年份 */
   set: number;
   /** 课程，如 Español III */
   course: string;
   note?: string;
   content: FinalGrammarContent;
 }
+/** 一套期末语法的叫法：真题卷按年份 */
+export const setLabel = (set: number) => (set >= 1900 ? `${set} 年` : `第 ${set} 套`);
+export const startSetLabel = (set: number) => `开始${set >= 1900 ? ' ' : ''}${setLabel(set)}`;
+
 export interface FinalGrammarContent {
   /** 介词 */
   prep: Item[];

@@ -727,7 +727,7 @@ const run = async () => {
   await page.goto(`${url}#/settings`);
   const fgFile = fs.readFileSync(path.join(root, 'data/期末语法-15套.json'));
   await page.locator('[data-testid=bank-file]').setInputFiles({ name: '期末语法-15套.json', mimeType: 'application/json', buffer: fgFile });
-  await page.waitForSelector('text=/已导入 15 题/');
+  await page.waitForSelector('text=/已导入 15 套/');
   await page.goto(`${url}#/grammar`);
   await page.getByRole('radio', { name: '第 2 套' }).click();
   await page.waitForTimeout(400);
@@ -1092,7 +1092,7 @@ const run = async () => {
   assert(await S(() => window.__xiyu.store.settings.listen.view) === 'final', '切到期末应记住');
   await page.goto(`${url}#/settings`);
   await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
-  await page.waitForSelector('text=/已导入 6 题/');
+  await page.waitForSelector('text=/已导入 6 套/');
   await page.goto(`${url}#/listen`);
   await page.waitForSelector('text=第 4 套');
   assert((await page.getByRole('radiogroup', { name: '套' }).getByRole('radio').count()) === 6, '应有 6 套');
@@ -1202,7 +1202,7 @@ const run = async () => {
     const p2 = await ctx2.newPage();
     await p2.goto(`${url}#/settings`);
     await p2.locator('[data-testid=bank-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
-    await p2.waitForSelector('text=/已导入 6 题/');
+    await p2.waitForSelector('text=/已导入 6 套/');
     const r2 = await p2.evaluate(async ([w, ogg]) => {
       const b = window.__xiyu.bank;
       await b.putClip('f:es3-4', 'new', { wav: new Uint8Array(w), seconds: 3 });
@@ -1555,7 +1555,8 @@ const run = async () => {
   const bankJson = JSON.parse(fs.readFileSync(await bankDl.path(), 'utf8'));
   assert(bankJson.format === 'xiyu-bank' && bankJson.entries.length === bankN, `导出题库不对：${bankJson.entries?.length} / ${bankN}`);
   await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bankJson)) });
-  await page.waitForSelector(`text=已导入 0 题，合并 ${bankN} 题的作答记录`);
+  const bankSets = await S(() => window.__xiyu.bank.list('final').length + window.__xiyu.bank.list('fgram').length);
+  await page.waitForSelector(`text=已导入 0 题，合并 ${bankN - bankSets} 题的作答记录`);
   assert((await S(() => window.__xiyu.bank.entries.size)) === bankN, '重复导入不应多出题');
   await page.locator('#bank-section').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(shots, '25e-bank-settings.png') });

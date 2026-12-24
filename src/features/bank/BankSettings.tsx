@@ -37,7 +37,9 @@ export const BankSettings = () => {
     if (!files.length) return;
     setBusy(true);
     try {
-      toast(await importBankFiles(files), 'ok', 5000);
+      const msg = await importBankFiles(files);
+      const partial = /跳过|不是题库/.test(msg);
+      toast(msg, partial ? 'bad' : 'ok', partial ? 12_000 : 5000);
     } catch (e) {
       toast(`导入失败：${(e as Error).message}`, 'bad', 6000);
     } finally {

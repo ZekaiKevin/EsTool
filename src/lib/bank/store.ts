@@ -55,6 +55,9 @@ export const playableOf = async (c: BankClip): Promise<{ data: Uint8Array; type:
 /** 题目没问题，是存不进去 */
 export class BankSaveError extends Error {}
 
+/** 导入时每条是怎么处理的 */
+export type MergeResult = Record<'added' | 'merged' | 'updated' | 'removed', BankEntry[]>;
+
 /** 一条里的题目内容（其余是出题信息和作答记录） */
 const contentOf = (e: BankEntry): unknown => (e.kind === 'grammar' ? e.item : e.kind === 'passage' ? e.passage : e.kind === 'trans' ? e.s : e.kind === 'course' ? null : e.content);
 /** 只从导入文件来的两类：题目部分，用来看重新导入时有没有变。选项每次读进来都重新打乱，顺序不算 */
@@ -354,12 +357,12 @@ class BankStore {
   /**
    * 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息。
    * 文件里的 rev 更大：题目内容换成文件里的，作答记录照留。removed 里的是作废的题，删掉。
-   * 等写进存储才返回，导入后马上刷新也不会丢；写不进去就全部撤回并抛错。
+   * 等写进存储才返回，导入后马上刷新也不会丢；写不进去就全部撤回并抛错。返回每条是怎么处理的。
    */
-  async merge(list: BankEntry[], removed: string[] = []) {
-    let added = 0;
-    let merged = 0;
-    let updated = 0;
+  async merge(list: BankEntry[], removed: string[] = []): Promise<MergeResult> {
+    const added: BankEntry[] = [];
+    const merged: BankEntry[] = [];
+    const updated: BankEntry[] = [];
     const changed: Item[] = [];
     const undo = new Map<string, BankEntry | undefined>();
     /** 台词改了、不能再用的录音 */
@@ -370,7 +373,7 @@ class BankStore {
       if (!undo.has(e.id)) undo.set(e.id, prev);
       if (!prev) {
         this.put(e);
-        added++;
+        added.push(e);
         if (e.rev && e.kind === 'grammar') changed.push(e.item);
         continue;
       }
@@ -395,16 +398,15 @@ class BankStore {
           this.put(fixed);
           if (fixed.kind === 'grammar') changed.push(fixed.item);
           if ('audio' in prev && 'audio' in fixed) stale.push(...Object.keys(prev.audio).filter((s) => !(s in fixed.audio)).map((s) => clipKeyOf(e.id, s)));
-          updated++;
+          updated.push(e);
           continue;
         }
       }
       this.put(next);
-      if (replaced) updated++;
-      else merged++;
+      (replaced ? updated : merged).push(e);
     }
-    const gone = removed.filter((id) => this.entries.has(id));
-    for (const id of gone) {
+    const gone = removed.flatMap((id) => this.entries.get(id) ?? []);
+    for (const { id } of gone) {
       if (!undo.has(id)) undo.set(id, this.entries.get(id));
       this.drop(id);
     }
@@ -416,7 +418,7 @@ class BankStore {
     // 错题本里存的是整道题：跟着换、跟着删
     changed.forEach((it) => store.reviseAi(it));
     removed.filter((id) => id.startsWith('g:')).forEach((id) => store.removeAiMistake(id.slice(2)));
-    return { added, merged, updated, removed: gone.length };
+    return { added, merged, updated, removed: gone };
   }
 
   /** 清空所有数据时：题库连同录音一起清掉 */

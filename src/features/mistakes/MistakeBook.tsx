@@ -549,7 +549,7 @@ export const MistakeBook = () => {
                     <span className="rounded-md bg-surface-2 px-2 py-0.5 text-ink-2">{FORMAT_LABEL[m.item.format]}</span>
                     {m.lastInput && (
                       <span>
-                        你写：<span lang="es" className="text-bad line-through decoration-1">{m.lastInput}</span>
+                        你写：<span lang="es" className="text-bad line-through decoration-1">{m.lastInput === '-' ? '不填' : m.lastInput}</span>
                       </span>
                     )}
                     {m.count > 0 && <span className="tabular font-mono">×{m.count}</span>}

@@ -19,6 +19,7 @@ import {
   type PassageEntry,
   type ReadEntry,
   type TransEntry,
+  setLabel,
 } from '../../lib/bank/model';
 import { FORMAT_LABEL, type Item } from '../../lib/ai/model';
 import { skillName } from '../../lib/ai/skills';
@@ -94,7 +95,7 @@ const tagsOf = (e: BankEntry): string[] => {
     const spec = READ_PAPERS[e.paper]?.tasks.find((t) => t.id === e.task);
     return [spec ? `${spec.no} ${spec.name}` : e.task, `${e.content.qs.length} 小题`];
   }
-  if (e.kind === 'final' || e.kind === 'fgram') return [`第 ${e.set} 套`];
+  if (e.kind === 'final' || e.kind === 'fgram') return [setLabel(e.set)];
   if (e.kind === 'course') return [`第 ${e.lesson} 课 · 第 ${e.no} 句`];
   return [DIR_LABEL[e.s.dir], e.s.topic].filter(Boolean);
 };
@@ -127,7 +128,7 @@ const stemOf = (e: BankEntry): ReactNode => {
   if (e.kind === 'passage') return <Blanked text={e.passage.text.slice(0, 160)} />;
   if (e.kind === 'listen') return plainText(e.content.segments[0]?.turns[0]?.text || '');
   if (e.kind === 'read') return e.content.texts[0]?.title || plainBody(e.content.texts[0]?.body || '').slice(0, 160);
-  if (e.kind === 'final' || e.kind === 'fgram') return `第 ${e.set} 套`;
+  if (e.kind === 'final' || e.kind === 'fgram') return setLabel(e.set);
   if (e.kind === 'course') return e.zh;
   return e.s.src;
 };

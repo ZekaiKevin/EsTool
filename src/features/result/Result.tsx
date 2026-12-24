@@ -192,7 +192,7 @@ export const Result = ({ id }: { id: string }) => {
                     <span className="flex-[1_1_120px] text-sm text-ink-3">
                       {it.user ? (
                         <>
-                          你写：<span className={cx('line-through', it.verdict === 'accent' ? 'text-warn' : 'text-bad')}>{it.user}</span>
+                          你写：<span className={cx('line-through', it.verdict === 'accent' ? 'text-warn' : 'text-bad')}>{it.user === '-' ? '不填' : it.user}</span>
                         </>
                       ) : (
                         '不会'

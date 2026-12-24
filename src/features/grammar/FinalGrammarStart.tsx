@@ -13,6 +13,7 @@ import { prefsOf } from './GrammarSetup';
 import { Spark, fmtDate, fmtScore } from './ExamStart';
 import { examHistory, finalGrammarEntries, startFinal, useExam } from './exam';
 import { useBank } from '../bank/SourceCard';
+import { setLabel, startSetLabel } from '../../lib/bank/model';
 
 export const FinalGrammarStart = () => {
   const s = useSettings();
@@ -22,7 +23,7 @@ export const FinalGrammarStart = () => {
   const cur = sets.find((e) => e.set === g.finalSet) || sets[0];
   const spec = PAPERS.final;
   const counts = cur ? [cur.content.prep.length, cur.content.mix.length] : [0, 0];
-  const secs = spec.sections.map((sec, i) => ({ ...sec, count: counts[i] }));
+  const secs = spec.sections.map((sec, i) => ({ ...sec, count: counts[i] })).filter((sec) => sec.count);
   const totals = paperTotals({ ...spec, sections: secs });
   const running = useExam();
   const aside = useRef<HTMLElement>(null);
@@ -52,7 +53,7 @@ export const FinalGrammarStart = () => {
 
   const max = totals.count;
   const best = history.length ? Math.max(...history.map((h) => h.exam!.score)) : null;
-  const label = ongoing ? `继续作答 · 已答 ${answered}` : `开始第 ${cur?.set ?? ''} 套`;
+  const label = ongoing ? `继续作答 · 已答 ${answered}` : startSetLabel(cur?.set ?? 1);
 
   if (!cur) {
     return (
@@ -78,7 +79,7 @@ export const FinalGrammarStart = () => {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                aria-label={`第 ${e.set} 套`}
+                aria-label={setLabel(e.set)}
                 onClick={() => setSet(e.set)}
                 className={cx(
                   'press flex min-h-[120px] cursor-pointer flex-col justify-between gap-4 rounded-[20px] border-[1.5px] p-5 text-left',
@@ -86,7 +87,7 @@ export const FinalGrammarStart = () => {
                 )}
               >
                 <span className="flex items-start justify-between gap-3">
-                  <span className="text-[22px] leading-tight font-black tracking-[0.02em]">第 {e.set} 套</span>
+                  <span className="text-[22px] leading-tight font-black tracking-[0.02em]">{setLabel(e.set)}</span>
                   <span aria-hidden className={cx('grid size-[22px] shrink-0 place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
                     <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
                   </span>
@@ -125,7 +126,7 @@ export const FinalGrammarStart = () => {
 
       <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
         <div className="flex flex-col gap-1">
-          <span className="text-[13px] text-hero-ink-2">第 {cur.set} 套 · 往次成绩</span>
+          <span className="text-[13px] text-hero-ink-2">{setLabel(cur.set)} · 往次成绩</span>
           {best != null ? (
             <div className="flex items-baseline gap-2">
               <span className="tabular font-display text-[60px] leading-none font-bold tracking-[-0.04em]">{fmtScore(best)}</span>
@@ -149,7 +150,7 @@ export const FinalGrammarStart = () => {
                   className="press flex min-h-11 items-center gap-3 border-t border-hero-track text-sm"
                 >
                   <span className="tabular w-14 font-mono text-[13px] text-hero-ink-2">{fmtDate(h.t)}</span>
-                  <span className="flex-1">第 {cur.set} 套</span>
+                  <span className="flex-1">{setLabel(cur.set)}</span>
                   <span className="tabular font-mono font-semibold">
                     {fmtScore(h.exam!.score)} / {max}
                   </span>
@@ -169,7 +170,7 @@ export const FinalGrammarStart = () => {
           </button>
         )}
       </aside>
-      <MobileStartBar watch={aside} label={label} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? `第 ${cur.set} 套` : '题'} />
+      <MobileStartBar watch={aside} label={label} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? setLabel(cur.set) : '题'} />
     </div>
   );
 };

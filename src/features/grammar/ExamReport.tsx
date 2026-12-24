@@ -1,5 +1,5 @@
 // 模拟考试成绩单：总分（数字滚上去）、分部分得分、做错的题、按考点正确率、近几套走势。
-import { sourceOf } from '../../lib/bank/model';
+import { sourceOf, startSetLabel } from '../../lib/bank/model';
 import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { confetti } from '../../app/feedback';
@@ -28,7 +28,11 @@ export const ExamReport = ({ s }: { s: Session }) => {
   const settings = useSettings();
   useBank();
   const spec = PAPERS[r.paper];
-  const history = useDerived(() => store.sessions.filter((x) => x.exam?.paper === r.paper && !!x.exam.bank === !!r.bank && x.t <= s.t).sort((a, b) => a.t - b.t), [s.id]);
+  // 期末卷每套题数可以不同：只和题数一样的比
+  const history = useDerived(
+    () => store.sessions.filter((x) => x.exam?.paper === r.paper && !!x.exam.bank === !!r.bank && (r.paper !== 'final' || x.exam.max === r.max) && x.t <= s.t).sort((a, b) => a.t - b.t),
+    [s.id],
+  );
   const prev = history.length > 1 ? history[history.length - 2] : null;
   const delta = prev ? r.score - prev.exam!.score : null;
   const [all, setAll] = useState(false);
@@ -138,7 +142,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
               {weak.length ? `练最弱的 ${Math.min(3, weak.length)} 个考点` : '全部正确'}
             </button>
             <button type="button" onClick={again} className="press min-h-[52px] cursor-pointer rounded-[14px] border border-hero-track text-[15px] font-medium text-hero-ink hover:bg-hero-track/40">
-              {r.paper === 'final' ? (next ? `开始第 ${next.set} 套` : '回到期末模拟') : `开始一套${spec.name}`}
+              {r.paper === 'final' ? (next ? startSetLabel(next.set) : '回到期末模拟') : `开始一套${spec.name}`}
             </button>
           </div>
         </section>

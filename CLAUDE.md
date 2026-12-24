@@ -50,7 +50,7 @@ npm run e2e -- <截图目录>   # Playwright 端到端（scripts/e2e.mjs），�
   - 条目 kind：grammar（id `g:`）、passage（`p:`）、listen（`l:`）、read（`r:`）、trans（`t:`）、final（`f:`，期末听力，一套一条，只从导入文件来）、fgram（`fg:`，期末语法单选，一套一条，只从导入文件来）、course（`c:<课本>:<课>:<句>`，课内翻译，一句一条，只从导入文件来）。
   - 抽题顺序：上次做错 → 没做过（按 t 先进先出，同时入库的随机）→ 做对且过了 7 天冷却。翻译 ≥ 7 分算做对。模拟卷先按考点权重分名额。
   - 来源偏好 SourcePref：mode = ai / bank / mix，scope = new / wrong / all，默认 mix / new。
-  - 导入文件格式 `{format:'xiyu-bank', version:1, kind, exportedAt, entries}`；同 id 再导入只合并作答记录，不覆盖内容（fgram、course 例外：题目以文件为准）。**改过题的文件要加 `rev`（从 1 起，每次更新加一）**：比已导入的大，就换成文件里的内容，作答记录照留；`removed: [id…]` 里的题会从题库和错题本里删掉（改了语法题干，id 会变，旧 id 要放进来）。
+  - 导入文件格式 `{format:'xiyu-bank', version:1, kind, exportedAt, entries}`；同 id 再导入只合并作答记录，不覆盖内容（fgram、course 例外：题目以文件为准）。fgram 每题 3–4 个选项、一个空，不填写 `/` 或 `-`；`prep`、`mix` 至少一部分有题；真题卷的 `set` 填年份，界面显示成“2014 年”。一题不合格整套跳过，提示里写明是哪一题、为什么。**改过题的文件要加 `rev`（从 1 起，每次更新加一）**：比已导入的大，就换成文件里的内容，作答记录照留；`removed: [id…]` 里的题会从题库和错题本里删掉（改了语法题干，id 会变，旧 id 要放进来）。
   - 导入入口只有设置 → 题库 → 导入题库；翻译句子的单独格式 `{sentences:[…]}` 也从这里进。
   - 听力条目可以不带录音：练习时现合成，合成结果存回题库。`audio` 里没记的段一律算没有录音；更新题库时台词变了的段会从 `audio` 里去掉。
 - `src/lib/final`：期末模拟听力（听力理解 + 听译 + 听写）。`model.ts` 的 `normalizeFinalContent` 校验导入内容，`finalTtsRequest` 生成合成请求；`dictado.ts` 是听写判分（数字整个算一处；从细则原文里读“阿拉伯数字每处扣 …”“写成 … 不扣分”）。页面在 `src/features/final`（`/listen/final`）。

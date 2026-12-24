@@ -20,10 +20,9 @@ import type { AiSettings, Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
 import { idbGet, runSaver } from '../../lib/listen/storage';
 import { bank } from '../../lib/bank/store';
-import { DEFAULT_SOURCE, bankId, ranked, type SourcePref } from '../../lib/bank/model';
+import { DEFAULT_SOURCE, bankId, ranked, setLabel, type FinalGrammarEntry, type SourcePref } from '../../lib/bank/model';
 import { shuffle } from '../../lib/spanish/text';
 import { finalGrammarItems } from '../../lib/ai/finalExam';
-import type { FinalGrammarEntry } from '../../lib/bank/model';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, cloneCorpus, generateSlots, verifySettingsOf } from './engine';
 
 export interface ExamSection {
@@ -425,10 +424,10 @@ export const startFinal = (entryId: string): ExamRun | null => {
     paper: 'final',
     entryId: e.id,
     set: e.set,
-    title: `期末模拟 · 第 ${e.set} 套`,
-    sections: PAPERS.final.sections.map((sec) => {
+    title: `${e.set >= 1900 ? e.course || '真题' : '期末模拟'} · ${setLabel(e.set)}`,
+    sections: PAPERS.final.sections.flatMap((sec) => {
       const list = sec.id === 'prep' ? items.prep : items.mix;
-      return { spec: { ...sec, count: list.length }, items: list, passages: [], status: 'done', pending: 0, note: '' };
+      return list.length ? [{ spec: { ...sec, count: list.length }, items: list, passages: [], status: 'done' as const, pending: 0, note: '' }] : [];
     }),
     status: 'ready',
     error: '',

@@ -352,7 +352,7 @@ export interface VerifyResult {
  *
  * item.ts
  *   export const itemId: (format: Format, text: string) => string
- *   export const normalizeItem: (raw: unknown, slot: Slot, level: Level) => Item | null   // 校验结构；choice 去重并打乱 4 个选项；fix 校验 wrong 在 text 中出现
+ *   export const normalizeItem: (raw: unknown, slot: Slot, level: Level, minOptions?: number) => Item | null   // 校验结构；choice 去重并打乱 4 个选项；fix 校验 wrong 在 text 中出现
  *   export const checkItem: (item: Item, answer: Answer) => ItemCheck                    // 西语答案按重音宽松比较：只差重音 → accent
  *   export const legacyToItem: (q: unknown) => Item | null                               // 旧版 AiQuestion（choice / fill / verb_context）→ Item
  *

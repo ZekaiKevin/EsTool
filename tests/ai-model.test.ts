@@ -89,6 +89,10 @@ test('校验：介词“不填”统一成 -；“a / b” 拆成可接受答案
   const it = normalizeItem({ text: 'Vi ___ mi hermano ayer.', gaps: [{ answer: 'a' }] }, slot('prep', 'fill'), 4)!;
   assert.equal(it.gaps[0].answer, 'a');
   const none = normalizeItem({ text: 'Necesito ___ dos horas más.', gaps: [{ answer: '不填' }] }, slot('prep', 'fill'), 4)!;
+  // 真题卷用 / 表示不填冠词：单独一个 / 不能当成分隔符
+  const zero = normalizeItem({ text: 'Es un punto de ___ encuentro.', gaps: [{ answer: '/', options: ['del', 'el', '/'] }] }, slot('article', 'choice'), 4, 3)!;
+  assert.equal(zero.gaps[0].answer, '-');
+  assert.deepEqual([...zero.gaps[0].options!].sort(), ['-', 'del', 'el']);
   assert.equal(none.gaps[0].answer, '-');
   const alt = normalizeItem({ text: 'Lo vi ___ salir.', gaps: [{ answer: 'al / a' }] }, slot('prep', 'fill'), 4)!;
   assert.deepEqual([alt.gaps[0].answer, ...alt.gaps[0].alts], ['al', 'a']);

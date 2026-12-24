@@ -211,7 +211,8 @@ test('导入：一次合并很多条，已有的合并作答记录', async () =>
   bank.record('g:m1', { t: 5, right: 1, total: 1 });
   const e = { ...(bank.get('g:m1') as GrammarEntry), model: 'x', attempts: [{ t: 5, right: 1, total: 1 }, { t: 9, right: 0, total: 1 }] };
   const fresh = entry('g:m2', 1);
-  assert.deepEqual(await bank.merge([e, fresh]), { added: 1, merged: 1, updated: 0, removed: 0 });
+  const r = await bank.merge([e, fresh]);
+  assert.deepEqual([r.added, r.merged, r.updated, r.removed].map((x) => x.length), [1, 1, 0, 0]);
   assert.equal(bank.get('g:m1')!.attempts.length, 2);
   assert.equal(bank.get('g:m1')!.model, 'x');
   assert.ok(bank.get('g:m2'));
