@@ -19,4 +19,4 @@ node --import tsx tools/final-grammar/convert.mjs
 ```
 输出 `data/期末语法-<套数>套.json`（`format: xiyu-bank`，`kind: fgram`，条目 id `fg:es3-<套号>`），每题经过 `src/lib/ai/finalExam.ts` 的 `normalizeFinalGrammar`，不对就报错退出。
 
-在软件里：设置 → 题库 → 导入题库，选这个文件。同 id 再导入时题目以文件为准，作答记录保留。
+在软件的资料库页导入这个文件。同 id 再导入时题目以文件为准，作答记录保留。

@@ -14,6 +14,8 @@
 | 同一个东西换位置 | 滑过去：选中块、开关、播放头、侧边栏高亮 | glide 430，弹簧 | `Glider`、`.knob`、`.glide` |
 | 数字、圆环、进度条、走势线 | 同一条曲线，一起停 | count 1000 | `RollNumber`、`.bar`、`.bar-grow` |
 | 正在进行 | 小圆点呼吸、声波起伏、骨架微光 | 循环 | `animate-pulse`、`.lwave`、`.shim` |
+| 单选判定后收起选项 | 你选的和正确的滑到新位置，其余淡出 | glide 430 | `.opt` |
+| 对话框、从底部弹出的一页（手机上的答题卡） | 从下面移 12px 淡入，遮罩一起；关掉原地淡出 | fade 220 / tap 140 | `<dialog data-leaving>`、`Sheet` |
 | 连对 5 / 10 / 20… | 唯一会弹过头的 | pop 480 | `animate-pop` |
 
 ## 换页

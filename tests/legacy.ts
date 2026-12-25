@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-export const LEGACY_PATH = process.env.LEGACY_BUNDLE || '/home/claude/src/official 13/raw_bundle.jsx';
+export const LEGACY_PATH = process.env.LEGACY_BUNDLE || '';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const loadLegacy = (): Record<string, any> | null => {
