@@ -2,6 +2,7 @@
 // 刷新、关掉页面、中途退出后都能接着做。
 import type { Word } from '../lib/spanish/vocab';
 import type { TenseId, VerbObj } from '../lib/spanish/verbs';
+import type { AxisCue } from '../lib/spanish/tenseAxis';
 import type { Session, Verdict } from '../lib/db/types';
 import { idbGet, runSaver } from '../lib/listen/storage';
 
@@ -24,6 +25,8 @@ export interface VerbQ {
   pIndex: number;
   pronoun: string;
   correct: string;
+  /** 时间轴练习：给一句话，按主句和时间写出形式 */
+  axis?: AxisCue;
 }
 
 export interface ActiveSession<Q = VocabQ | VerbQ> {

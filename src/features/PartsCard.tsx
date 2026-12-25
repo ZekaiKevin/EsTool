@@ -49,7 +49,7 @@ export const PartsCard = ({
   const chosen = parts.filter((p) => picked.includes(p.id));
   const chosenQ = chosen.reduce((n, p) => n + p.questions, 0);
   return (
-    <Card as="section" aria-labelledby={headingId} className="intro overflow-hidden p-0 [animation-delay:50ms]">
+    <Card as="section" aria-labelledby={headingId} className="intro overflow-hidden p-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3 sm:px-6">
         <h2 id={headingId} className="flex items-center gap-2 text-[15px] font-bold">
           卷面
@@ -66,7 +66,7 @@ export const PartsCard = ({
         />
       </div>
       <div>
-        {parts.map((t, i) => {
+        {parts.map((t) => {
           const on = picked.includes(t.id);
           // 同一个元素：切“整套 / 选题型”时行不重新挂载（不重播入场），只有勾选框从左边展开、没选的行变淡
           return (
@@ -88,11 +88,10 @@ export const PartsCard = ({
                   : undefined
               }
               className={cx(
-                'animate-rise flex w-full flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line px-5 py-4 text-left transition-[background-color,opacity] duration-200 sm:px-6',
+                'animate-rise flex w-full flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line px-5 py-4 text-left transition-[background-color,opacity] duration-(--dur-tap) sm:px-6',
                 pick && 'press cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                 pick && (on ? 'bg-accent-soft/40' : 'opacity-70 hover:bg-surface-2/50 hover:opacity-100'),
               )}
-              style={{ animationDelay: `${i * 40}ms` }}
             >
               <span
                 aria-hidden
@@ -104,7 +103,7 @@ export const PartsCard = ({
               >
                 {pick && on ? '✓' : ''}
               </span>
-              <span lang="es" className={cx('font-display grid h-9 w-11 shrink-0 place-items-center rounded-[10px] text-[15px] font-bold transition-colors duration-200', pick && on ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
+              <span lang="es" className={cx('font-display grid h-9 w-11 shrink-0 place-items-center rounded-[10px] text-[15px] font-bold transition-colors duration-(--dur-tap)', pick && on ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
                 {t.no}
               </span>
               <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">

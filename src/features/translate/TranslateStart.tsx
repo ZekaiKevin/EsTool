@@ -79,7 +79,7 @@ export const TranslateStart = () => {
             />
           </Card>
 
-          <Card as="section" aria-label="难度和题量" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:40ms] sm:px-6">
+          <Card as="section" aria-label="难度和题量" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
             <span className="w-16 shrink-0 text-[15px] font-bold">难度</span>
             <Pills
               label="难度"
@@ -105,7 +105,7 @@ export const TranslateStart = () => {
             </span>
           </Card>
 
-          <Card as="section" aria-labelledby="topics-h" className="intro flex flex-col gap-3.5 px-5 py-4.5 [animation-delay:80ms] sm:px-6">
+          <Card as="section" aria-labelledby="topics-h" className="intro flex flex-col gap-3.5 px-5 py-4.5 sm:px-6">
             <div className="flex items-baseline justify-between gap-3">
               <h2 id="topics-h" className="text-[15px] font-bold">
                 考点
@@ -121,7 +121,7 @@ export const TranslateStart = () => {
             </div>
           </Card>
 
-          <SourceCard value={src} onChange={(v) => set({ src: v })} line={line} className="[animation-delay:120ms]" />
+          <SourceCard value={src} onChange={(v) => set({ src: v })} line={line}  />
 
           {configErr && !running && (
             <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
@@ -130,7 +130,7 @@ export const TranslateStart = () => {
           )}
         </div>
 
-        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-hero-ink-2">最近平均</span>
             {history.length ? (

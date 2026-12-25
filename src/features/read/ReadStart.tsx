@@ -6,7 +6,7 @@ import { store } from '../../lib/db/store';
 import { PAPERS, paperTotal, type ReadPaper } from '../../lib/read/model';
 import { corpusNow, corpusStats, corpusStore, loadCorpus } from '../../lib/read/corpus';
 import { readScore } from '../../lib/read/grade';
-import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
+import { Button, Card, Kbd, Notice, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { useEnterToStart } from '../setupParts';
 import { PageHeader } from '../common';
@@ -134,9 +134,7 @@ export const ReadStart = () => {
                         {x.es}
                       </span>
                     </span>
-                    <span aria-hidden className={cx('grid size-[22px] shrink-0 place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                      <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                    </span>
+                    <RadioDot on={on} tone="hero" className="grid" />
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <span className="flex items-baseline gap-1">
@@ -157,7 +155,7 @@ export const ReadStart = () => {
 
           <PartsCard key={p.paper} headingId="rparts-h" parts={paper.tasks} scope={scope} onScope={(sc) => setP({ scope: sc })} picked={picked} onToggle={toggle} last={last} badge={!paper.verified ? <DefaultBadge /> : undefined} points={totals.points} minutes={paper.minutes} total={totals.count} />
 
-          <Card as="section" aria-label="方式" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:100ms] sm:px-6">
+          <Card as="section" aria-label="方式" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
             <span className="w-16 shrink-0 text-[15px] font-bold">方式</span>
             <Pills
               label="方式"
@@ -173,7 +171,7 @@ export const ReadStart = () => {
             </span>
           </Card>
 
-          <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line} className="[animation-delay:140ms]" />
+          <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line}  />
 
           {configErr && !ongoing && (
             <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
@@ -182,7 +180,7 @@ export const ReadStart = () => {
           )}
         </div>
 
-        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-hero-ink-2">往次成绩</span>
             {best != null ? (

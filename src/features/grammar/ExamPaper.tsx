@@ -184,7 +184,7 @@ export const ExamPaper = () => {
                   p.type === 'text' ? (
                     <Fragment key={k}>{p.text}</Fragment>
                   ) : (
-                    <span key={k} className={cx('mx-1 inline-block min-w-[3.2em] border-b-[2.5px] px-1.5 text-center font-semibold transition-colors duration-300', picked ? 'border-ink' : 'border-accent')}>
+                    <span key={k} className={cx('mx-1 inline-block min-w-[3.2em] border-b-[2.5px] px-1.5 text-center font-semibold transition-colors duration-(--dur-tap)', picked ? 'border-ink' : 'border-accent')}>
                       {picked ? (
                         <span key={picked} className="rise-in">
                           {show(picked)}
@@ -254,7 +254,7 @@ export const ExamPaper = () => {
                 )}
               >
                 <span className={cx('tabular font-mono text-[11px] font-semibold', on ? 'text-accent' : val ? 'text-bg/70' : 'text-ink-3')}>{no}</span>
-                <span key={val || ''} className={cx('min-w-[2.2em] text-center font-semibold', val && 'tap-pop')}>
+                <span key={val || ''} className={cx('min-w-[2.2em] text-center font-semibold', val && 'animate-fade')}>
                   {val ? show(val) : ' '}
                 </span>
               </button>
@@ -414,7 +414,7 @@ export const ExamPaper = () => {
               key={sec.spec.id}
               aria-labelledby={`sec-${sec.spec.id}`}
               className="intro flex flex-col gap-4 rounded-[20px] border border-line bg-surface px-5 py-6 sm:px-8"
-              style={{ animationDelay: `${si * 60}ms` }}
+             
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 id={`sec-${sec.spec.id}`} className="text-[17px] font-black">
@@ -431,7 +431,7 @@ export const ExamPaper = () => {
           ))}
         </article>
 
-        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_280px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 [animation-delay:80ms] lg:sticky lg:top-24">
+        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_280px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 lg:sticky lg:top-24">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold">答题卡</h2>
             <span className="tabular font-mono text-sm font-semibold">

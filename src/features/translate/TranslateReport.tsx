@@ -5,6 +5,7 @@ import { store } from '../../lib/db/store';
 import type { Session } from '../../lib/db/types';
 import { DIR_LABEL, PASS, avgOf, passes, toggleOverride, type TransItem } from '../../lib/translate/model';
 import { Card, cx, toast } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, RollNumber } from '../common';
 import { Feedback, scoreTone } from './TranslateQuiz';
@@ -72,7 +73,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
       <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-4 py-9 sm:px-8">
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-6 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2">
-            <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
+            <div className="flex items-baseline gap-2.5">
               <RollNumber text={self ? String(passed) : counted.length ? r.avg.toFixed(1) : '—'} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {self ? counted.length : 10}</span>
             </div>
@@ -105,7 +106,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
         </section>
 
         <div className="flex flex-wrap items-start gap-5">
-          <Card as="section" aria-labelledby="tr-list-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6 [animation-delay:80ms]">
+          <Card as="section" aria-labelledby="tr-list-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6">
             <h2 id="tr-list-h" className="pb-2 text-base font-bold">
               逐题复盘
             </h2>
@@ -127,8 +128,7 @@ export const TranslateReport = ({ s }: { s: Session }) => {
                       {!on && <span className="truncate text-[13px] text-ink-3">{x.answer || (x.grade ? '没写' : '已跳过')}</span>}
                     </span>
                   </button>
-                  {on && (
-                    <div className="animate-rise flex flex-col gap-3 pb-5 pl-[52px]">
+                  <Reveal open={on} className="flex flex-col gap-3 pb-5 pl-[52px]">
                       <Feedback it={x} />
                       {x.grade && (
                         <div className="-ml-2 flex flex-wrap items-center gap-1">
@@ -143,15 +143,14 @@ export const TranslateReport = ({ s }: { s: Session }) => {
                           </button>
                         </div>
                       )}
-                    </div>
-                  )}
+                  </Reveal>
                 </article>
               );
             })}
           </Card>
 
           {topics.length > 1 && (
-            <Card as="section" aria-labelledby="tr-topic-h" className="intro flex min-w-0 flex-[2_1_280px] flex-col gap-3.5 p-6 [animation-delay:140ms]">
+            <Card as="section" aria-labelledby="tr-topic-h" className="intro flex min-w-0 flex-[2_1_280px] flex-col gap-3.5 p-6">
               <h2 id="tr-topic-h" className="text-base font-bold">
                 {course ? '按课次' : '按考点'}
               </h2>

@@ -241,7 +241,7 @@ export const CourseStart = () => {
           ))}
         </Card>
 
-        <Card as="section" aria-label="范围和顺序" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:40ms] sm:px-6">
+        <Card as="section" aria-label="范围和顺序" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
           <span className="w-12 shrink-0 text-[15px] font-bold">范围</span>
           <Pills
             label="范围"
@@ -267,7 +267,7 @@ export const CourseStart = () => {
           </span>
         </Card>
 
-        <Card as="section" aria-labelledby="course-grade" className="intro flex flex-col gap-3 px-5 py-4.5 [animation-delay:80ms] sm:px-6">
+        <Card as="section" aria-labelledby="course-grade" className="intro flex flex-col gap-3 px-5 py-4.5 sm:px-6">
           <h2 id="course-grade" className="text-[15px] font-bold">
             批改
           </h2>
@@ -303,7 +303,7 @@ export const CourseStart = () => {
         )}
       </div>
 
-      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-4 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-4 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
         <span className="text-[13px] text-hero-ink-2">本组</span>
         <div className="flex items-baseline gap-2">
           <span className="tabular font-display text-[60px] leading-none font-bold tracking-[-0.04em]">{take}</span>

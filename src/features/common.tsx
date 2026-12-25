@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { navigate } from '../app/router';
 import { useDerived } from '../app/hooks';
 import { store } from '../lib/db/store';
-import { rollCells, rollOffset, rollTurns } from '../lib/score';
+import { rollCells, rollOffset, rollShare, rollTurns } from '../lib/score';
 import type { Session } from '../lib/db/types';
 import { Card, InfoTip, cx } from '../components/ui';
+import { useAfterEnter } from '../components/motion';
 import { IconChevronRight } from '../components/icons';
 
 /** 页面标题。desc 只放一行事实（如“1,100 词”），说明性的话放进 tip 的小问号里。 */
@@ -97,11 +98,12 @@ const fmtWhen = (t: number) => {
   return sameDay ? `今天 ${hm}` : yest ? `昨天 ${hm}` : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 };
 
-export const RecentSessions = ({ kind }: { kind: Session['kind'] }) => {
-  const list = useDerived(() => store.sessions.filter((s) => s.kind === kind && !s.exam).slice(0, 5), [kind]);
+/** match：只列这一类（compareKey 相同）；except：不列这一类 */
+export const RecentSessions = ({ kind, match, except }: { kind: Session['kind']; match?: string; except?: string }) => {
+  const list = useDerived(() => store.sessions.filter((s) => s.kind === kind && !s.exam && (!match || s.compareKey === match) && (!except || s.compareKey !== except)).slice(0, 5), [kind, match, except]);
   if (!list.length) return null;
   return (
-    <Card className="intro flex flex-col gap-2 p-6 [animation-delay:120ms]">
+    <Card className="intro flex flex-col gap-2 p-6">
       <span className="text-[13px] text-ink-3">最近练习</span>
       <ul className="-mx-2 flex flex-col">
         {list.map((s) => {
@@ -138,47 +140,13 @@ export const fmtDuration = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** 成绩数字从 0 滚到目标值（等推进转场落定再开始）；所有成绩页共用，节奏一致 */
-export const useCountUp = (target: number, ms = 1100, delay = 380) => {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let reduce = false;
-    try {
-      reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-      /* ignore */
-    }
-    if (reduce) return setN(target);
-    let raf = 0;
-    const t0 = performance.now() + delay;
-    const step = (t: number) => {
-      const p = Math.max(0, Math.min(1, (t - t0) / ms));
-      setN(target * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [target, ms, delay]);
-  return n;
-};
+/** 成绩页的数字、圆环等转场大致落定再动 */
+export const COUNT_DELAY = 200;
 
-const reducedMotion = () => {
-  try {
-    return matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch {
-    return false;
-  }
-};
-
-/** 成绩数字：每位一条 0–9 的数字带，等转场落定后一起向上滚，从左到右依次停下 */
-export const RollNumber = ({ text, className, delay = 380 }: { text: string; className?: string; delay?: number }) => {
-  const [on, setOn] = useState(reducedMotion);
-  useEffect(() => {
-    if (on) return;
-    const t = setTimeout(() => setOn(true), delay);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+/** 成绩数字：每位一条 0–9 的数字带，一起向上滚，从左到右依次停下；最后一位和圆环、比例条同时停 */
+export const RollNumber = ({ text, className }: { text: string; className?: string }) => {
+  const on = useAfterEnter(COUNT_DELAY);
+  const n = [...text].filter((c) => /\d/.test(c)).length;
   return (
     <span role="img" aria-label={text} className={cx('roll tabular', className)}>
       {rollCells(text).map((c) =>
@@ -188,7 +156,7 @@ export const RollNumber = ({ text, className, delay = 380 }: { text: string; cla
           </span>
         ) : (
           <span key={c.key} aria-hidden className="roll-digit">
-            <span className="roll-strip" style={{ transform: `translateY(-${on ? rollOffset(c.digit, c.order) : 0}%)`, transitionDuration: `${700 + c.order * 350}ms` }}>
+            <span className="roll-strip" style={{ transform: `translateY(-${on ? rollOffset(c.digit, c.order) : 0}%)`, transitionDuration: `calc(var(--dur-count) * ${rollShare(c.order, n)})` }}>
               {'0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n'.repeat(rollTurns(c.order) + 1).trimEnd()}
             </span>
           </span>

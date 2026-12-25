@@ -29,7 +29,7 @@ export const QuizProgress = ({ segs, done, total, ready }: { segs: Seg[]; done: 
     {segs.length <= 30 ? (
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(1, segs.length)}, minmax(0, 1fr))` }}>
         {segs.map((s, i) => (
-          <span key={i} className={cx('h-1.5 rounded-full transition-colors duration-500', ready !== undefined && s === 'todo' && i >= ready ? 'shim opacity-60' : segColor[s])} />
+          <span key={i} className={cx('h-1.5 rounded-full transition-colors duration-(--dur-tap)', ready !== undefined && s === 'todo' && i >= ready ? 'shim opacity-60' : segColor[s])} />
         ))}
       </div>
     ) : (
@@ -218,7 +218,7 @@ export const AnswerInput = forwardRef<
           onKeyDown?.(e);
         }}
         className={cx(
-          'w-full border-0 border-b-2 bg-transparent px-1 py-3 font-semibold tracking-[-0.01em] text-ink outline-none transition-colors duration-300',
+          'w-full border-0 border-b-2 bg-transparent px-1 py-3 font-semibold tracking-[-0.01em] text-ink outline-none transition-colors duration-(--dur-tap)',
           spanish ? 'font-display' : 'font-sans',
           size === 'lg' ? 'text-[32px] sm:text-[40px]' : 'text-2xl',
           line,
@@ -381,7 +381,7 @@ export const AnswerLine = forwardRef<
       <span aria-hidden className="relative block h-0.5 w-full rounded-full bg-line-strong">
         {/* 答对：线下泛起一层柔和的绿光，随后散去 */}
         {verdict === 'right' && <span className="ok-glow pointer-events-none absolute inset-x-[8%] -top-3 h-6 rounded-full bg-ok/35 blur-xl" />}
-        <span key={asking ? 'ask' : 'judged'} className={cx('absolute inset-0 rounded-full transition-colors duration-300', tone, !asking && 'draw-c')} />
+        <span key={asking ? 'ask' : 'judged'} className={cx('absolute inset-0 rounded-full transition-colors duration-(--dur-tap)', tone, !asking && 'draw-c')} />
       </span>
 
       <section aria-live="polite" className="flex min-h-11 w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-4 text-sm">
@@ -389,7 +389,7 @@ export const AnswerLine = forwardRef<
           <>
           {tip && <span className="fade-up w-full text-center font-semibold text-warn">{tip}</span>}
           {spanish && (
-            <div role="group" aria-label="插入西语字母" className="flex flex-wrap items-center justify-center gap-1.5">
+            <div role="group" aria-label="插入西语字母" style={{ viewTransitionName: 'keys' }} className="flex flex-wrap items-center justify-center gap-1.5">
               {SPECIAL_CHARS.map((ch) => (
                 <button
                   key={ch}
@@ -407,7 +407,7 @@ export const AnswerLine = forwardRef<
           )}
           </>
         ) : (
-          <>
+          <div style={{ viewTransitionName: 'vd' }} className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span className={cx('fade-up flex items-center gap-1.5 rounded-full px-3 py-1 font-bold', fg, ok ? 'bg-ok-soft' : verdict === 'accent' ? 'bg-warn-soft' : 'bg-bad-soft')}>
               <span aria-hidden className="text-[13px]">{ok ? '✓' : verdict === 'accent' ? '!' : '×'}</span>
               {label2}
@@ -425,11 +425,11 @@ export const AnswerLine = forwardRef<
               </span>
             )}
             {note && <span className="fade-up text-ink-3">{note}</span>}
-          </>
+          </div>
         )}
       </section>
       {asking && (
-        <div className="mt-1 flex min-h-10 items-center justify-center gap-1">
+        <div style={{ viewTransitionName: 'ask' }} className="mt-1 flex min-h-10 items-center justify-center gap-1">
           {value.trim() && (
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onSubmit} className="press min-h-10 cursor-pointer rounded-lg px-3 font-mono text-xs text-ink-3 hover:bg-surface-2 hover:text-ink">
               Enter 提交

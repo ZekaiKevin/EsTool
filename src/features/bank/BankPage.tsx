@@ -1,7 +1,7 @@
 // 题库：出过的所有题。按类型分页（语法 / 听力 / 阅读 / 翻译），筛选、搜索、按模型看自己的正确率；
 // 点一题看详情和每次作答；勾选几题直接练（不调 AI 出题）或删除。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { navigate } from '../../app/router';
+import { navigate, withTransition } from '../../app/router';
 import { bank } from '../../lib/bank/store';
 import {
   DAY,
@@ -27,7 +27,7 @@ import { PAPERS as EXAM_PAPERS } from '../../lib/ai/exam';
 import { TASKS, plainText } from '../../lib/listen/model';
 import { PAPERS as READ_PAPERS, plainBody } from '../../lib/read/model';
 import { DIR_LABEL, type TransDir } from '../../lib/translate/model';
-import { Button, Card, confirmDialog, cx, toast } from '../../components/ui';
+import { Button, Card, confirmDialog, cx, toast, Segmented } from '../../components/ui';
 import { IconPause, IconPlay, IconSearch, IconTrash } from '../../components/icons';
 import { PageHeader } from '../common';
 import { Pills } from '../listen/ListenStart';
@@ -581,31 +581,16 @@ export const BankPage = () => {
   };
 
   const total = all.length;
+  const at = (t: Tab) => TABS.findIndex((x) => x.id === t);
 
   return (
     <div className="flex flex-col gap-5 pb-20">
       <PageHeader title="题库" aside={<span className="tabular font-mono text-sm font-semibold text-ink-3">{total.toLocaleString()} 题</span>} />
 
-      <div role="tablist" aria-label="题目类型" className="intro flex w-full flex-wrap gap-0.5 rounded-xl bg-surface-2 p-[3px] sm:w-fit">
-        {TABS.map((t) => {
-          const on = t.id === tab;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => switchTo(t.id)}
-              className={cx('press flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-3.5 text-sm transition-colors duration-200 sm:flex-none', on ? 'bg-surface font-bold text-ink shadow-[0_1px_2px_rgb(21_23_28/0.08)]' : 'font-medium text-ink-3 hover:text-ink')}
-            >
-              {t.label}
-              <span className={cx('tabular font-mono text-xs font-semibold', on ? 'text-accent' : 'text-ink-3')}>{counts[t.id]}</span>
-            </button>
-          );
-        })}
-      </div>
+      <Segmented tabs fill label="题目类型" value={tab} onChange={(t) => withTransition(() => switchTo(t), 'tab', at(t) > at(tab) ? 1 : -1)} options={TABS.map((t) => ({ value: t.id, label: t.label, count: counts[t.id] }))} className="intro" />
 
-      <div className="intro flex flex-col gap-3 [animation-delay:40ms]">
+      <div className="tab-pane flex flex-col gap-5">
+      <div className="intro flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {tab === 'grammar' && (
             <Pills
@@ -668,7 +653,7 @@ export const BankPage = () => {
       </div>
 
       {byModel.length > 0 && (
-        <section aria-label="按模型" className="intro grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-px overflow-hidden rounded-2xl border border-line bg-line [animation-delay:60ms]">
+        <section aria-label="按模型" className="intro grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-px overflow-hidden rounded-2xl border border-line bg-line">
           {byModel.map((x) => {
             const key = x.m || '-';
             const on = model === key;
@@ -693,7 +678,7 @@ export const BankPage = () => {
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-3">
-          <Card as="section" aria-label="题目" className="intro overflow-hidden p-0 [animation-delay:80ms]">
+          <Card as="section" aria-label="题目" className="intro overflow-hidden p-0">
             <div className="flex items-center gap-1 border-b border-line bg-surface-2/30 py-1.5 pr-4 pl-2">
               <button
                 type="button"
@@ -761,9 +746,10 @@ export const BankPage = () => {
           </Card>
         </div>
 
-        <aside ref={asideRef} aria-label="题目详情" className={cx(!current && 'max-lg:hidden', 'intro min-w-0 scroll-mt-20 flex-[1_1_340px] overflow-hidden rounded-[20px] border border-line bg-surface [animation-delay:100ms] lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto')}>
+        <aside ref={asideRef} aria-label="题目详情" className={cx(!current && 'max-lg:hidden', 'intro min-w-0 scroll-mt-20 flex-[1_1_340px] overflow-hidden rounded-[20px] border border-line bg-surface lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto')}>
           {current ? <Preview key={current.id} e={current} onRemove={() => void remove([current.id])} /> : <p className="px-6 py-14 text-center text-[15px] text-ink-3">选一题查看</p>}
         </aside>
+      </div>
       </div>
 
       {selected.length > 0 && (

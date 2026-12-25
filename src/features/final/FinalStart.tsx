@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
+import { Button, Card, Kbd, Notice, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { MobileStartBar, PartsCard, type Scope } from '../PartsCard';
 import { useEnterToStart } from '../setupParts';
@@ -110,9 +110,7 @@ export const FinalStart = () => {
                       <span className="text-sm font-bold">第 {e.set} 套</span>
                       {e.spare && <span className={cx('rounded-md px-1.5 py-0.5 text-xs font-bold', on ? 'bg-hero-track text-hero-ink' : 'bg-surface-2 text-ink-2')}>备用</span>}
                     </span>
-                    <span aria-hidden className={cx('grid size-[22px] shrink-0 place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                      <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                    </span>
+                    <RadioDot on={on} tone="hero" className="grid" />
                   </span>
                   <span lang="es" className={cx('flex flex-col gap-0.5 font-display text-[15px] leading-snug', on ? 'text-hero-ink-2' : 'text-ink-3')}>
                     {e.content.mc.segments.map((sg, i) => (
@@ -148,7 +146,7 @@ export const FinalStart = () => {
             />
           )}
 
-          <Card as="section" aria-label="方式" className="intro flex flex-col p-0 [animation-delay:100ms]">
+          <Card as="section" aria-label="方式" className="intro flex flex-col p-0">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
               <span className="w-16 shrink-0 text-[15px] font-bold">方式</span>
               <Pills
@@ -173,7 +171,7 @@ export const FinalStart = () => {
           )}
         </div>
 
-        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-hero-ink-2">第 {cur?.set} 套 · 往次成绩</span>
             {best != null ? (

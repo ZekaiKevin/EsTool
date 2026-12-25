@@ -166,7 +166,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
               {k === 1 ? (
                 <span className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
                   {c.dc.chunks.map((_, i) => (
-                    <span key={i} className={cx('h-1.5 rounded-full transition-colors duration-300', done || stage === 2 || (stage === 1 && i + 1 < p.unit) ? 'bg-hero-ink-2' : stage === 1 && i + 1 === p.unit ? 'bg-hero-accent' : 'bg-hero-track')} />
+                    <span key={i} className={cx('h-1.5 rounded-full transition-colors duration-(--dur-tap)', done || stage === 2 || (stage === 1 && i + 1 < p.unit) ? 'bg-hero-ink-2' : stage === 1 && i + 1 === p.unit ? 'bg-hero-accent' : 'bg-hero-track')} />
                   ))}
                 </span>
               ) : (
@@ -316,7 +316,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
         合成录音 · {doneClips} / {total}
       </span>
       <span className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-        <span className="block h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.round((doneClips / Math.max(1, total)) * 100)}%` }} />
+        <span className="block h-full rounded-full bg-accent transition-[width] duration-(--dur-glide) ease-(--ease-out)" style={{ width: `${Math.round((doneClips / Math.max(1, total)) * 100)}%` }} />
       </span>
     </div>
   );
@@ -333,7 +333,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
         const isCur = curMc === u;
         const dim = exam && !played && p.phase !== 'done' && (p.phase === 'idle' ? u > 0 : u > p.unit);
         return (
-          <div key={s.id} className={cx('flex flex-col gap-3 transition-opacity duration-300', dim && 'opacity-60')}>
+          <div key={s.id} className={cx('flex flex-col gap-3 transition-opacity duration-(--dur-tap)', dim && 'opacity-60')}>
             <div className="flex items-center gap-2.5 px-1 pt-1.5">
               <span lang="es" className="font-display text-[15px] font-bold">
                 Audio {u + 1}
@@ -349,7 +349,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
               )}
             </div>
             {qs.map(({ q, i }) => (
-              <section key={q.id} className={cx('flex flex-col gap-3 rounded-[20px] border-[1.5px] bg-surface px-[clamp(18px,3vw,26px)] py-5 transition-[border-color] duration-300', isCur ? 'border-accent' : 'border-line')}>
+              <section key={q.id} className={cx('flex flex-col gap-3 rounded-[20px] border-[1.5px] bg-surface px-[clamp(18px,3vw,26px)] py-5 transition-[border-color] duration-(--dur-tap)', isCur ? 'border-accent' : 'border-line')}>
                 <div className="flex items-baseline gap-3">
                   <span className="tabular shrink-0 font-mono text-sm font-semibold text-ink-3">{i + 1}</span>
                   <p lang="es" className="font-display text-[19px] leading-normal">
@@ -366,7 +366,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
                         role="radio"
                         aria-checked={on}
                         onClick={() => setMc(i, on && !exam ? null : k)}
-                        className={cx('press flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left transition-colors duration-200', on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong')}
+                        className={cx('press flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left', on ? 'border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong')}
                       >
                         <span className={cx('grid size-6 shrink-0 place-items-center rounded-[7px] font-mono text-[13px] font-semibold', on ? 'bg-ink-2 text-bg' : 'bg-surface-2 text-ink-2')}>{MC_KEYS[k]}</span>
                         <span lang="es" className="font-display text-[17px] leading-snug">
@@ -402,7 +402,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
         const isCur = curTy === u;
         const n = v.trim() ? v.trim().split(/\s+/).length : 0;
         return (
-          <section key={t.n} className={cx('flex flex-col gap-3 rounded-[20px] border-[1.5px] bg-surface px-[clamp(18px,3vw,26px)] py-5 transition-[border-color] duration-300', isCur ? 'border-accent' : 'border-line')}>
+          <section key={t.n} className={cx('flex flex-col gap-3 rounded-[20px] border-[1.5px] bg-surface px-[clamp(18px,3vw,26px)] py-5 transition-[border-color] duration-(--dur-tap)', isCur ? 'border-accent' : 'border-line')}>
             <div className="flex items-center gap-2.5">
               <span className="tabular font-mono text-sm font-semibold text-ink-3">{t.n}</span>
               <span lang="es" className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-2">
@@ -574,7 +574,7 @@ const Body = ({ r, e }: { r: FinalRun; e: FinalEntry }) => {
           {part === 'mc' ? mcPart : part === 'ty' ? tyPart : dcPart}
         </article>
 
-        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_290px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-[22px] [animation-delay:60ms] lg:sticky lg:top-24">
+        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_290px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-[22px] lg:sticky lg:top-24">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold">答题卡</h2>
             <span className="tabular font-mono text-sm font-semibold">

@@ -457,7 +457,7 @@ export const GrammarQuiz = () => {
         <span
           key={i}
           className={cx(
-            'mx-1.5 inline-block min-w-[3.2em] border-b-[3px] px-1.5 text-center transition-colors duration-300',
+            'mx-1.5 inline-block min-w-[3.2em] border-b-[3px] px-1.5 text-center transition-colors duration-(--dur-tap)',
             !answered ? 'border-accent' : answered.verdict === 'right' || answered.verdict === 'override' ? 'border-ok text-ok' : 'border-bad text-ok',
           )}
         >
@@ -553,7 +553,7 @@ export const GrammarQuiz = () => {
             {answered && item.trans && <p className="fade-up -mt-1 text-[15px] leading-relaxed text-ink-3">{item.trans}</p>}
 
             {item.format === 'fix' && !answered && (
-              <div className={cx('flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 text-[15px] transition-opacity duration-200', !sel && 'opacity-50')}>
+              <div className={cx('flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 text-[15px] transition-opacity duration-(--dur-tap)', !sel && 'opacity-50')}>
                 {sel ? (
                   <>
                     <span lang="es" className="rounded-md bg-accent-soft px-2 py-0.5 font-display font-semibold text-accent-strong">
@@ -619,7 +619,7 @@ export const GrammarQuiz = () => {
                     onClick={() => tap(opt)}
                     onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: choice === opt, pick: () => tap(opt), confirm: submitCurrent })}
                     className={cx(
-                      'press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left transition-[border-color,background-color,opacity] duration-300 disabled:cursor-default',
+                      'press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left disabled:cursor-default',
                       !answered && (isSel ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent'),
                       isAnswer && 'border-ok bg-ok-soft',
                       isPicked && !isAnswer && 'border-bad bg-bad-soft',

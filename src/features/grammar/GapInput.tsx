@@ -59,7 +59,7 @@ export const GapInput = forwardRef<
       // 不支持 field-sizing 的浏览器按字数估宽度
       style={{ minWidth: `${minCh}ch`, width: `${Math.max(minCh, [...value].length + 1)}ch` }}
       className={cx(
-        'gap-field mx-1 inline-block max-w-full border-0 border-b-[3px] bg-transparent px-1.5 text-center align-baseline font-[inherit] text-[length:inherit] leading-[inherit] font-semibold outline-none transition-colors duration-300',
+        'gap-field mx-1 inline-block max-w-full border-0 border-b-[3px] bg-transparent px-1.5 text-center align-baseline font-[inherit] text-[length:inherit] leading-[inherit] font-semibold outline-none transition-colors duration-(--dur-tap)',
         tone === 'ask' && 'border-line-strong text-accent-strong caret-accent focus:border-accent',
         tone === 'ok' && 'border-ok text-ok',
         tone === 'warn' && 'border-warn text-warn',

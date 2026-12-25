@@ -1,6 +1,6 @@
 // 设置页共用的选择部件：单选卡片、课次条、勾选标签、右侧总结栏。
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Kbd, cx, toneBg, toneText } from '../components/ui';
+import { Kbd, cx, toneBg, toneText, RadioDot } from '../components/ui';
 import { IconCheck } from '../components/icons';
 import { tone } from '../lib/db/stats';
 
@@ -33,9 +33,7 @@ export function RadioCards<T extends string>({
               on ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface hover:border-line-strong',
             )}
           >
-            <span aria-hidden className={cx(o.desc && 'mt-0.5', 'hidden size-[18px] shrink-0 place-items-center rounded-full border-2 sm:grid', on ? 'border-accent' : 'border-line-strong')}>
-              <span className={cx('size-2 rounded-full transition-transform duration-200', on ? 'scale-100 bg-accent' : 'scale-0')} />
-            </span>
+            <RadioDot on={on} className={cx('hidden sm:grid', o.desc && 'mt-0.5')} />
             <span className="flex min-w-0 flex-col gap-1">
               <span className={cx('flex flex-col items-start gap-1 text-sm font-bold sm:flex-row sm:items-center sm:gap-2 sm:text-[15px]', on && 'text-accent-strong sm:text-ink')}>
                 {o.name}
@@ -138,7 +136,7 @@ export const LessonStrip = ({
             aria-label={`第 ${c.lesson} 课，${c.words} ${unit}，${c.pct === null ? '未学' : `${pctLabel} ${c.pct}%`}`}
             onClick={() => onPick(c.lesson)}
             className={cx(
-              'press flex min-h-[74px] cursor-pointer flex-col justify-between gap-1.5 border-[1.5px] px-2.5 pt-2.5 pb-2 text-left transition-[background-color,border-color,color,border-radius] duration-200',
+              'press flex min-h-[74px] cursor-pointer flex-col justify-between gap-1.5 border-[1.5px] px-2.5 pt-2.5 pb-2 text-left',
               !inR || single ? 'rounded-[10px]' : c.lesson === lo ? 'rounded-l-[10px] rounded-r-[4px]' : c.lesson === hi ? 'rounded-l-[4px] rounded-r-[10px]' : 'rounded-[4px]',
               isEnd ? 'border-accent bg-accent text-accent-ink' : inR ? 'border-accent/30 bg-accent-soft text-accent-strong' : 'border-line bg-surface text-ink hover:border-line-strong',
               anchor === c.lesson && 'ring-4 ring-accent/25',
@@ -180,8 +178,9 @@ export const FloatingStart = ({ hidden, big, sub, label, disabled, onClick }: { 
   <>
     <div
       aria-hidden={hidden}
+      style={hidden ? undefined : { viewTransitionName: 'start-bar' }}
       className={cx(
-        'fixed inset-x-3 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-2xl bg-hero py-2 pr-2 pl-4 text-hero-ink shadow-[0_8px_30px_rgb(0_0_0/0.25)] transition-[opacity,translate] duration-200 ease-(--ease-out) lg:hidden',
+        'fixed inset-x-3 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-2xl bg-hero py-2 pr-2 pl-4 text-hero-ink shadow-[0_8px_30px_rgb(0_0_0/0.25)] transition-[opacity,translate] duration-(--dur-fade) ease-(--ease-out) lg:hidden',
         hidden ? 'pointer-events-none translate-y-3 opacity-0' : 'translate-y-0 opacity-100',
       )}
     >
@@ -229,7 +228,7 @@ export const SummaryPanel = ({
   const panelVisible = useInView(ref);
   return (
   <>
-  <div ref={ref} className="intro flex flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms]">
+  <div ref={ref} className="intro flex flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink">
     <div className="flex flex-col gap-1">
       <span className="text-[13px] text-hero-ink-2">本组</span>
       <div className="flex items-baseline gap-2">
@@ -266,6 +265,22 @@ export const SummaryPanel = ({
   </>
   );
 };
+
+/** 深色总结栏里的小选项 */
+export const HeroChip = ({ on, onClick, children, mono }: { on: boolean; onClick: () => void; children: ReactNode; mono?: boolean }) => (
+  <button
+    type="button"
+    aria-pressed={on}
+    onClick={onClick}
+    className={cx(
+      'press min-h-9 cursor-pointer rounded-[9px] border px-3 text-[13px] font-semibold',
+      mono && 'tabular min-w-12 font-mono',
+      on ? 'border-hero-ink bg-hero-ink text-hero' : 'border-hero-track text-hero-ink-2 hover:text-hero-ink',
+    )}
+  >
+    {children}
+  </button>
+);
 
 /** 设置页的回车开始：焦点不在任何控件上时生效。 */
 export const useEnterToStart = (start: () => void, enabled: boolean) => {

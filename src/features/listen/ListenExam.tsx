@@ -216,8 +216,8 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
       aria-label={label}
       onClick={onClick}
       className={cx(
-        'press flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left transition-colors duration-200',
-        on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong',
+        'press flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left',
+        on ? 'border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong',
       )}
     >
       <span className={cx('grid size-6 shrink-0 place-items-center rounded-[7px] font-mono text-[13px] font-semibold', on ? 'bg-ink-2 text-bg' : 'bg-surface-2 text-ink-2')}>{key}</span>
@@ -235,7 +235,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
         key={q.id}
         id={`lq-${starts[ti] + qi}`}
         aria-current={isCur ? 'step' : undefined}
-        className={cx('flex flex-col gap-3 rounded-[20px] border-[1.5px] bg-surface px-[clamp(18px,3vw,28px)] py-5 transition-[border-color,opacity] duration-300', isCur ? 'border-accent' : 'border-line', dim && 'opacity-60')}
+        className={cx('flex flex-col gap-3 rounded-[20px] border-[1.5px] bg-surface px-[clamp(18px,3vw,28px)] py-5 transition-[border-color,opacity] duration-(--dur-tap)', isCur ? 'border-accent' : 'border-line', dim && 'opacity-60')}
       >
         <div className="flex items-center gap-2.5">
           <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{starts[ti] + qi}</span>
@@ -299,7 +299,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
                 aria-checked={on}
                 aria-label={`${starts[ti] + qi} · ${k}`}
                 onClick={() => pick(qi, kk)}
-                className={cx('press mx-auto flex h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] px-1 font-mono text-sm font-semibold sm:max-w-16', on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:border-line-strong')}
+                className={cx('press mx-auto flex h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[1.5px] px-1 font-mono text-sm font-semibold sm:max-w-16', on ? 'border-ink bg-ink text-bg' : 'border-line text-ink-2 hover:border-line-strong')}
               >
                 {k}
                 <span lang="es" className="truncate font-sans text-xs font-medium sm:hidden">
@@ -345,14 +345,14 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setActive(qi)}
-                className={cx('press flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] px-4 text-left transition-colors', on ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong')}
+                className={cx('press flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] px-4 text-left', on ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong')}
               >
                 <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{starts[ti] + qi}</span>
                 <span lang="es" className="flex-1 font-display text-base font-semibold">
                   {who} {qi + 1}
                 </span>
                 {playingHere && <span aria-hidden className="size-2 animate-pulse rounded-full bg-accent" />}
-                <span className={cx('grid h-9 w-9 place-items-center rounded-[10px] border-[1.5px] font-mono text-sm font-bold', v != null ? 'tap-pop border-ink bg-ink text-bg' : on ? 'border-dashed border-accent text-ink-3' : 'border-dashed border-line-strong text-ink-3')}>
+                <span className={cx('grid h-9 w-9 place-items-center rounded-[10px] border-[1.5px] font-mono text-sm font-bold', v != null ? 'border-ink bg-ink text-bg' : on ? 'border-dashed border-accent text-ink-3' : 'border-dashed border-line-strong text-ink-3')}>
                   {v != null ? LETTERS[v] : ''}
                 </span>
               </button>
@@ -369,7 +369,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
                 type="button"
                 onClick={() => assign(k)}
                 aria-label={`${LETTERS[k]}${used ? `，已配给 ${who} ${o! + 1}` : ''}`}
-                className={cx('press flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left transition-[opacity,background-color]', used ? (o === active ? 'border-ink bg-surface' : 'border-line bg-surface-2/60 opacity-60') : 'border-line bg-surface hover:border-line-strong')}
+                className={cx('press flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left', used ? (o === active ? 'border-ink bg-surface' : 'border-line bg-surface-2/60 opacity-60') : 'border-line bg-surface hover:border-line-strong')}
               >
                 <span className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-surface-2 font-mono text-[13px] font-semibold text-ink-2">{LETTERS[k]}</span>
                 <span lang="es" className="flex-1 font-display text-[16px] leading-snug">
@@ -425,7 +425,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
           {c ? playerCard() : waiting(t)}
           {c && (
             <>
-              <p lang="es" className="intro px-1 pt-1 font-display text-[17px] leading-relaxed text-ink-2 [animation-delay:60ms]">
+              <p lang="es" className="intro px-1 pt-1 font-display text-[17px] leading-relaxed text-ink-2">
                 {spec.instruction}
               </p>
               <div key={t.id} className="flex flex-col gap-4">
@@ -437,7 +437,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
           )}
         </article>
 
-        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_290px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 [animation-delay:80ms] lg:sticky lg:top-24">
+        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_290px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 lg:sticky lg:top-24">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold">答题卡</h2>
             <span className="tabular font-mono text-sm font-semibold">

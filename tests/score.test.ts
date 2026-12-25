@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rollCells, rollOffset, rollTurns, score3 } from '../src/lib/score';
+import { rollCells, rollOffset, rollShare, rollTurns, score3 } from '../src/lib/score';
 
 test('分数固定三位', () => {
   assert.deepEqual([86.5, 72, 100, 9.5, 0].map(score3), ['86.5', '72.0', '100', '9.5', '0.0']);
@@ -23,4 +23,10 @@ test('数字带停在目标数字上，越靠右转得越多', () => {
       assert.equal(Math.round((rollOffset(d, order) / 100) * lines) % 10, d);
     }
   assert.ok(rollTurns(2) > rollTurns(1) && rollTurns(1) > rollTurns(0));
+});
+
+test('几位数字从左到右依次停，最后一位正好滚满整段时长（和圆环一起停）', () => {
+  assert.equal(rollShare(0, 1), 1);
+  assert.deepEqual([0, 1, 2].map((i) => +rollShare(i, 3).toFixed(1)), [0.6, 0.8, 1]);
+  assert.ok(rollShare(0, 6) >= 0.4);
 });

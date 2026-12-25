@@ -10,6 +10,7 @@ import { TASKS, VARIETY_LABEL, plainText, type Segment } from '../../lib/listen/
 import { choiceLabel } from '../../lib/listen/parse';
 import { byVariety, scoreOf, type ListenQResult, type ListenResult, type ListenTaskResult } from '../../lib/listen/grade';
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconChevronLeft, IconSpeaker } from '../../components/icons';
 import { fmtDuration, RollNumber } from '../common';
 import { clipUrl, listenConfigError, listenSessions, startListen } from './run';
@@ -140,7 +141,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 py-9 sm:px-8">
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-7 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
+            <div className="flex items-baseline gap-2.5">
               <RollNumber text={String(score.right)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9] sm:text-[112px]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {score.total}</span>
             </div>
@@ -193,7 +194,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
         </section>
 
         <div className="flex flex-wrap items-start gap-5">
-          <Card as="section" aria-labelledby="lrev-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6 [animation-delay:80ms]">
+          <Card as="section" aria-labelledby="lrev-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6">
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 id="lrev-h" className="text-base font-bold">
                 逐题复盘
@@ -252,13 +253,15 @@ export const ListenReport = ({ s }: { s: Session }) => {
                       ))}
                     </blockquote>
                   )}
-                  {isOpen && ctx && (
-                    <p className="animate-rise text-sm leading-relaxed text-ink-2">
-                      {ctx.turns
-                        .map((tt) => tt.zh)
-                        .filter(Boolean)
-                        .join(' ')}
-                    </p>
+                  {ctx && (
+                    <Reveal open={isOpen}>
+                      <p className="text-sm leading-relaxed text-ink-2">
+                        {ctx.turns
+                          .map((tt) => tt.zh)
+                          .filter(Boolean)
+                          .join(' ')}
+                      </p>
+                    </Reveal>
                   )}
                   {q.why && <span className="text-sm leading-relaxed text-ink-2">{q.why}</span>}
                   <div className="flex flex-wrap gap-2">
@@ -299,7 +302,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
 
           <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-5">
             {trend.length > 1 && (
-              <Card as="section" aria-labelledby="ltrend-h" className="intro flex flex-col gap-3 p-6 [animation-delay:140ms]">
+              <Card as="section" aria-labelledby="ltrend-h" className="intro flex flex-col gap-3 p-6">
                 <div className="flex items-baseline justify-between">
                   <h2 id="ltrend-h" className="text-base font-bold">
                     近 {trend.length} 套
@@ -317,7 +320,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
             )}
 
             {varieties.length > 1 && (
-              <Card as="section" aria-labelledby="lacc-h" className="intro flex flex-col gap-3.5 p-6 [animation-delay:180ms]">
+              <Card as="section" aria-labelledby="lacc-h" className="intro flex flex-col gap-3.5 p-6">
                 <h2 id="lacc-h" className="text-base font-bold">
                   按口音
                 </h2>
@@ -340,7 +343,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
               </Card>
             )}
 
-            <Card as="section" aria-labelledby="lgen-h" className="intro flex flex-col gap-3 p-6 [animation-delay:220ms]">
+            <Card as="section" aria-labelledby="lgen-h" className="intro flex flex-col gap-3 p-6">
               <h2 id="lgen-h" className="text-base font-bold">
                 出卷
               </h2>

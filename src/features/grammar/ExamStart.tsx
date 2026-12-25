@@ -7,7 +7,8 @@ import { validateSettings } from '../../lib/ai/client';
 import { PAPERS, ROMAN, paperTotals, passageSizes, type PaperId } from '../../lib/ai/exam';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
-import { Card, Kbd, Notice, confirmDialog, cx, toast } from '../../components/ui';
+import { Card, Kbd, Notice, confirmDialog, cx, toast, RadioDot } from '../../components/ui';
+import { Reveal, SmoothHeight } from '../../components/motion';
 import { IconChevronRight, IconKey } from '../../components/icons';
 import { useEnterToStart } from '../setupParts';
 import { MobileStartBar } from '../PartsCard';
@@ -138,9 +139,7 @@ export const ExamStart = () => {
                       {ES[id]}
                     </span>
                   </span>
-                  <span aria-hidden className={cx('grid size-[22px] place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                    <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                  </span>
+                  <RadioDot on={on} tone="hero" className="grid" />
                 </span>
                 <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
                   <span className="flex items-baseline gap-1">
@@ -159,13 +158,14 @@ export const ExamStart = () => {
           })}
         </div>
 
-        <Card as="section" aria-labelledby="parts-h" className="intro overflow-hidden p-0 [animation-delay:50ms]">
+        <Card as="section" aria-labelledby="parts-h" className="intro overflow-hidden p-0">
           <h2 id="parts-h" className="px-5 pt-4.5 pb-3 text-[15px] font-bold sm:px-6">
             卷面
           </h2>
-          <div key={paper}>
+          <SmoothHeight>
+          <div key={paper} className="animate-rise">
             {spec.sections.map((sec, i) => (
-              <div key={sec.id} className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line px-5 py-4 sm:px-6" style={{ animationDelay: `${i * 50}ms` }}>
+              <div key={sec.id} className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line px-5 py-4 sm:px-6">
                 <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-[15px] font-black text-ink-2">{ROMAN[i]}</span>
                 <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
                   <span className="text-base font-bold">{sec.name}</span>
@@ -186,6 +186,7 @@ export const ExamStart = () => {
               </div>
             ))}
           </div>
+          </SmoothHeight>
           <div className="flex items-baseline justify-between border-t border-line bg-surface-2/40 px-5 py-3.5 sm:px-6">
             <span className="text-sm text-ink-3">合计</span>
             <span className="tabular font-mono text-sm font-semibold">
@@ -194,7 +195,7 @@ export const ExamStart = () => {
           </div>
         </Card>
 
-        <Card as="section" aria-label="短文来源" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:100ms] sm:px-6">
+        <Card as="section" aria-label="短文来源" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
           <span className="text-[15px] font-bold">短文</span>
           <Pills
             label="短文来源"
@@ -211,10 +212,10 @@ export const ExamStart = () => {
           {useCorpus && <span className="text-[13px] text-ink-3">语料库 {corpusN} 篇</span>}
         </Card>
 
-        <SourceCard value={src} onChange={(v) => store.updateSettings({ grammar: { ...g, src: v } as never })} line={line} className="[animation-delay:150ms]" />
+        <SourceCard value={src} onChange={(v) => store.updateSettings({ grammar: { ...g, src: v } as never })} line={line}  />
 
-        {showConfig && (
-          <Card className="animate-rise flex flex-col gap-5 p-6 sm:p-7">
+        <Reveal open={showConfig}>
+          <Card className="flex flex-col gap-5 p-6 sm:p-7">
             <div className="flex items-center gap-2.5">
               <IconKey />
               <h2 className="text-[17px] font-bold">AI 接口</h2>
@@ -222,10 +223,10 @@ export const ExamStart = () => {
             {configErr && <Notice tone="warn">{configErr}</Notice>}
             <AiSettingsForm compact />
           </Card>
-        )}
+        </Reveal>
       </div>
 
-      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
         <div className="flex flex-col gap-1">
           <span className="text-[13px] text-hero-ink-2">往次成绩</span>
           {best != null ? (

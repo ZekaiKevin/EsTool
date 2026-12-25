@@ -12,6 +12,7 @@ import { describePos, displayPos, getVocabCategory, POS_LABELS } from '../../lib
 import { findOrBuildVerbObject } from '../../lib/spanish/verbs';
 import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
 import { Button, Tag, cx } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconSpeaker, IconChevronDown, IconCheck, IconX } from '../../components/icons';
 import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, optionKeys, useLookPause, useQuizKeys, type AnswerInputHandle, type LineMode, type Seg } from '../quiz/parts';
 import { ConjugationTable } from '../verb/ConjugationTable';
@@ -325,7 +326,7 @@ export const VocabQuiz = () => {
                 onClick={() => tap(k)}
                 onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: sel === k, pick: () => tap(k), confirm })}
                 className={cx(
-                  'press flex min-h-[72px] items-center gap-4 rounded-2xl border-[1.5px] px-5 py-3 text-left transition-[background-color,border-color,opacity] duration-200',
+                  'press flex min-h-[72px] items-center gap-4 rounded-2xl border-[1.5px] px-5 py-3 text-left',
                   tone === 'idle' && 'cursor-pointer border-line bg-surface hover:border-line-strong',
                   tone === 'sel' && 'cursor-pointer border-accent bg-accent-soft',
                   tone === 'right' && 'border-ok bg-ok-soft text-ok',
@@ -386,7 +387,7 @@ export const VocabQuiz = () => {
       )}
 
       {answered && v && (
-        <div className="fade-up flex w-full max-w-[680px] flex-col items-center gap-5 pt-5">
+        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full max-w-[680px] flex-col items-center gap-5 pt-5">
           {choice && (
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <Tag tone={v === 'right' ? 'ok' : 'bad'}>{v === 'right' ? (q.isNew ? '正确 · 新词' : '正确') : '错误'}</Tag>
@@ -426,23 +427,26 @@ export const VocabQuiz = () => {
                 {!verbObj.derived && (
                   <button type="button" onClick={() => setShowTable((x) => !x)} aria-expanded={showTable} className="press flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2 text-[13px] font-semibold text-ink-2 hover:bg-surface-2">
                     {showTable ? '收起变位表' : '完整变位表'}
-                    <IconChevronDown size={15} style={{ transform: showTable ? 'rotate(180deg)' : 'none', transition: 'transform .3s var(--ease-spring)' }} />
+                    <IconChevronDown size={15} className="chev" />
                   </button>
                 )}
               </div>
-              {showTable ? (
-                <div className="animate-rise rounded-2xl border border-line bg-surface p-4">
-                  <ConjugationTable verbObj={verbObj} />
-                </div>
-              ) : (
-                <div lang="es" className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[15px] sm:grid-cols-3">
-                  {verbObj.indicative.slice(0, 6).map((f, i) => (
-                    <span key={i} className="min-w-0 truncate">
-                      <span className="text-ink-3">{PRONOUNS_DISPLAY[i].split(' ')[0]}</span> <b className="font-semibold">{f}</b>
-                    </span>
-                  ))}
-                </div>
-              )}
+              <div>
+                <Reveal open={showTable}>
+                  <div className="rounded-2xl border border-line bg-surface p-4">
+                    <ConjugationTable verbObj={verbObj} />
+                  </div>
+                </Reveal>
+                <Reveal open={!showTable}>
+                  <div lang="es" className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[15px] sm:grid-cols-3">
+                    {verbObj.indicative.slice(0, 6).map((f, i) => (
+                      <span key={i} className="min-w-0 truncate">
+                        <span className="text-ink-3">{PRONOUNS_DISPLAY[i].split(' ')[0]}</span> <b className="font-semibold">{f}</b>
+                      </span>
+                    ))}
+                  </div>
+                </Reveal>
+              </div>
             </div>
           )}
         </div>

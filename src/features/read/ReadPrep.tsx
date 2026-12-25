@@ -56,7 +56,7 @@ export const ReadPrep = () => {
             <div className="flex gap-1">
               {r.tasks.map((t) => (
                 <span key={t.id} className="h-2 flex-1 overflow-hidden rounded bg-hero-track">
-                  <span className={cx('block h-2 rounded transition-[width] duration-500 ease-(--spring-glide)', t.status === 'ready' ? 'bg-ok' : t.status === 'error' ? 'bg-bad' : 'bg-hero-accent')} style={{ width: `${Math.round((t.status === 'ready' ? 1 : t.progress * 0.9) * 100)}%` }} />
+                  <span className={cx('block h-2 rounded transition-[width] duration-(--dur-glide) ease-(--ease-out)', t.status === 'ready' ? 'bg-ok' : t.status === 'error' ? 'bg-bad' : 'bg-hero-accent')} style={{ width: `${Math.round((t.status === 'ready' ? 1 : t.progress * 0.9) * 100)}%` }} />
                 </span>
               ))}
             </div>
@@ -76,7 +76,7 @@ export const ReadPrep = () => {
           const pct = ready ? 1 : t.status === 'checking' ? 0.95 : t.progress * 0.9;
           const origin = t.content?.origin || (t.article ? 'corpus' : spec.source === 'ai' ? 'ai' : null);
           return (
-            <section key={t.id} className={cx('intro flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[18px] border-[1.5px] bg-surface px-5 py-5 transition-colors duration-300', ready ? 'border-ink' : t.status === 'error' ? 'border-bad-line' : 'border-line')} style={{ animationDelay: `${60 + i * 60}ms` }}>
+            <section key={t.id} className={cx('intro flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[18px] border-[1.5px] bg-surface px-5 py-5 transition-colors duration-(--dur-tap)', ready ? 'border-ink' : t.status === 'error' ? 'border-bad-line' : 'border-line')}>
               <span lang="es" className={cx('font-display grid h-10 w-11 shrink-0 place-items-center rounded-[11px] text-[15px] font-bold', ready ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
                 {spec.no}
               </span>
@@ -91,7 +91,7 @@ export const ReadPrep = () => {
               <span className="flex flex-[2_1_240px] items-center gap-2.5">
                 <span className="w-8 shrink-0 text-xs text-ink-3">题目</span>
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                  <span className="block h-full rounded-full bg-accent transition-[width] duration-500 ease-(--spring-glide)" style={{ width: `${Math.round(pct * 100)}%` }} />
+                  <span className="block h-full rounded-full bg-accent transition-[width] duration-(--dur-glide) ease-(--ease-out)" style={{ width: `${Math.round(pct * 100)}%` }} />
                 </span>
                 <span className="tabular w-11 shrink-0 text-right font-mono text-xs font-semibold text-ink-2">
                   {ready ? spec.questions : Math.floor(pct * spec.questions)}/{spec.questions}
@@ -99,7 +99,7 @@ export const ReadPrep = () => {
               </span>
               <span className="flex w-28 shrink-0 justify-end">
                 {ready && (
-                  <button type="button" onClick={() => go(i)} className="tap-pop press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90">
+                  <button type="button" onClick={() => go(i)} className="animate-rise press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90">
                     开始
                   </button>
                 )}

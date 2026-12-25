@@ -3,6 +3,8 @@
 //   · 错题加权（错一次权重 +3，上限 9），同一题不重复
 //   · 错题模式直接从错题全集出题，不受当前词库 / 时态筛选影响
 import { shuffle } from '../../lib/spanish/text';
+import { PERSONS, axisItemFor, axisVerb, planAxis, type AxisItem, type AxisPlan } from '../../lib/spanish/tenseAxis';
+import { AXIS_PHRASES } from '../../data/axisVerbs';
 import { TENSES, EXPERIENCER_PRONOUNS, classifyVerbRegularity, type Tense, type VerbObj } from '../../lib/spanish/verbs';
 import { store, verbCardId, type ParsedLibrary } from '../../lib/db/store';
 import { pickMistakes } from '../../lib/db/mistakes';
@@ -38,6 +40,8 @@ const fromCards = (cards: Card[]): VerbQ[] => {
       if (!lookup.has(v.verb)) lookup.set(v.verb, { v, lib: p.lib.id });
     }
   }
+  // 时间轴练过、词库里没有的常用动词
+  for (const { verb } of AXIS_PHRASES) if (!lookup.has(verb)) lookup.set(verb, { v: axisVerb(verb)!, lib: 'default' });
   return cards.flatMap((c) => {
     const m = c.meta as VerbCardMeta;
     const hit = lookup.get(`${c.libId}::${m.verb}`) || lookup.get(m.verb);
@@ -54,10 +58,38 @@ const cardOfPrompt = (prompt: string): Card | undefined => {
   return own.find((c) => fromCards([c])[0]?.pronoun === who);
 };
 
+/** 时间轴的题记在哪本词库名下：当前词库有这个动词就用它，再找别的，都没有算内置词库的 */
+const axisQ = (x: AxisItem): VerbQ => {
+  const libs = [store.currentLibrary, ...store.libraries];
+  const lib = libs.find((l) => store.parsedLibrary(l).verbs.some((v) => v.verb === x.verb.verb));
+  return { kind: 'verb', libId: lib?.id || 'default', verbObj: x.verb, typeId: x.typeId, pIndex: x.pIndex, pronoun: PERSONS[x.pIndex].label, correct: x.correct, axis: x.cue };
+};
+
+export const AXIS_KEY = 'verb:axis';
+
+export const buildAxisSession = (plan: AxisPlan): ActiveSession | string => {
+  const questions = planAxis(plan).map(axisQ);
+  if (!questions.length) return '没有可出的题';
+  return {
+    id: newId(),
+    kind: 'verb',
+    title: '时态时间轴',
+    subtitle: `${plan.only ? '单个位置' : '所有位置'} · ${plan.mood === 'sub' ? '虚拟式' : '陈述式、虚拟式'}`,
+    compareKey: AXIS_KEY,
+    questions,
+    fromMistakes: false,
+    home: '/verb',
+  };
+};
+
 /** 成绩页“重练”：只练这一组没做对的。一题都找不到返回 null */
 export const buildVerbRetry = (s: Session): ActiveSession | null => {
   const cards = new Set([...missedRefs(s.items).map((id) => store.cards.get(id)), ...s.items.filter((it) => isMiss(it) && !it.ref).map((it) => cardOfPrompt(it.prompt))]);
-  const questions = shuffle(fromCards([...cards].filter((c): c is Card => c?.kind === 'verb')).filter((q) => !!q.correct));
+  const mine = [...cards].filter((c): c is Card => c?.kind === 'verb');
+  // 时间轴的错题换一句话再问，不退回成“写出某时态”
+  const again = s.compareKey === AXIS_KEY ? mine.map((c) => c.meta as VerbCardMeta).flatMap((m) => axisItemFor(m.verb, m.typeId, m.pIndex) || []).map(axisQ) : [];
+  if (again.length) return { id: newId(), kind: 'verb', title: '时态时间轴 · 错题重练', subtitle: `${again.length} 题`, compareKey: AXIS_KEY, questions: shuffle(again), fromMistakes: true, home: '/verb' };
+  const questions = shuffle(fromCards(mine).filter((q) => !!q.correct));
   if (!questions.length) return null;
   return { id: newId(), kind: 'verb', title: '变位特训 · 错题重练', subtitle: `${questions.length} 题`, compareKey: `retry:${s.id}`, questions, fromMistakes: true, home: '/verb' };
 };

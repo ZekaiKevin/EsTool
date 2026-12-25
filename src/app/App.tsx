@@ -9,7 +9,7 @@ import { DialogHost, Toaster, Button } from '../components/ui';
 import { Home } from '../features/home/Home';
 import { VocabSetup } from '../features/vocab/VocabSetup';
 import { VocabQuiz } from '../features/vocab/VocabQuiz';
-import { VerbSetup } from '../features/verb/VerbSetup';
+import { VerbPage } from '../features/verb/VerbPage';
 import { VerbQuiz } from '../features/verb/VerbQuiz';
 import { GrammarPage } from '../features/grammar/GrammarPage';
 import { ExamPaper } from '../features/grammar/ExamPaper';
@@ -37,7 +37,7 @@ const Page = ({ route }: { route: string }) => {
   if (route === '/') return <Home />;
   if (route === '/vocab') return <VocabSetup />;
   if (route === '/vocab/quiz') return <VocabQuiz />;
-  if (route === '/verb') return <VerbSetup />;
+  if (route === '/verb') return <VerbPage />;
   if (route === '/verb/quiz') return <VerbQuiz />;
   if (route === '/grammar') return <GrammarPage />;
   if (route === '/grammar/exam') return <ExamPaper />;

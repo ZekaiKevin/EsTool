@@ -7,6 +7,7 @@ import { lessonMastery, todayQueue } from '../../lib/db/stats';
 import { getVocabCategory, POS_LABELS, type PosCategory, type Word } from '../../lib/spanish/vocab';
 import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
+import { SmoothHeight } from '../../components/motion';
 import { PageHeader, RecentSessions } from '../common';
 import { ResumeStrip, mayReplace } from '../ResumeStrip';
 import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../setupParts';
@@ -279,7 +280,8 @@ export const VocabSetup = () => {
             />
           </section>
 
-          <Card className="intro flex flex-col gap-7 p-5 [animation-delay:40ms] sm:p-6">
+          <Card className="intro flex flex-col gap-7 p-5 sm:p-6">
+            <SmoothHeight>
             {p.scope === 'lessons' && (
               <div key={`lessons-${libKey}`} className="animate-rise flex flex-col gap-7">
                 {libs.map((x) => (
@@ -312,6 +314,7 @@ export const VocabSetup = () => {
                 </span>
               </div>
             )}
+            </SmoothHeight>
 
             <div className="flex flex-col gap-3">
               <h2 className="text-[15px] font-bold">模式</h2>

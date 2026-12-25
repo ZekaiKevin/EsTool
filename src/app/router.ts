@@ -6,11 +6,13 @@
 //   往回走（退出、浏览器后退、再点一次顶栏图标）      → 完全反向
 //   同一页里换题                                   → 只有题卡滑动，输入框不动
 //   同一页里换分页（语法：模拟考试 ⇄ 专项练习）      → 标题和切换按钮不动，只有下面的内容跟着滑块方向左右滑
+//   换深浅色                                       → 整页一次淡过去
+// 时长、曲线和其余控件的动法见 docs/motion.md。
 // 新的切换总会立刻打断还没播完的动画（连点、连按 Enter 不用等）。
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
-export type NavKind = 'lateral' | 'forward' | 'back' | 'card' | 'judge' | 'tab';
+export type NavKind = 'lateral' | 'forward' | 'back' | 'card' | 'judge' | 'tab' | 'theme';
 
 const parse = (): string => {
   const h = location.hash.replace(/^#/, '');
@@ -53,7 +55,8 @@ const reducedMotion = () => {
 };
 
 /** 在 View Transition 中同步更新界面；不支持或用户要求减少动态效果时直接切换。 */
-export const withTransition = (update: () => void, kind: NavKind = 'lateral', dir: 1 | -1 = 1, dist = 1) => {
+/** pane：同一页里不止一块会左右滑时，指定滑哪一块（对应 app.css 里的 data-pane） */
+export const withTransition = (update: () => void, kind: NavKind = 'lateral', dir: 1 | -1 = 1, dist = 1, pane = '') => {
   const doc = document as DocWithVT;
   if (active?.skipTransition) {
     try {
@@ -66,10 +69,12 @@ export const withTransition = (update: () => void, kind: NavKind = 'lateral', di
     update();
     return;
   }
-  document.documentElement.dataset.nav = kind;
-  document.documentElement.style.setProperty('--vt-dir', String(dir));
+  const root = document.documentElement;
+  root.dataset.nav = kind;
+  root.dataset.pane = pane;
+  root.style.setProperty('--vt-dir', String(dir));
   // 跨过几个栏目：滚得稍久一点、更模糊一点，像老虎机转过了几格
-  document.documentElement.style.setProperty('--vt-dist', String(Math.max(1, Math.min(6, dist))));
+  root.style.setProperty('--vt-dist', String(Math.max(1, Math.min(6, dist))));
   try {
     const vt = doc.startViewTransition(() => flushSync(update));
     active = vt;
@@ -79,7 +84,10 @@ export const withTransition = (update: () => void, kind: NavKind = 'lateral', di
     vt.finished
       .catch(() => {})
       .finally(() => {
-        if (active === vt) active = null;
+        if (active !== vt) return;
+        active = null;
+        // 换主题时停掉的变色过渡要还回来
+        if (kind === 'theme') delete root.dataset.nav;
       });
   } catch {
     update();

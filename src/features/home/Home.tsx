@@ -150,7 +150,7 @@ export const Home = () => {
 
       <ResumeStrip />
 
-      <section aria-labelledby="today-h" className="intro flex flex-wrap gap-5 [animation-delay:60ms]">
+      <section aria-labelledby="today-h" className="intro flex flex-wrap gap-5">
         <div className="flex min-w-0 flex-[2_1_440px] flex-col gap-7 rounded-[22px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-wrap justify-between gap-4">
             <div className="flex flex-col gap-1.5">
@@ -265,7 +265,7 @@ export const Home = () => {
         )}
       </section>
 
-      <section aria-labelledby="modes-h" className="intro flex flex-col gap-3.5 [animation-delay:120ms]">
+      <section aria-labelledby="modes-h" className="intro flex flex-col gap-3.5">
         <SectionTitle id="modes-h">练习模式</SectionTitle>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {[
@@ -299,7 +299,7 @@ export const Home = () => {
       </section>
 
       {lessons.length > 0 && (
-        <section aria-labelledby="lessons-h" className="intro flex flex-col gap-3.5 [animation-delay:180ms]">
+        <section aria-labelledby="lessons-h" className="intro flex flex-col gap-3.5">
           <SectionTitle id="lessons-h">各课掌握度</SectionTitle>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2.5">
             {lessons.map((l) => {

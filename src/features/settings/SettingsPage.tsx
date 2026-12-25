@@ -21,7 +21,7 @@ import { TtsSettingsForm } from './TtsSettingsForm';
 declare const __APP_VERSION__: string;
 
 const Section = ({ title, tip, children, delay = 0, id }: { title: string; tip?: ReactNode; children: ReactNode; delay?: number; id?: string }) => (
-  <Card id={id} className="intro flex flex-col gap-4 p-6 sm:p-7" style={{ animationDelay: `${delay}ms` }}>
+  <Card id={id} className="intro flex flex-col gap-4 p-6 sm:p-7">
     <div className="flex items-center gap-2">
       <h2 className="text-[17px] font-bold">{title}</h2>
       {tip && <InfoTip label={`${title}：说明`}>{tip}</InfoTip>}

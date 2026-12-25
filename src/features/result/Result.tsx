@@ -7,7 +7,8 @@ import type { Session, Verdict } from '../../lib/db/types';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { Button, Card, cx } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, RollNumber, useCountUp } from '../common';
+import { COUNT_DELAY, fmtDuration, RollNumber } from '../common';
+import { useAfterEnter } from '../../components/motion';
 import { ExamReport } from '../grammar/ExamReport';
 import { ListenReport } from '../listen/ListenReport';
 import { ReadReport } from '../read/ReadReport';
@@ -48,7 +49,7 @@ export const Result = ({ id }: { id: string }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const againCount = useMemo(() => buildAgain()?.questions.length ?? 0, [s]);
   const pct = s && s.total ? Math.round((s.right / s.total) * 100) : 0;
-  const frac = useCountUp(s?.right || 0);
+  const drawn = useAfterEnter(COUNT_DELAY);
   const fired = useRef(false);
 
   useEffect(() => {
@@ -119,16 +120,16 @@ export const Result = ({ id }: { id: string }) => {
       </header>
       <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-7 px-4 py-10 sm:px-8">
         <Card className="flex flex-wrap items-center gap-8 p-7 sm:p-8">
-          <div className="relative size-[168px] shrink-0" style={{ viewTransitionName: 'plan-bar' }}>
+          <div className="relative size-[168px] shrink-0">
             <svg role="img" aria-label={`正确率 ${pct}%`} width="168" height="168" viewBox="0 0 120 120">
               <circle cx="60" cy="60" r="54" fill="none" stroke="var(--surface-2)" strokeWidth="10" />
-              <circle cx="60" cy="60" r="54" fill="none" stroke={pct >= 80 ? 'var(--ok)' : pct >= 60 ? 'var(--accent)' : 'var(--bad)'} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac / Math.max(1, s.total))} transform="rotate(-90 60 60)" />
+              <circle cx="60" cy="60" r="54" fill="none" stroke={pct >= 80 ? 'var(--ok)' : pct >= 60 ? 'var(--accent)' : 'var(--bad)'} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - (drawn ? s.right : 0) / Math.max(1, s.total))} style={{ transition: 'stroke-dashoffset var(--dur-count) var(--ease-count)', visibility: s.right ? undefined : 'hidden' }} transform="rotate(-90 60 60)" />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <RollNumber text={String(s.right)} className="font-display text-[52px] leading-none font-bold" />
               <span className="flex gap-1 text-[13px] text-ink-3">
                 <span>/</span>
-                <span style={{ viewTransitionName: 'count' }}>{s.total}</span>
+                <span>{s.total}</span>
                 <span>题</span>
               </span>
             </div>

@@ -130,7 +130,7 @@ const Body = ({ r }: { r: ReadRun }) => {
           }}
           className={cx(
             'press mx-0.5 inline-flex min-w-16 cursor-pointer items-center justify-center gap-1 rounded-lg border-[1.5px] px-2 align-baseline font-sans text-[13px] font-semibold',
-            v != null ? 'tap-pop border-ink bg-ink text-bg' : active === qi ? 'border-accent border-dashed bg-accent-soft text-accent-strong' : 'border-dashed border-line-strong text-ink-3',
+            v != null ? 'border-ink bg-ink text-bg' : active === qi ? 'border-accent border-dashed bg-accent-soft text-accent-strong' : 'border-dashed border-line-strong text-ink-3',
           )}
         >
           <span className="font-mono text-[11px] opacity-70">{base + qi}</span>
@@ -180,7 +180,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={cx('press flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left transition-colors duration-200', on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong')}
+      className={cx('press flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left', on ? 'border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong')}
     >
       <span className={cx('grid size-6 shrink-0 place-items-center rounded-[7px] font-mono text-[13px] font-semibold', on ? 'bg-ink-2 text-bg' : 'bg-surface-2 text-ink-2')}>{key}</span>
       <span lang="es" className="font-display text-[16px] leading-snug">
@@ -196,7 +196,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       <section
         key={q.id}
         onClick={isRef ? () => setActive(qi) : undefined}
-        className={cx('flex flex-col gap-3 rounded-[18px] border-[1.5px] bg-surface px-5 py-4 transition-colors duration-200', on ? 'border-accent' : 'border-line')}
+        className={cx('flex flex-col gap-3 rounded-[18px] border-[1.5px] bg-surface px-5 py-4 transition-colors duration-(--dur-tap)', on ? 'border-accent' : 'border-line')}
       >
         <div className="flex items-center gap-2.5">
           <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{base + qi}</span>
@@ -240,7 +240,7 @@ const Body = ({ r }: { r: ReadRun }) => {
                   if (usedElse) setReadAnswer(rKey(t.id, owners.get(k)!), null);
                   pick(qi, k);
                 }}
-                className={cx('press grid h-10 w-10 cursor-pointer place-items-center rounded-[10px] border-[1.5px] font-mono text-sm font-semibold', on ? 'tap-pop border-ink bg-ink text-bg' : usedElse ? 'border-line text-ink-3/60' : 'border-line text-ink-2 hover:border-line-strong')}
+                className={cx('press grid h-10 w-10 cursor-pointer place-items-center rounded-[10px] border-[1.5px] font-mono text-sm font-semibold', on ? 'border-ink bg-ink text-bg' : usedElse ? 'border-line text-ink-3/60' : 'border-line text-ink-2 hover:border-line-strong')}
               >
                 {LETTERS[k]}
               </button>
@@ -288,7 +288,7 @@ const Body = ({ r }: { r: ReadRun }) => {
                 key={k}
                 type="button"
                 onClick={() => assign(k)}
-                className={cx('press flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left transition-[opacity,background-color]', o != null ? (o === active ? 'border-ink bg-surface' : 'border-line bg-surface-2/60 opacity-55') : 'border-line bg-surface hover:border-line-strong')}
+                className={cx('press flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left', o != null ? (o === active ? 'border-ink bg-surface' : 'border-line bg-surface-2/60 opacity-55') : 'border-line bg-surface hover:border-line-strong')}
               >
                 <span className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-surface-2 font-mono text-[13px] font-semibold text-ink-2">{LETTERS[k]}</span>
                 <span lang="es" className="flex-1 font-display text-[15.5px] leading-snug">
@@ -308,7 +308,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       <div key={q.id} role="radiogroup" aria-label={`第 ${base + qi} 空`} className={cx('flex flex-wrap items-center gap-2 rounded-2xl border-[1.5px] bg-surface px-4 py-3', active === qi ? 'border-accent' : 'border-line')} onClick={() => setActive(qi)}>
         <span className="tabular w-8 font-mono text-[13px] font-semibold text-ink-3">{base + qi}</span>
         {q.choices.map((ch, k) => (
-          <button key={k} type="button" role="radio" aria-checked={val(qi) === k} onClick={() => pick(qi, k)} className={cx('press min-h-10 cursor-pointer rounded-[10px] border-[1.5px] px-3 font-display text-[15px]', val(qi) === k ? 'tap-pop border-ink bg-ink text-bg' : 'border-line hover:border-line-strong')}>
+          <button key={k} type="button" role="radio" aria-checked={val(qi) === k} onClick={() => pick(qi, k)} className={cx('press min-h-10 cursor-pointer rounded-[10px] border-[1.5px] px-3 font-display text-[15px]', val(qi) === k ? 'border-ink bg-ink text-bg' : 'border-line hover:border-line-strong')}>
             <span className="mr-1.5 font-mono text-xs opacity-60">{KEYS[k]}</span>
             {ch}
           </button>

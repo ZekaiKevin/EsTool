@@ -1,5 +1,5 @@
 // 专项练习：按考点练（四大类 23 个考点），难度决定触发结构的范围；错题重练 / 变式。模拟考试在 ExamStart.tsx。
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -9,9 +9,10 @@ import { GROUPS, SKILLS, skillName } from '../../lib/ai/skills';
 import { planSlots } from '../../lib/ai/scheduler';
 import { DEFAULT_GRAMMAR_PREFS, FORMATS, FORMAT_LABEL, type Format, type GrammarPrefs, type Item, type Level, type Plan, type Skill } from '../../lib/ai/model';
 import { Button, Card, Notice, Segmented, cx, toast, toneBg, toneText } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconChevronRight, IconKey, IconRefresh } from '../../components/icons';
 import { RecentSessions } from '../common';
-import { SummaryPanel, useEnterToStart } from '../setupParts';
+import { HeroChip, SummaryPanel, useEnterToStart } from '../setupParts';
 import { AiSettingsForm } from '../settings/AiSettingsForm';
 import { startGrammarRun, startReplay } from './run';
 import { mayReplace } from '../ResumeStrip';
@@ -52,7 +53,7 @@ const Box = ({ state, size = 'md' }: { state: 'on' | 'some' | 'off'; size?: 'md'
   <span
     aria-hidden
     className={cx(
-      'grid shrink-0 place-items-center rounded-[5px] border-[1.5px] text-accent-ink transition-colors duration-200',
+      'grid shrink-0 place-items-center rounded-[5px] border-[1.5px] text-accent-ink transition-colors duration-(--dur-tap)',
       size === 'md' ? 'size-[18px]' : 'size-4',
       state === 'off' ? 'border-line-strong bg-surface' : 'border-accent bg-accent',
     )}
@@ -69,7 +70,7 @@ const SkillRow = ({ skill, on, dim, pct, onToggle }: { skill: Skill; on: boolean
   const [open, setOpen] = useState(false);
   const t = tone(pct);
   return (
-    <div className={cx('border-t border-line first:border-t-0 transition-opacity duration-200', dim && 'opacity-50')}>
+    <div className={cx('border-t border-line first:border-t-0 transition-opacity duration-(--dur-tap)', dim && 'opacity-50')}>
       <div className="flex items-center gap-3 py-1.5 pr-2 pl-1.5 sm:gap-4">
         <button type="button" aria-pressed={on} onClick={onToggle} className="press flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 text-left hover:bg-surface-2/60">
           <Box state={on ? 'on' : 'off'} />
@@ -94,36 +95,19 @@ const SkillRow = ({ skill, on, dim, pct, onToggle }: { skill: Skill; on: boolean
           onClick={() => setOpen((o) => !o)}
           className="press grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
         >
-          <IconChevronRight size={16} style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .3s var(--ease-spring)' }} />
+          <IconChevronRight size={16} className="chev chev-r" />
         </button>
       </div>
-      {open && (
-        <div className="animate-rise flex flex-wrap gap-1.5 pr-4 pb-4 pl-[46px]">
-          {skill.subs.map((s) => (
-            <span key={s} className="rounded-lg bg-surface-2 px-2.5 py-1 text-[12.5px] text-ink-2">
-              {s}
-            </span>
-          ))}
-        </div>
-      )}
+      <Reveal open={open} className="flex flex-wrap gap-1.5 pr-4 pb-4 pl-[46px]">
+        {skill.subs.map((s) => (
+          <span key={s} className="rounded-lg bg-surface-2 px-2.5 py-1 text-[12.5px] text-ink-2">
+            {s}
+          </span>
+        ))}
+      </Reveal>
     </div>
   );
 };
-
-const HeroChip = ({ on, onClick, children, mono }: { on: boolean; onClick: () => void; children: ReactNode; mono?: boolean }) => (
-  <button
-    type="button"
-    aria-pressed={on}
-    onClick={onClick}
-    className={cx(
-      'press min-h-9 cursor-pointer rounded-[9px] border px-3 text-[13px] font-semibold',
-      mono && 'tabular min-w-12 font-mono',
-      on ? 'border-hero-ink bg-hero-ink text-hero' : 'border-hero-track text-hero-ink-2 hover:text-hero-ink',
-    )}
-  >
-    {children}
-  </button>
-);
 
 export const PracticeSetup = () => {
   const s = useSettings();
@@ -198,14 +182,14 @@ export const PracticeSetup = () => {
   return (
     <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_620px] flex-col gap-4">
-          <div className="intro flex flex-wrap items-center justify-between gap-3 pt-2 [animation-delay:40ms]">
+          <div className="intro flex flex-wrap items-center justify-between gap-3 pt-2">
             <h2 className="text-[15px] font-bold">难度</h2>
             <Segmented label="难度" value={g.scope === 'EEE4' ? 'EEE4' : 'EEE8'} onChange={(scope) => set({ scope })} options={SCOPES} />
           </div>
 
-          <SourceCard value={src} onChange={(v) => set({ src: v })} line={line} className="[animation-delay:50ms]" />
+          <SourceCard value={src} onChange={(v) => set({ src: v })} line={line}  />
 
-          <section aria-labelledby="weak-h" className="intro flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-accent-soft px-5 py-4 [animation-delay:60ms]">
+          <section aria-labelledby="weak-h" className="intro flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-accent-soft px-5 py-4">
             <h3 id="weak-h" className="text-[15px] font-bold text-accent-strong">
               最薄弱
             </h3>
@@ -227,7 +211,7 @@ export const PracticeSetup = () => {
             const n = items.filter((sk) => g.skills.includes(sk.id)).length;
             const all = n === items.length;
             return (
-              <Card key={grp.id} as="section" aria-labelledby={`grp-${grp.id}`} className="intro overflow-hidden p-0" style={{ animationDelay: `${80 + gi * 30}ms` }}>
+              <Card key={grp.id} as="section" aria-labelledby={`grp-${grp.id}`} className="intro overflow-hidden p-0">
                 <div className="flex items-center gap-3 border-b border-line px-4 py-3">
                   <button
                     type="button"
@@ -260,8 +244,8 @@ export const PracticeSetup = () => {
             );
           })}
 
-          {showConfig && (
-            <Card className="animate-rise flex flex-col gap-5 p-6 sm:p-7">
+          <Reveal open={showConfig}>
+            <Card className="flex flex-col gap-5 p-6 sm:p-7">
               <div className="flex items-center gap-2.5">
                 <IconKey />
                 <h2 className="text-[17px] font-bold">AI 接口</h2>
@@ -269,7 +253,7 @@ export const PracticeSetup = () => {
               {configErr && <Notice tone="warn">{configErr}</Notice>}
               <AiSettingsForm compact />
             </Card>
-          )}
+          </Reveal>
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 lg:sticky lg:top-8">
@@ -316,7 +300,7 @@ export const PracticeSetup = () => {
             </button>
           </SummaryPanel>
 
-          <Card className="intro flex flex-col gap-3.5 p-5 [animation-delay:120ms]">
+          <Card className="intro flex flex-col gap-3.5 p-5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[15px] font-bold">语法错题本</span>
               <span className="tabular font-mono text-sm text-ink-2">{mistakes.length} 题</span>

@@ -6,6 +6,9 @@ export const score3 = (n: number) => (n >= 100 ? String(Math.round(n)) : n.toFix
 /** 每一位先转整圈再停；越靠右转得越多，停得越晚 */
 export const rollTurns = (order: number) => order + 1;
 
+/** 第几位滚多久（占整段时长的比例）：最后一位正好滚满，左边的依次早停 */
+export const rollShare = (order: number, digits: number) => Math.max(0.4, 1 - Math.max(0, digits - 1 - order) * 0.2);
+
 export interface RollCell {
   ch: string;
   /** 小数点等不滚的字符为 null */

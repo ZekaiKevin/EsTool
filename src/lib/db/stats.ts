@@ -194,13 +194,12 @@ export const weakPoints = (store: AppStore, now = Date.now(), days = 14): WeakPo
 /** 日志里的考点键：新版是 skill id；旧版日志是中文考点名，按映射表换成 skill id */
 export const logSkill = (g: string) => LEGACY_TOPIC_TO_SKILL[g] || g;
 
-/** 每个语法考点（skill id）近 30 天的正确率；少于 3 题返回 null（显示为“新”）。 */
-export const skillAccuracy = (store: AppStore, now = Date.now()): Record<string, number | null> => {
+const accuracyBy = (store: AppStore, kind: LogEntry['k'], keyOf: (g: string) => string, now: number): Record<string, number | null> => {
   const since = now - 30 * DAY;
   const map = new Map<string, { n: number; ok: number }>();
   for (const l of effectiveLogs(store.logs)) {
-    if (l.k !== 'ai' || l.t < since) continue;
-    const key = logSkill(l.g);
+    if (l.k !== kind || l.t < since) continue;
+    const key = keyOf(l.g);
     const g = map.get(key) || { n: 0, ok: 0 };
     g.n++;
     if (isRight(l)) g.ok++;
@@ -210,6 +209,11 @@ export const skillAccuracy = (store: AppStore, now = Date.now()): Record<string,
   for (const [k, g] of map) out[k] = g.n >= 3 ? Math.round((100 * g.ok) / g.n) : null;
   return out;
 };
+
+/** 每个语法考点（skill id）近 30 天的正确率；少于 3 题返回 null（显示为“新”）。 */
+export const skillAccuracy = (store: AppStore, now = Date.now()) => accuracyBy(store, 'ai', logSkill, now);
+/** 每个时态近 30 天的正确率；少于 3 题是 null */
+export const tenseAccuracy = (store: AppStore, now = Date.now()) => accuracyBy(store, 'verb', (g) => g, now);
 
 /** @deprecated 用 skillAccuracy（键已改为 skill id） */
 export const topicAccuracy = skillAccuracy;

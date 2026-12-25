@@ -146,6 +146,20 @@ export interface VerbPrefs {
   count: number | 'all';
   weighted: boolean;
   libraryIds: string[];
+  /** 变位页停在哪个分页：特训 / 时间轴 */
+  view?: 'drill' | 'axis';
+  axis?: AxisPrefs;
+}
+
+export interface AxisPrefs {
+  verb?: string;
+  p?: number;
+  base?: 'now' | 'past';
+  stop?: string;
+  count?: number;
+  mood?: 'mix' | 'sub';
+  /** 只练轴上选中的位置 */
+  only?: boolean;
 }
 
 /** 选择题何时给出对错：点选项就判 / 确认后判 / 整组做完再看 */

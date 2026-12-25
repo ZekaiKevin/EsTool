@@ -99,7 +99,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 py-9 sm:px-8">
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-7 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
+            <div className="flex items-baseline gap-2.5">
               <RollNumber text={r.unit === '分' ? score3(r.score) : fmtScore(r.score)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9] sm:text-[112px]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">
                 / {fmtScore(r.max)}
@@ -148,7 +148,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
         </section>
 
         <div className="flex flex-wrap items-start gap-5">
-          <Card as="section" aria-labelledby="wrong-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6 [animation-delay:80ms]">
+          <Card as="section" aria-labelledby="wrong-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6">
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 id="wrong-h" className="text-base font-bold">
                 做错的题
@@ -186,7 +186,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
           </Card>
 
           <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-5">
-            <Card as="section" aria-labelledby="skill-h" className="intro flex flex-col gap-3.5 p-6 [animation-delay:140ms]">
+            <Card as="section" aria-labelledby="skill-h" className="intro flex flex-col gap-3.5 p-6">
               <h2 id="skill-h" className="text-base font-bold">
                 按考点
               </h2>
@@ -210,7 +210,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
             </Card>
 
             {trend.length > 1 && (
-              <Card as="section" aria-labelledby="trend-h" className="intro flex flex-col gap-3 p-6 [animation-delay:200ms]">
+              <Card as="section" aria-labelledby="trend-h" className="intro flex flex-col gap-3 p-6">
                 <div className="flex items-baseline justify-between">
                   <h2 id="trend-h" className="text-base font-bold">
                     近 {trend.length} 套

@@ -9,6 +9,7 @@ import { Button, Tag, cx } from '../../components/ui';
 import { IconSpeaker } from '../../components/icons';
 import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useLookPause, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
 import { ConjugationTable } from './ConjugationTable';
+import { TenseAxis } from './TenseAxis';
 import { SessionGone } from '../vocab/VocabQuiz';
 
 interface Answered {
@@ -17,6 +18,8 @@ interface Answered {
   diag: Diagnosis;
   user: string;
   before: CardT | undefined;
+  /** 时间轴：写了另一种也说得通的时态 */
+  also?: boolean;
 }
 
 export const VerbQuiz = () => {
@@ -46,19 +49,28 @@ export const VerbQuiz = () => {
   const tense = q ? tenseById(q.typeId)! : null;
   const cardId = q ? verbCardId(q.libId, q.verbObj.verb, q.typeId, q.pIndex) : '';
   const inBook = (store.getCard(cardId)?.wrong || 0) > 0;
+  /** 时间轴的题：一句话里填空 */
+  const ax = q?.axis;
+  const spoken = () => {
+    const form = alternatives(q!.correct)[0] || q!.correct;
+    return ax ? `${ax.pre} ${form} ${ax.post}` : form;
+  };
 
   /** giveUp：不会，直接看答案，按答错记 */
   const submit = (giveUp = false) => {
     if (!q || !tense || answered || (!giveUp && !value.trim())) return;
     const user = giveUp ? '' : value.trim();
-    const diag = diagnoseVerbAnswer(user, { correct: q.correct, typeId: q.typeId, pIndex: q.pIndex, verbObj: q.verbObj });
+    const like = { typeId: q.typeId, pIndex: q.pIndex, verbObj: q.verbObj };
+    const first = diagnoseVerbAnswer(user, { ...like, correct: q.correct });
+    const also = !first.isCorrect && !!ax?.accept && diagnoseVerbAnswer(user, { ...like, correct: ax.accept }).isCorrect;
+    const diag: Diagnosis = also ? { isCorrect: true } : first;
     const verdict: Verdict = diag.isCorrect ? 'right' : diag.isFuzzy ? 'accent' : 'wrong';
     const before = store.getCard(cardId);
     look.start(verdict);
     store.recordVerb(q.libId, q.verbObj.verb, q.typeId, q.pIndex, verdict, user);
-    const item = { prompt: `${q.verbObj.verb} · ${tense.fullLabel}${q.pronoun ? ` · ${q.pronoun}` : ''}`, answer: q.correct, user, verdict, tag: tense.label, note: diag.msg, ref: cardId };
+    const item = { prompt: ax ? `${ax.pre} ___ ${ax.post}（${q.verbObj.verb}）` : `${q.verbObj.verb} · ${tense.fullLabel}${q.pronoun ? ` · ${q.pronoun}` : ''}`, answer: q.correct, user, verdict, tag: tense.label, note: diag.msg, ref: cardId };
     judgeTransition(() => {
-      setAnswered({ verdict, first: verdict, diag, user, before });
+      setAnswered({ verdict, first: verdict, diag, user, before, also });
       setVerdicts((v) => [...v, verdict]);
       setItems((list) => [...list, item]);
     }, verdict === 'wrong');
@@ -69,7 +81,7 @@ export const VerbQuiz = () => {
     if (verdict === 'right') sfx.right();
     else if (verdict === 'accent') sfx.almost();
     else sfx.wrong();
-    setTimeout(() => speak(alternatives(q.correct)[0] || q.correct), 120);
+    setTimeout(() => speak(spoken()), 120);
   };
 
   const setVerdict = (v: Verdict) => {
@@ -164,9 +176,10 @@ export const VerbQuiz = () => {
       aside={<SpeakToggle />}
     >
       <StageTop>
-        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center short:gap-2">
+        <div key={idx} style={{ viewTransitionName: 'card' }} className={cx('card-enter flex flex-col items-center gap-3.5 text-center short:gap-2', ax && 'pt-4')}>
           <div className="flex flex-wrap justify-center gap-2">
-            <Tag tone="accent">{tense.fullLabel}</Tag>
+            {/* 时间轴考的就是用哪个时态，答完才说 */}
+            {(!ax || answered) && <Tag tone="accent">{tense.fullLabel}</Tag>}
             {/* 按作答前的状态显示：答错后不在题目上临时加标签，题目不会在判定时晃动 */}
             {(answered ? (answered.before?.wrong || 0) > 0 : inBook) && !removed && <Tag tone="bad">错题本</Tag>}
             {streak >= 3 && (
@@ -175,6 +188,19 @@ export const VerbQuiz = () => {
               </span>
             )}
           </div>
+          {ax ? (
+            <>
+              <span className="flex flex-wrap items-baseline justify-center gap-x-2.5 text-lg">
+                <span lang="es" className="font-display font-semibold text-ink-3">{q.pronoun}</span>
+                <b lang="es" className="font-display text-2xl">{q.verbObj.verb}</b>
+                <span className="text-base text-ink-3">{q.verbObj.meaning}</span>
+              </span>
+              <p lang="es" className="max-w-[760px] font-display text-[clamp(24px,4vw,36px)] short:text-[22px] leading-snug font-semibold tracking-[-0.01em] text-balance">
+                {ax.pre} <span className={cx('inline-block border-b-[3px] text-center', answered ? 'border-transparent text-accent-strong' : 'min-w-[3.2em] border-ink-3')}>{answered ? alternatives(q.correct)[0] : '\u00a0'}</span> {ax.post}
+              </p>
+            </>
+          ) : (
+          <>
           <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
             {q.pronoun && <span className="font-display text-[clamp(24px,4vw,36px)] short:text-[24px] font-semibold text-ink-3">{q.pronoun}</span>}
             <span lang="es" className="font-display text-[clamp(48px,8vw,76px)] short:text-[36px] leading-none font-bold tracking-[-0.03em]">
@@ -182,12 +208,14 @@ export const VerbQuiz = () => {
             </span>
           </div>
           <span className="text-base text-ink-3">{q.verbObj.meaning}</span>
+          </>
+          )}
         </div>
       </StageTop>
 
       <AnswerLine
         id="verb-answer"
-        label={tense.nonFinite ? `写出${tense.fullLabel.split(' ')[0]}` : `写出 ${q.pronoun} 的变位`}
+        label={ax ? `填空：${ax.pre} … ${ax.post}` : tense.nonFinite ? `写出${tense.fullLabel.split(' ')[0]}` : `写出 ${q.pronoun} 的变位`}
         vtKey={idx}
         spanish
         value={value}
@@ -199,7 +227,7 @@ export const VerbQuiz = () => {
         correct={q.correct}
         user={answered?.user || ''}
         label2={label2}
-        note={v === 'accent' ? '计为错误' : null}
+        note={v === 'accent' ? '计为错误' : answered?.also ? <>也可以，更常用 <b lang="es" className="font-display text-ink">{alternatives(q.correct)[0]}</b></> : null}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
           if (isOverrideKey(e)) {
@@ -216,13 +244,13 @@ export const VerbQuiz = () => {
       />
 
       {answered && v && vs && (
-        <div className="fade-up flex w-full flex-col items-center gap-5 pt-5">
+        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full flex-col items-center gap-5 pt-5">
           {/* “下一题”单独一行、排在最前：答对答错都在同一个位置，连点不会误触别的 */}
           <Button variant="primary" kbd="Enter" onClick={next}>
             {idx >= qs.length - 1 ? '看结果' : '下一题'}
           </Button>
           <div className="flex flex-wrap justify-center gap-1.5">
-            <Button variant="ghost" onClick={() => speak(alternatives(q.correct)[0] || q.correct, true)}>
+            <Button variant="ghost" onClick={() => speak(spoken(), true)}>
               <IconSpeaker size={16} /> 朗读
             </Button>
             {canOverride && (
@@ -263,12 +291,19 @@ export const VerbQuiz = () => {
               )}
             </div>
           )}
+          {ax ? (
+            <section aria-label="时间轴" className="flex w-full max-w-[960px] min-w-0 flex-col gap-5 rounded-[20px] border border-line bg-surface p-4 sm:p-6">
+              <h2 className="text-base font-bold">{ax.zh}</h2>
+              <TenseAxis verb={q.verbObj} p={q.pIndex} base={ax.base} stop={ax.stop} mood={ax.mood} />
+            </section>
+          ) : (
           <section aria-label={`${q.verbObj.verb} 变位表`} className="flex w-full max-w-[960px] min-w-0 flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-base font-bold">
               <span lang="es">{q.verbObj.verb}</span> 变位表
             </h2>
             <ConjugationTable verbObj={q.verbObj} highlight={{ typeId: q.typeId, pIndex: q.pIndex }} />
           </section>
+          )}
         </div>
       )}
     </QuizFrame>

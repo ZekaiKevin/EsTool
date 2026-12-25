@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { navigate } from '../../app/router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { navigate, withTransition } from '../../app/router';
 import { useDerived } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { mistakeCounts } from '../../lib/db/stats';
+import { axisVerb } from '../../lib/spanish/tenseAxis';
 import { tenseById } from '../../lib/spanish/verbs';
 import { validateSettings } from '../../lib/ai/client';
 import { FORMAT_LABEL, SKILL_IDS, type Item } from '../../lib/ai/model';
@@ -12,6 +13,7 @@ import type { AiMistake, SavedItem, SavedListen, SavedRead, SavedTrans, VerbCard
 import { plainBody } from '../../lib/read/model';
 import { plainText, type Segment } from '../../lib/listen/model';
 import { Button, Card, Segmented, confirmDialog, cx, toast } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconChevronDown, IconSpeaker, IconStar, IconTrash } from '../../components/icons';
 import { PageHeader } from '../common';
 import { startGrammarRun, startReplay } from '../grammar/run';
@@ -81,44 +83,9 @@ const when = (t: number) => {
 const pass = (f: Filter, wrong: number, starred?: boolean) => (f === 'wrong' ? wrong > 0 : f === 'star' ? !!starred : true);
 
 /** 单词 / 变位 / 语法 / 阅读 / 听力 / 翻译：一行放下（手机上数字缩小） */
-const KindTabs = ({ value, onChange, counts }: { value: Tab; onChange: (t: Tab) => void; counts: Record<Tab, number> }) => {
-  const box = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState<{ x: number; w: number; h: number; y: number } | null>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => {
-      const b = el.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (b) setPill({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight });
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [value]);
-  return (
-    <div ref={box} role="tablist" aria-label="错题类型" className="relative isolate grid w-full grid-cols-6 gap-0.5 rounded-xl bg-surface-2 p-[3px] sm:inline-flex sm:w-fit">
-      {pill && <span aria-hidden className="absolute top-0 left-0 -z-10 rounded-[9px] bg-surface shadow-card transition-[transform,width] duration-(--dur-glide) ease-(--spring-glide)" style={{ transform: `translate(${pill.x}px, ${pill.y}px)`, width: pill.w, height: pill.h }} />}
-      {TABS.map((t) => {
-        const on = t.id === value;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onChange(t.id)}
-            className={cx('press flex min-h-10 cursor-pointer items-center justify-center gap-0.5 rounded-[9px] px-1 text-sm font-medium transition-colors duration-200 sm:gap-1.5 sm:px-3.5', on ? 'font-bold text-ink' : 'text-ink-3 hover:text-ink')}
-          >
-            {t.label}
-            <span className={cx('tabular -mt-2 font-mono text-[10px] font-semibold sm:mt-0 sm:text-xs', on ? 'text-accent' : 'text-ink-3')}>{counts[t.id]}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-};
+const KindTabs = ({ value, onChange, counts }: { value: Tab; onChange: (t: Tab) => void; counts: Record<Tab, number> }) => (
+  <Segmented tabs fill label="错题类型" value={value} onChange={onChange} options={TABS.map((t) => ({ value: t.id, label: t.label, count: counts[t.id] }))} />
+);
 
 const Remove = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <button type="button" aria-label={label} onClick={onClick} className="press min-h-9 cursor-pointer rounded-lg px-2.5 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-bad">
@@ -133,7 +100,7 @@ const Redo = ({ onClick }: { onClick: () => void }) => (
 const Toggle = ({ open, onClick, children }: { open: boolean; onClick: () => void; children: ReactNode }) => (
   <button type="button" aria-expanded={open} onClick={onClick} className="press flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-accent hover:bg-accent-soft">
     {children}
-    <IconChevronDown size={14} className={cx('transition-transform duration-200', open && 'rotate-180')} />
+    <IconChevronDown size={14} className="chev" />
   </button>
 );
 
@@ -180,11 +147,11 @@ const ReadRow = ({ x, open, onToggle }: { x: SavedRead; open: boolean; onToggle:
         {q.stem || `第 ${q.no} 题`}
       </p>
       <Answers user={q.user == null ? null : readChoice(x, q.user)} answer={readChoice(x, q.answer)} right={q.right} toggle={(para || ps[0]) && <Toggle open={open} onClick={onToggle}>原文</Toggle>} />
-      {open && (para || ps[0]) && (
-        <blockquote lang="es" className="animate-rise rounded-xl bg-surface-2/70 px-4 py-3 font-display text-[15.5px] leading-relaxed text-ink-2">
-          <Para text={para || ps[0]} mark={(_n, w) => <i>{w}</i>} gap={() => <span className="text-ink-3">_____</span>} highlight={found ? ev : undefined} />
+      <Reveal open={open && !!(para || ps[0])}>
+        <blockquote lang="es" className="rounded-xl bg-surface-2/70 px-4 py-3 font-display text-[15.5px] leading-relaxed text-ink-2">
+          <Para text={para || ps[0] || ''} mark={(_n, w) => <i>{w}</i>} gap={() => <span className="text-ink-3">_____</span>} highlight={found ? ev : undefined} />
         </blockquote>
-      )}
+      </Reveal>
       {q.why && <p className="text-sm leading-relaxed text-ink-2">{q.why}</p>}
     </>
   );
@@ -253,8 +220,8 @@ const ListenRow = ({ x, open, onToggle }: { x: SavedListen; open: boolean; onTog
         {missing && <span className="text-xs text-ink-3">音频已清理</span>}
       </div>
       <Answers user={q.user == null ? null : listenChoice(x, q.user)} answer={listenChoice(x, q.answer)} right={q.right} toggle={<Toggle open={open} onClick={onToggle}>录音稿</Toggle>} />
-      {open && (
-        <blockquote lang="es" className="animate-rise flex flex-col gap-1.5 rounded-xl bg-surface-2/70 px-4 py-3 font-display text-[15.5px] leading-relaxed text-ink-2">
+      <Reveal open={open}>
+        <blockquote lang="es" className="flex flex-col gap-1.5 rounded-xl bg-surface-2/70 px-4 py-3 font-display text-[15.5px] leading-relaxed text-ink-2">
           {around(x.segment, ev).map((t, k) => {
             const line = plainText(t.text);
             const at = t.hit ? line.toLowerCase().indexOf(ev.toLowerCase()) : -1;
@@ -274,7 +241,7 @@ const ListenRow = ({ x, open, onToggle }: { x: SavedListen; open: boolean; onTog
             );
           })}
         </blockquote>
-      )}
+      </Reveal>
       {q.why && <p className="text-sm leading-relaxed text-ink-2">{q.why}</p>}
     </>
   );
@@ -298,11 +265,9 @@ const TransRow = ({ x, open, onToggle }: { x: SavedTrans; open: boolean; onToggl
           </Toggle>
         )}
       </div>
-      {open && x.grade && (
-        <div className="animate-rise">
-          <Feedback it={{ s: x.s, answer: x.answer, grade: x.grade }} compact />
-        </div>
-      )}
+      <Reveal open={open && !!x.grade}>
+        <Feedback it={{ s: x.s, answer: x.answer, grade: x.grade }} compact />
+      </Reveal>
     </>
   );
 };
@@ -383,7 +348,7 @@ export const MistakeBook = () => {
       store.updateSettings({ vocab: { scope: 'mistakes' } });
       navigate('/vocab');
     } else if (tab === 'verb') {
-      store.updateSettings({ verb: { scope: 'mistakes' } });
+      store.updateSettings({ verb: { scope: 'mistakes', view: 'drill' } });
       navigate('/verb');
     } else if (tab === 'ai') void replayOriginals();
     else redoSaved(savedShown);
@@ -436,8 +401,15 @@ export const MistakeBook = () => {
         <KindTabs
           value={tab}
           onChange={(t) => {
-            setTab(t);
-            setAiSkill('');
+            const at = (x: Tab) => TABS.findIndex((y) => y.id === x);
+            withTransition(
+              () => {
+                setTab(t);
+                setAiSkill('');
+              },
+              'tab',
+              at(t) > at(tab) ? 1 : -1,
+            );
           }}
           counts={{ vocab: counts.vocab, verb: counts.verb, ai: counts.ai, read: counts.read, listen: counts.listen, trans: counts.trans }}
         />
@@ -464,6 +436,7 @@ export const MistakeBook = () => {
         )}
       </div>
 
+      <div className="tab-pane flex flex-col gap-6">
       {tab === 'ai' && aiSkills.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {['', ...aiSkills].map((id) => {
@@ -512,7 +485,7 @@ export const MistakeBook = () => {
               verb.map((c) => {
                 const m = c.meta as VerbCardMeta;
                 const t = tenseById(m.typeId);
-                const p = store.parsedLibrary(store.libraries.find((l) => l.id === c.libId) || store.currentLibrary).verbs.find((v) => v.verb === m.verb);
+                const p = store.parsedLibrary(store.libraries.find((l) => l.id === c.libId) || store.currentLibrary).verbs.find((v) => v.verb === m.verb) || axisVerb(m.verb);
                 const correct = p?.[m.typeId]?.[m.pIndex];
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-3.5 sm:px-6">
@@ -583,6 +556,7 @@ export const MistakeBook = () => {
           </ul>
         )}
       </Card>
+      </div>
     </div>
   );
 };

@@ -2,6 +2,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/router';
 import { cx } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { RollNumber } from '../common';
 import { score3 } from '../../lib/score';
 import { IconChevronLeft } from '../../components/icons';
@@ -137,7 +138,7 @@ const McSection = ({ r }: { r: FinalResult }) => {
     setPlaying((x) => (x === segId ? null : x));
   };
   return (
-    <section id="part-mc" aria-labelledby="h-mc" className="intro scroll-mt-6 overflow-hidden rounded-[20px] border border-line bg-surface [animation-delay:70ms]">
+    <section id="part-mc" aria-labelledby="h-mc" className="intro scroll-mt-6 overflow-hidden rounded-[20px] border border-line bg-surface">
       <Head id="h-mc" no="I" name="听力理解" score={`${mc.right} / ${mc.total}`}>
         <div aria-label="逐题结果" className="ml-auto flex flex-wrap gap-[5px]">
           {mc.qs.map((q) => (
@@ -197,8 +198,8 @@ const McSection = ({ r }: { r: FinalResult }) => {
           {script ? '收起原文' : '原文'}
         </button>
       </div>
-      {script && (
-        <div className="animate-rise flex flex-col gap-5 border-t border-line px-6 py-5">
+      <Reveal open={script}>
+        <div className="flex flex-col gap-5 border-t border-line px-6 py-5">
           {mc.segments.map((seg, i) => (
             <div key={seg.id} className="flex flex-col gap-2.5">
               <div className="flex items-center gap-3">
@@ -223,7 +224,7 @@ const McSection = ({ r }: { r: FinalResult }) => {
             </div>
           ))}
         </div>
-      )}
+      </Reveal>
     </section>
   );
 };
@@ -242,7 +243,7 @@ const TySection = ({ s, r }: { s: Session; r: FinalResult }) => {
   const [edit, setEdit] = useState<Record<number, boolean>>({});
   const graded = ty.filter((t) => t.score != null);
   return (
-    <section id="part-ty" aria-labelledby="h-ty" className="intro scroll-mt-6 overflow-hidden rounded-[20px] border border-line bg-surface [animation-delay:120ms]">
+    <section id="part-ty" aria-labelledby="h-ty" className="intro scroll-mt-6 overflow-hidden rounded-[20px] border border-line bg-surface">
       <Head id="h-ty" no="VI" name="听译" score={`${fmtScore(tyScore(ty))} / ${ty.length * 2}`}>
         <span className="ml-auto text-[13px] text-ink-3">{graded.some((t) => t.by === 'ai') ? 'AI 批改' : '对照参考译文自评'}</span>
       </Head>
@@ -396,7 +397,7 @@ const DcSection = ({ r }: { r: FinalResult }) => {
   }
   const lost = dc.res.lost.filter((x) => x.n > 0);
   return (
-    <section id="part-dc" aria-labelledby="h-dc" className="intro scroll-mt-6 overflow-hidden rounded-[20px] border border-line bg-surface [animation-delay:170ms]">
+    <section id="part-dc" aria-labelledby="h-dc" className="intro scroll-mt-6 overflow-hidden rounded-[20px] border border-line bg-surface">
       <Head id="h-dc" no="VII" name="听写" score={`${fmtScore(dc.res.score)} / ${dc.res.max}`}>
         <span lang="es" className="font-display text-[15px] text-ink-3">
           {dc.title}
@@ -457,11 +458,11 @@ const DcSection = ({ r }: { r: FinalResult }) => {
               {raw ? '收起' : '你写的原文'}
             </button>
           )}
-          {raw && (
-            <p lang="es" className="animate-rise font-display text-[15px] leading-relaxed whitespace-pre-wrap text-ink-2">
+          <Reveal open={raw}>
+            <p lang="es" className="font-display text-[15px] leading-relaxed whitespace-pre-wrap text-ink-2">
               {dc.user}
             </p>
-          )}
+          </Reveal>
         </div>
       </div>
     </section>

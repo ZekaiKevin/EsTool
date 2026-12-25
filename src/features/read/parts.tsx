@@ -48,7 +48,7 @@ export const TextCard = ({ t, label, children, active, onClick }: { t: ReadText;
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={cx('flex w-full flex-col gap-2 rounded-2xl px-4 py-3.5 text-left transition-[border-color,box-shadow] duration-200', LOOK[look], onClick && 'press cursor-pointer', active && 'ring-2 ring-accent')}
+      className={cx('flex w-full flex-col gap-2 rounded-2xl px-4 py-3.5 text-left transition-[border-color,box-shadow] duration-(--dur-tap)', LOOK[look], onClick && 'press cursor-pointer', active && 'ring-2 ring-accent')}
     >
       <span className={cx('flex items-center gap-2', look === 'poster' && 'justify-center')}>
         <span className="grid size-6 shrink-0 place-items-center rounded-md bg-ink font-mono text-xs font-bold text-bg">{label}</span>

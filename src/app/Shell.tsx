@@ -221,7 +221,7 @@ export const Shell = ({ route, children }: { route: string; children: ReactNode 
                 navigate(to);
               }}
               aria-current={active ? 'page' : undefined}
-              className={cx('press relative flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-200', active ? 'font-semibold text-accent-strong' : 'text-ink-3')}
+              className={cx('press relative flex min-h-14 flex-col items-center justify-center gap-1 text-[11px]', active ? 'font-semibold text-accent-strong' : 'text-ink-3')}
             >
               <Icon size={20} />
               {short}

@@ -5,7 +5,7 @@ import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { PAPERS, ROMAN, paperTotals } from '../../lib/ai/exam';
-import { Button, Card, Kbd, confirmDialog, cx } from '../../components/ui';
+import { Button, Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { useEnterToStart } from '../setupParts';
 import { MobileStartBar } from '../PartsCard';
@@ -88,9 +88,7 @@ export const FinalGrammarStart = () => {
               >
                 <span className="flex items-start justify-between gap-3">
                   <span className="text-[22px] leading-tight font-black tracking-[0.02em]">{setLabel(e.set)}</span>
-                  <span aria-hidden className={cx('grid size-[22px] shrink-0 place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                    <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                  </span>
+                  <RadioDot on={on} tone="hero" className="grid" />
                 </span>
                 <span className={cx('tabular font-mono text-[13px] font-semibold', on ? 'text-hero-ink-2' : 'text-ink-3')}>{b != null ? `最高 ${fmtScore(b)} / ${n}` : `${n} 题`}</span>
               </button>
@@ -98,12 +96,12 @@ export const FinalGrammarStart = () => {
           })}
         </div>
 
-        <Card as="section" aria-labelledby="final-parts-h" className="intro overflow-hidden p-0 [animation-delay:50ms]">
+        <Card as="section" aria-labelledby="final-parts-h" className="intro overflow-hidden p-0">
           <h2 id="final-parts-h" className="px-5 pt-4.5 pb-3 text-[15px] font-bold sm:px-6">
             卷面
           </h2>
           {secs.map((sec, i) => (
-            <div key={sec.id} className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line px-5 py-4 sm:px-6" style={{ animationDelay: `${i * 50}ms` }}>
+            <div key={sec.id} className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line px-5 py-4 sm:px-6">
               <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-[15px] font-black text-ink-2">{ROMAN[i]}</span>
               <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
                 <span className="text-base font-bold">{sec.name}</span>
@@ -124,7 +122,7 @@ export const FinalGrammarStart = () => {
         </Card>
       </div>
 
-      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
         <div className="flex flex-col gap-1">
           <span className="text-[13px] text-hero-ink-2">{setLabel(cur.set)} · 往次成绩</span>
           {best != null ? (

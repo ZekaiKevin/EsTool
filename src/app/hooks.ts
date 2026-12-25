@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { withTransition } from './router';
 import { store, type ParsedLibrary } from '../lib/db/store';
 import type { Settings } from '../lib/db/types';
 
@@ -38,9 +39,12 @@ export const useMediaQuery = (query: string) => {
 /** 把 settings.theme 应用到 <html data-theme>，并镜像一份到 localStorage 供首屏脚本使用。 */
 export const useApplyTheme = (pref: Settings['theme']) => {
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
-  useEffect(() => {
-    const dark = pref === 'dark' || (pref === 'system' && systemDark);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  useLayoutEffect(() => {
+    const next = pref === 'dark' || (pref === 'system' && systemDark) ? 'dark' : 'light';
+    const root = document.documentElement;
+    // 第一次直接定下来；之后整页一起淡过去，不让底色、卡片、文字各变各的
+    if (root.dataset.theme && root.dataset.theme !== next && document.readyState === 'complete') withTransition(() => void (root.dataset.theme = next), 'theme');
+    else root.dataset.theme = next;
     try {
       localStorage.setItem('xiyu_theme', pref);
     } catch {

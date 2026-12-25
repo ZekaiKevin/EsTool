@@ -115,7 +115,7 @@ export const LibraryManager = () => {
         {libs.map((x, i) => {
           const active = x.lib.id === s.currentLibraryId;
           return (
-            <Card key={x.lib.id} className={cx('intro flex flex-wrap items-center gap-4 p-5', active && 'border-accent')} style={{ animationDelay: `${i * 50}ms` }}>
+            <Card key={x.lib.id} className={cx('intro flex flex-wrap items-center gap-4 p-5', active && 'border-accent')}>
               <button
                 type="button"
                 role="radio"
@@ -186,7 +186,7 @@ export const LibraryManager = () => {
           );
         })}
       </div>
-      <details className="intro rounded-[20px] border border-line bg-surface p-6 [animation-delay:150ms]">
+      <details className="intro rounded-[20px] border border-line bg-surface p-6">
         <summary className="cursor-pointer text-[15px] font-bold">词库文件格式</summary>
         <div className="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-ink-2">
           <p>JSON 文件，每个词一条：</p>
