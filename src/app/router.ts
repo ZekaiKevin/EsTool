@@ -157,15 +157,15 @@ if (typeof document !== 'undefined') {
  * onCommit：在新页面真正提交的那一刻执行（转场已经拍下旧画面之后）。
  * 比如答完最后一题时清空会话——若提前清，旧画面会先闪一下“练习已结束”，进度条也飞不成结果环。
  */
-export const navigate = (to: string, opts: { replace?: boolean; animate?: boolean; kind?: NavKind; onCommit?: () => void } = {}) => {
+export const navigate = (to: string, opts: { replace?: boolean; animate?: boolean; kind?: NavKind; dir?: 1 | -1; keepScroll?: boolean; onCommit?: () => void } = {}) => {
   if (to === current) return;
   const kind = opts.kind || classify(current, to);
-  const dir = direction(current, to);
+  const dir = opts.dir ?? direction(current, to);
   const apply = () => {
     opts.onCommit?.();
     current = to;
     emit();
-    window.scrollTo({ top: 0 });
+    if (!opts.keepScroll) window.scrollTo({ top: 0 });
   };
   try {
     if (opts.replace) history.replaceState({ i: histIndex() }, '', `#${to}`);

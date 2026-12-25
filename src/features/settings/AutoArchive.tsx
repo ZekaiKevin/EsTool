@@ -1,4 +1,4 @@
-// 设置页 · 自动存档：选一个本地文件夹，之后备份、练习记录、错题本自动写进去。
+// 设置 · 数据 · 自动存档：选一个本地文件夹，之后备份、练习记录、错题本自动写进去。
 import { useState, useSyncExternalStore } from 'react';
 import { navigate } from '../../app/router';
 import { Button, Notice, Switch, chooseDialog, toast } from '../../components/ui';
@@ -55,11 +55,11 @@ export const AutoArchive = () => {
   };
   if (a.status === 'unsupported') return <Notice tone="warn">此浏览器不支持自动存档（需桌面版 Chrome 或 Edge）</Notice>;
   return (
-    <div className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface-2/40 px-4 py-3.5" data-testid="auto-archive">
+    <div className="flex flex-col gap-4" data-testid="auto-archive">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[15px] font-semibold">自动存档</span>
-        <span className="text-[13px] text-ink-3">
-          {a.status === 'on' ? `「${a.folder}」${a.lastWrite ? ` · ${ago(a.lastWrite)}写入` : ''}` : a.status === 'needs-permission' ? `「${a.folder}」需重新授权` : a.status === 'error' ? '出错' : '未开启'}
+        <span className="text-[15px] font-medium">存档文件夹</span>
+        <span className="text-sm text-ink-3">
+          {a.status === 'on' ? `「${a.folder}」${a.lastWrite ? ` · ${ago(a.lastWrite)}写入` : ''}` : a.status === 'needs-permission' ? `「${a.folder}」需重新授权` : a.status === 'error' ? '出错' : '未选择'}
         </span>
       </div>
       {a.status !== 'off' && (
@@ -111,7 +111,7 @@ export const ArchiveNudge = () => {
   return (
     <button
       type="button"
-      onClick={() => (failing ? navigate('/settings') : void resumeArchive())}
+      onClick={() => (failing ? navigate('/settings/data') : void resumeArchive())}
       className="press min-h-9 cursor-pointer rounded-lg border border-warn-line bg-warn-soft px-3 text-left text-[13px] font-semibold text-ink"
     >
       {failing ? '自动存档失败' : '恢复自动存档'}

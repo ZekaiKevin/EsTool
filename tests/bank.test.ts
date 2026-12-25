@@ -223,7 +223,7 @@ test('导入修正过的题库：内容换成新的，作答照留，报告标�
   const { store } = await import('../src/lib/db/store');
   const file = (data: unknown) => new File([JSON.stringify(data)], 'x.json');
   const e = (id: string, answer: string) => ({ id: `g:${id}`, kind: 'grammar', t: 1, model: 'm', source: 'ai', attempts: [], item: item({ id, gaps: [{ answer, alts: [], options: ['sino', 'sino que', 'pero', 'mas'] }] }) }) as unknown as BankEntry;
-  assert.equal(await importBankFiles([file(bankFile('grammar', [e('a', 'sino'), e('b', 'pero'), e('c', 'mas')]))]), '已导入 3 题');
+  assert.equal((await importBankFiles([file(bankFile('grammar', [e('a', 'sino'), e('b', 'pero'), e('c', 'mas')]))])).text, '已导入 3 题');
   bank.record('g:a', { t: 5, right: 0, total: 1 });
   store.recordAi(item({ id: 'a' }), 'wrong', 'sino que', false);
   store.recordAi(item({ id: 'c' }), 'wrong', 'x', false);
@@ -233,13 +233,13 @@ test('导入修正过的题库：内容换成新的，作答照留，报告标�
   const itemOf = (id: string) => (bank.get(id) as GrammarEntry).item;
   assert.equal(itemOf('g:a').gaps[0].answer, 'sino');
   const fixed = { ...bankFile('grammar', [e('a', 'sino que'), e('b', 'pero'), e('d', 'mas')]), rev: 2, removed: ['g:c', 'g:没有这题'] };
-  assert.equal(await importBankFiles([file(fixed)]), '已导入 1 题，更新 1 题，删除 1 题，合并 1 题的作答记录');
+  assert.equal((await importBankFiles([file(fixed)])).text, '已导入 1 题，更新 1 题，删除 1 题，合并 1 题的作答记录');
   assert.equal(itemOf('g:a').gaps[0].answer, 'sino que');
   assert.deepEqual([bank.get('g:a')!.attempts.length, bank.get('g:a')!.flagged, bank.get('g:c')], [1, undefined, undefined]);
   assert.equal(store.aiMistakes.get('a')!.item.gaps[0].answer, 'sino que');
   assert.equal(store.aiMistakes.has('c'), false);
   // 再导一次、导入更旧的：不再动
-  assert.equal(await importBankFiles([file(fixed)]), '已导入 0 题，合并 3 题的作答记录');
+  assert.equal((await importBankFiles([file(fixed)])).text, '已导入 0 题，合并 3 题的作答记录');
   await importBankFiles([file({ ...bankFile('grammar', [e('a', 'pero')]), rev: 1 })]);
   assert.equal(itemOf('g:a').gaps[0].answer, 'sino que');
 });

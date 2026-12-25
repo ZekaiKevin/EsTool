@@ -1,12 +1,12 @@
 // 题库的导出 / 导入。题库不进每天的备份（会越来越大），单独存：
 //   存档文件夹里的 题库/语法.json、听力.json、阅读.json、翻译.json、期末听力.json、期末语法.json，录音在 题库/录音/<条目>/<段>.ogg
-//   设置页“导出题库”下载一个 JSON（不含录音）
+//   资料库页“导出”下载一个 JSON（不含录音）
 // 导入时认这两种：选 JSON 文件，或者选整个“题库”文件夹（连录音一起）。
 import { bank, BankSaveError, type MergeResult } from './store';
 import type { BankClip } from './storage';
 import { setLabel, type BankEntry, type BankKind } from './model';
 import { clipsOf, normalizeFinalContent, type FinalContent } from '../final/model';
-import { normalizeFinalGrammar } from '../ai/finalExam';
+import { ImportProblem, normalizeFinalGrammar } from '../ai/finalExam';
 import { normalizeCourseFile } from '../translate/course';
 import { importBank, loadBank, parseBankFile } from '../translate/bank';
 
@@ -46,8 +46,16 @@ const UNITS = ['题', '套'] as const;
 /** 期末听力、期末语法一条就是一套，按“套”报数 */
 const unitOf = (e: BankEntry) => (e.kind === 'final' || e.kind === 'fgram' ? '套' : '题');
 
-/** 导入一批文件（JSON 和录音混在一起也行）。返回给用户看的一句话；有不合格的会写明跳过了几条、为什么 */
-export const importBankFiles = async (files: File[]): Promise<string> => {
+export interface BankReport {
+  /** 给用户看的一句话；有不合格的会写明跳过了几条、为什么 */
+  text: string;
+  /** 每一处不合格的地方，给整理文件的人改 */
+  problems: string[];
+}
+
+/** 导入一批文件（JSON 和录音混在一起也行） */
+export const importBankFiles = async (files: File[]): Promise<BankReport> => {
+  const problems: string[] = [];
   const done: MergeResult = { added: [], updated: [], removed: [], merged: [] };
   const note = (r: MergeResult) => {
     for (const k of Object.keys(done) as (keyof MergeResult)[]) done[k] = done[k].concat(r[k]);
@@ -79,9 +87,25 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
         note(await bank.merge(c.entries));
         continue;
       }
-      // 期末听力、期末语法：内容不对的整条跳过
+      // 期末听力、期末语法：内容不对的整条跳过。AI 整理的文件常常只写题目，出题信息在这里补上
       const entries = data.entries.filter((e) => {
-        if (e?.kind === 'course') {
+        if (!e || typeof e !== 'object') {
+          skipped.题.push('格式不对');
+          return false;
+        }
+        if (!e.kind && (data.kind === 'final' || data.kind === 'fgram')) (e as BankEntry).kind = data.kind;
+        if (e.kind === 'final' || e.kind === 'fgram') {
+          e.id ||= `${e.kind === 'final' ? 'f' : 'fg'}:${e.course || ''}-${e.set}`;
+          e.t ||= Date.now();
+          e.model ||= '';
+          e.source ||= 'import';
+          e.attempts ||= [];
+          if (e.kind === 'final') {
+            e.audio ||= {};
+            e.level ||= 2;
+          }
+        }
+        if (e.kind === 'course') {
           const c = normalizeCourseFile({ entries: [e] });
           if (c.entries.length) {
             Object.assign(e, c.entries[0]);
@@ -90,7 +114,11 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
           skipCourse(1);
           return false;
         }
-        if (e?.kind !== 'final' && e?.kind !== 'fgram') return true;
+        if (e.kind !== 'final' && e.kind !== 'fgram') {
+          if (e.id && e.kind && Array.isArray(e.attempts)) return true;
+          skipped.题.push('格式不对');
+          return false;
+        }
         try {
           if (!(e.kind === 'final' ? /^f:/ : /^fg:/).test(e.id)) throw new Error('id 不对');
           if (!Number.isFinite(e.set)) throw new Error('没有套号');
@@ -98,7 +126,9 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
           else e.content = normalizeFinalGrammar(e.content);
           return true;
         } catch (x) {
-          skipped.套.push(`${Number.isFinite(e.set) ? setLabel(e.set) : e.id}：${(x as Error).message}`);
+          const label = Number.isFinite(e.set) ? setLabel(e.set) : String(e.id);
+          skipped.套.push(`${label}：${(x as Error).message}`);
+          problems.push(...(x instanceof ImportProblem ? x.problems : [(x as Error).message]).map((p) => `${label}：${p}`));
           return false;
         }
       });
@@ -145,9 +175,9 @@ export const importBankFiles = async (files: File[]): Promise<string> => {
     bank.syncImported((await loadBank()).sentences);
   }
   const skips = UNITS.filter((u) => skipped[u].length).map((u) => `跳过 ${skipped[u].length} ${u}（${skipped[u][0]}${skipped[u].length > 1 ? ' 等' : ''}）`);
-  if (!lines.length) throw new Error(skips.join('；') || (bad ? '不是题库文件' : '没有找到题库文件'));
+  if (!lines.length) throw new ImportProblem([skips.join('；') || (bad ? '不是题库文件' : '没有找到题库文件'), ...problems]);
   if (bad) skips.push(`${bad} 个文件不是题库`);
-  return [...lines, ...skips].join('；');
+  return { text: [...lines, ...skips].join('；'), problems };
 };
 
 /** 下载一个 JSON（全部题，不含录音） */

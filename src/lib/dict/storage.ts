@@ -70,7 +70,7 @@ export const loadDict = () => {
 
 // ------------------------------------------------------------------ 导入 / 删除
 
-const readFileText = async (f: File): Promise<string> => {
+export const readFileText = async (f: File): Promise<string> => {
   const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
   const gz = head[0] === 0x1f && head[1] === 0x8b;
   if (!gz) return f.text();

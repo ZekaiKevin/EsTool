@@ -592,11 +592,48 @@ const run = async () => {
   const head = await page.locator('table thead').innerText();
   assert(head.includes(cq.typeId === 'subjImperfect' ? '虚拟式过去时' : '完成') || head.includes('复合条件式') || head.includes('先过去时'), `变位表没有加出被考的时态：${head.replace(/\s+/g, ' ')}`);
 
+  log('变位 · 时间轴：点一个时间看时态，练一组句子，另一种说得通的时态也算对');
+  await page.goto(`${url}#/verb`);
+  await page.getByRole('radio', { name: '时间轴' }).click();
+  await page.waitForSelector('[data-stop="n4"]');
+  await page.locator('[data-stop="n4"]').click();
+  await page.waitForTimeout(900);
+  await shot('07d-axis');
+  await begin(page.getByRole('button', { name: /开始练习/ }).first());
+  await page.waitForSelector('#verb-answer');
+  {
+    const n = await S(() => window.__xiyu.getActiveSession().questions.length);
+    assert(n === 10, `时间轴一组应是 10 题：${n}`);
+    let other = 0;
+    for (let i = 0; i < n; i++) {
+      const q = await S((k) => window.__xiyu.getActiveSession().questions[k], i);
+      // 第 1 题故意写错；有另一种说得通的时态时写那一种
+      const ans = i === 0 ? 'nada' : q.axis.accept || q.correct;
+      if (i && q.axis.accept) other++;
+      await page.fill('#verb-answer', ans.split(' / ')[0]);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('main button:has-text("下一题"), main button:has-text("看结果")');
+      if (i === 0) {
+        await page.waitForTimeout(700);
+        await shot('07e-axis-wrong');
+      }
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(250);
+    }
+    await page.waitForURL(/#\/result\//);
+    const r = await S(() => window.__xiyu.store.sessions[0]);
+    assert(r.total === 10 && r.right === 9, `时间轴成绩不对：${r.right} / ${r.total}（写了 ${other} 次另一种时态）`);
+  }
+
   // ---------------------------------------------------------- 语法练习（模拟 AI）
   log('语法练习：配置模拟接口');
   await page.goto(`${url}#/grammar`);
   await page.getByRole('radio', { name: '专项练习' }).click();
-  await page.waitForSelector('text=开始出题');
+  await page.waitForSelector('text=未填写接口地址');
+  assert(await page.getByRole('button', { name: /开始出题/ }).first().isDisabled(), '接口没配好时不该能开始出题');
+  // 开始页上点模型那一行，直接到 AI 接口那一页
+  await page.getByRole('button', { name: /出题模型/ }).click();
+  await page.waitForSelector('[role=tab][aria-selected=true] >> text=AI 接口');
   await page.getByPlaceholder('https://api.example.com/v1').fill('https://mock.test/v1');
   await page.getByPlaceholder('例如 deepseek-flash').fill('mock-modle');
   await page.getByPlaceholder('sk-…').fill('sk-test-123');
@@ -611,7 +648,9 @@ const run = async () => {
   await page.waitForSelector('text=已读取 2 个模型');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await page.waitForSelector('text=已保存');
-  await page.waitForTimeout(300);
+  await page.goto(`${url}#/grammar`);
+  await page.waitForSelector('text=开始出题');
+  await page.waitForTimeout(500);
   await shot('09-grammar-setup');
   // 下面这些步骤测 AI 出题：出题方式固定为“AI 出题”（题库在后面单独测）
   await S(() => window.__xiyu.store.updateSettings({ grammar: { src: { mode: 'ai', scope: 'new' } }, listen: { src: { mode: 'ai', scope: 'new' } }, read: { src: { mode: 'ai', scope: 'new' } }, translate: { src: { mode: 'ai', scope: 'new' } } }));
@@ -724,9 +763,9 @@ const run = async () => {
   await page.waitForSelector('text=题库里没有期末语法');
   await page.waitForTimeout(600);
   await shot('15-final-empty');
-  await page.goto(`${url}#/settings`);
+  await page.goto(`${url}#/library`);
   const fgFile = fs.readFileSync(path.join(root, 'data/期末语法-15套.json'));
-  await page.locator('[data-testid=bank-file]').setInputFiles({ name: '期末语法-15套.json', mimeType: 'application/json', buffer: fgFile });
+  await page.locator('[data-testid=import-file]').setInputFiles({ name: '期末语法-15套.json', mimeType: 'application/json', buffer: fgFile });
   await page.waitForSelector('text=/已导入 15 套/');
   await page.goto(`${url}#/grammar`);
   await page.getByRole('radio', { name: '第 2 套' }).click();
@@ -809,13 +848,13 @@ const run = async () => {
 
   log('词库：导出再导入');
   await page.goto(`${url}#/library`);
-  await page.waitForSelector('text=导入词库');
+  await page.waitForSelector('text=选择文件夹');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /导出 默认词库/ }).click()]);
   const libPath = path.join(shots, 'lib.json');
   await dl.saveAs(libPath);
   const exported = JSON.parse(fs.readFileSync(libPath, 'utf8'));
   assert(exported.format === 'xiyu-library' && exported.version === 2 && exported.lessons.length === 16, '导出的不是新格式词库');
-  await page.locator('input[type=file]').setInputFiles(libPath);
+  await page.locator('[data-testid=import-file]').setInputFiles(libPath);
   await page.waitForSelector('dialog[open]');
   await page.locator('dialog[open] input').fill('导回来的第二册');
   await page.getByRole('button', { name: '导入', exact: true }).click();
@@ -823,7 +862,7 @@ const run = async () => {
   // 例句文件：按词 id 自动挂到对应的词库（这里和内置词库 id 一样，按文件里写的词库名区分）
   const exPath = path.join(shots, 'examples.json');
   fs.writeFileSync(exPath, JSON.stringify({ format: 'xiyu-examples', version: 1, library: '导回来的第二册', items: { '1-atareado': [{ es: 'Hoy estoy muy atareado.', cn: '我今天很忙。', w: 'atareado', sense: 0 }], '1-noviembre': [{ es: 'Mi cumpleaños es en noviembre.', cn: '我的生日在十一月。', w: 'noviembre' }] } }));
-  await page.locator('input[type=file]').setInputFiles(exPath);
+  await page.locator('[data-testid=import-file]').setInputFiles(exPath);
   await page.waitForSelector('text=/已为「导回来的第二册」导入 2 个词的 2 句例句/');
   // 导出的词库带着例句（ex），导回来的这本已经有 1,100 个词的例句；例句文件只替换了那两个词
   const exCopy = await S(() => { const st = window.__xiyu.store; const l = st.libraries.find((x) => x.name === '导回来的第二册'); return { n: st.exampleWords(l.id), a: st.examplesFor(l.id, '1-atareado')?.[0]?.es, b: st.examplesFor('default', '1-atareado')?.[0]?.es }; });
@@ -831,7 +870,7 @@ const run = async () => {
   // 易混词文件：和例句一样单独导入，挂到默认词库（词 id 两本都对得上，按文件里写的词库名）
   const cfPath = path.join(shots, 'confuse.json');
   fs.copyFileSync(path.join(root, 'data', '易混词-第二册-1100词.json'), cfPath);
-  await page.locator('input[type=file]').setInputFiles(cfPath);
+  await page.locator('[data-testid=import-file]').setInputFiles(cfPath);
   await page.waitForSelector('text=/已为「默认词库（第二册）」导入 1,100 个词的易混词/');
   await page.waitForSelector('text=/1,100 词有易混词/');
   const cf = await S(() => { const st = window.__xiyu.store; const l = st.libraries.find((x) => x.name === '导回来的第二册'); return { d: st.confusableWords('default'), copy: st.confusableWords(l.id), e: st.confusablesFor('default', '1-atareado') }; });
@@ -840,7 +879,7 @@ const run = async () => {
   // 旧格式：转换时拿不准的地方导入前先给人看
   const oldPath = path.join(shots, 'old-lib.js');
   fs.writeFileSync(oldPath, 'window.VocabRawData = `\nLECCIÓN 1\nquedarle a uno bien (mal),穿戴合适,loc.,\nbueno/a,好,adj.,\nhola,你好,interj.,\n`;\nwindow.VerbRawData = ``;\n');
-  await page.locator('input[type=file]').setInputFiles(oldPath);
+  await page.locator('[data-testid=import-file]').setInputFiles(oldPath);
   await page.waitForSelector('dialog[open] >> text=需要确认');
   await page.waitForSelector('dialog[open] >> text=quedarle a uno mal');
   await shot('14b-library-check');
@@ -887,15 +926,15 @@ const run = async () => {
   await shot('14-library');
 
   log('设置：备份导出 / 导入');
-  await page.goto(`${url}#/settings`);
-  await page.waitForSelector('text=数据与备份');
+  await page.goto(`${url}#/settings/data`);
+  await page.waitForSelector('text=导出备份');
   const [bk] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /导出备份/ }).click()]);
   const bkPath = path.join(shots, 'backup.json');
   await bk.saveAs(bkPath);
   const backup = JSON.parse(fs.readFileSync(bkPath, 'utf8'));
   assert(backup.app === 'xiyu-assistant' && backup.cards.length > 10, '备份内容不完整');
   assert(!JSON.stringify(backup).includes('sk-test-123'), '备份里不该包含 API Key');
-  await page.locator('input[type=file][accept*=json]:not([data-testid])').setInputFiles(bkPath);
+  await page.locator('[data-testid=backup-file]').setInputFiles(bkPath);
   await page.waitForSelector('text=已导入备份');
   await shot('15-settings');
 
@@ -932,11 +971,12 @@ const run = async () => {
   await page.getByRole('dialog', { name: `${hit.word} 的释义` }).waitFor();
   assert(await page.getByRole('button', { name: '导入词典' }).isVisible(), '未导入词典时应提示导入');
   await page.keyboard.press('Escape');
-  await page.goto(`${url}#/settings`);
-  await page.getByTestId('dict-file').setInputFiles([path.join(root, 'tests/fixtures/es-zh.sample.json'), path.join(root, 'tests/fixtures/es-forms.sample.json')]);
+  await page.goto(`${url}#/library`);
+  await page.getByTestId('import-file').setInputFiles([path.join(root, 'tests/fixtures/es-zh.sample.json'), path.join(root, 'tests/fixtures/es-forms.sample.json')]);
   await page.waitForSelector('text=已导入词典 11 词、变形表 5 条');
 
   log('听力语音：默认走出题的中转站，自动识别出 OpenAI chat 格式，双人对话逐句合成后拼接');
+  await page.goto(`${url}#/settings/voice`);
   await page.getByRole('radiogroup', { name: '语音接口' }).getByRole('radio', { name: '与 AI 接口相同' }).waitFor();
   await page.getByRole('button', { name: '试听对话' }).click();
   await page.waitForSelector('text=/试听成功 · OpenAI 兼容/', { timeout: 20000 });
@@ -1014,7 +1054,7 @@ const run = async () => {
   assert(/简单过去时 · 第三人称单数/.test(cardText) && /到达/.test(cardText) && /Wiktionary/.test(cardText), `查词卡内容不对：${cardText}`);
   await shot('15b-lookup');
   await page.keyboard.press('Escape');
-  assert(!(await card.isVisible().catch(() => false)), 'Esc 没关掉查词卡');
+  await card.waitFor({ state: 'detached', timeout: 1500 }).catch(() => assert(false, 'Esc 没关掉查词卡'));
 
   // ---------------------------------------------------------- 听力
   log('听力：A2 考试（并行出题 + 审题 + 合成，放音频，三种题型作答，交卷复盘）');
@@ -1090,8 +1130,8 @@ const run = async () => {
   await page.getByRole('radiogroup', { name: '卷种' }).getByRole('radio', { name: '期末' }).click();
   await page.waitForSelector('text=题库里没有期末听力');
   assert(await S(() => window.__xiyu.store.settings.listen.view) === 'final', '切到期末应记住');
-  await page.goto(`${url}#/settings`);
-  await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
+  await page.goto(`${url}#/library`);
+  await page.locator('[data-testid=import-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
   await page.waitForSelector('text=/已导入 6 套/');
   await page.goto(`${url}#/listen`);
   await page.waitForSelector('text=第 4 套');
@@ -1200,8 +1240,8 @@ const run = async () => {
       };
     });
     const p2 = await ctx2.newPage();
-    await p2.goto(`${url}#/settings`);
-    await p2.locator('[data-testid=bank-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
+    await p2.goto(`${url}#/library`);
+    await p2.locator('[data-testid=import-file]').setInputFiles({ name: 'final.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(finalFile)) });
     await p2.waitForSelector('text=/已导入 6 套/');
     const r2 = await p2.evaluate(async ([w, ogg]) => {
       const b = window.__xiyu.bank;
@@ -1225,13 +1265,13 @@ const run = async () => {
 
   // ---------------------------------------------------------- 阅读
   log('阅读：导入语料库，DELE B1 考试（真实文章 + AI 短文，配对 / 单选 / 段落还原作答，交卷复盘）');
-  await page.goto(`${url}#/settings`);
-  await page.getByTestId('corpus-file').setInputFiles(path.join(root, 'tests/fixtures/corpus.sample.json'));
-  await page.waitForSelector('#corpus-section >> text=追加导入', { timeout: 10000 });
+  await page.goto(`${url}#/library`);
+  await page.getByTestId('import-file').setInputFiles(path.join(root, 'tests/fixtures/corpus.sample.json'));
+  await page.waitForSelector('#corpus-section >> text=/4 篇/', { timeout: 10000 });
   await page.goto(`${url}#/read`);
   await page.getByRole('radio', { name: /DELE B1/ }).click();
   await page.getByRole('radio', { name: '考试' }).click();
-  await page.waitForSelector('text=/语料库 4 篇/');
+  await page.waitForSelector('text=/文章 4 篇/');
   await page.waitForTimeout(400);
   await shot('20a-read-start');
   await page.getByRole('button', { name: /开始.*阅读/ }).click();
@@ -1291,7 +1331,7 @@ const run = async () => {
   await page.getByRole('radio', { name: '模拟考试' }).click();
   await page.getByRole('radio', { name: /专四卷/ }).click();
   await page.getByRole('radiogroup', { name: '短文来源' }).getByRole('radio', { name: '真实文章' }).click();
-  await page.waitForSelector('text=/语料库 4 篇/');
+  await page.waitForSelector('text=/文章 4 篇/');
   await shot('21a-exam-corpus-start');
   await page.getByRole('button', { name: /开始一套专四卷/ }).first().click();
   await page.waitForSelector('#q-11', { timeout: 30000 });
@@ -1405,11 +1445,11 @@ const run = async () => {
         { lesson: 3, no: 2, zh: '', es: '缺中文，跳过' },
       ],
     };
-    await page.goto(`${url}#/settings`);
-    await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(courseFile)) });
+    await page.goto(`${url}#/library`);
+    await page.locator('[data-testid=import-file]').setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(courseFile)) });
     await page.waitForSelector('text=/已导入 5 题/');
     const B2 = '西班牙语阅读 第二册';
-    await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'course2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...courseFile, book: B2, entries: [{ lesson: 4, no: 1, zh: '天气很好。', es: 'Hace buen tiempo.', ref: 'book' }, { lesson: 4, no: 2, zh: '我很累。', es: 'Estoy muy cansado.', ref: 'book' }] })) });
+    await page.locator('[data-testid=import-file]').setInputFiles({ name: 'course2.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...courseFile, book: B2, entries: [{ lesson: 4, no: 1, zh: '天气很好。', es: 'Hace buen tiempo.', ref: 'book' }, { lesson: 4, no: 2, zh: '我很累。', es: 'Estoy muy cansado.', ref: 'book' }] })) });
     await page.waitForSelector('text=/已导入 2 题/');
     await page.goto(`${url}#/translate`);
     await page.getByRole('radio', { name: '课内' }).click();
@@ -1547,14 +1587,14 @@ const run = async () => {
   await page.waitForFunction(() => document.querySelector('[aria-label="播放"]')?.textContent?.includes('第 1 遍'), null, { timeout: 15000 });
   await S(() => window.__xiyu.store.updateSettings({ listen: { src: { mode: 'ai', scope: 'new' } } }));
 
-  log('设置 · 题库：导出再导入（合并，不重复）');
-  await page.goto(`${url}#/settings`);
-  await page.waitForSelector('#bank-section >> text=分布');
+  log('资料库 · 题库：导出再导入（合并，不重复）');
+  await page.goto(`${url}#/library`);
+  await page.waitForSelector('#bank-section >> text=/\\d 题/');
   const bankN = await S(() => window.__xiyu.bank.entries.size);
   const [bankDl] = await Promise.all([page.waitForEvent('download'), page.locator('#bank-section').getByRole('button', { name: '导出题库' }).click()]);
   const bankJson = JSON.parse(fs.readFileSync(await bankDl.path(), 'utf8'));
   assert(bankJson.format === 'xiyu-bank' && bankJson.entries.length === bankN, `导出题库不对：${bankJson.entries?.length} / ${bankN}`);
-  await page.locator('[data-testid=bank-file]').setInputFiles({ name: 'bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bankJson)) });
+  await page.locator('[data-testid=import-file]').setInputFiles({ name: 'bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bankJson)) });
   const bankSets = await S(() => window.__xiyu.bank.list('final').length + window.__xiyu.bank.list('fgram').length);
   await page.waitForSelector(`text=已导入 0 题，合并 ${bankN - bankSets} 题的作答记录`);
   assert((await S(() => window.__xiyu.bank.entries.size)) === bankN, '重复导入不应多出题');
@@ -1564,7 +1604,7 @@ const run = async () => {
   log('自动存档：选文件夹（用浏览器私有存储代替），自动写入备份、按月练习记录、错题本');
   // 本地打开的页面用不了浏览器私有存储，这里用内存里的假文件夹代替用户选的文件夹
   await page.addInitScript(FAKE_FOLDER);
-  await page.goto(`${url}#/settings`);
+  await page.goto(`${url}#/settings/data`);
   await page.reload();
   await page.getByRole('button', { name: '选择存档文件夹' }).click();
   await page.waitForSelector('[data-testid=auto-archive] >> text=/写入/', { timeout: 15000 });
@@ -1616,7 +1656,7 @@ const run = async () => {
   // 把 设置.json 改一项再导回去：设置恢复
   const edited = JSON.parse(await page.evaluate(() => window.__archiveRoot.files.get('设置.json')));
   edited.settings.listen.level = 'A2';
-  await page.locator('input[type=file][accept*=json]:not([data-testid])').setInputFiles({ name: '设置.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(edited)) });
+  await page.locator('[data-testid=backup-file]').setInputFiles({ name: '设置.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(edited)) });
   await page.waitForSelector('text=已导入设置');
   assert((await S(() => window.__xiyu.store.settings.listen.level)) === 'A2', '导入 设置.json 后偏好没恢复');
   log(`  存档：${arch.root.join('、')}；记录 ${arch.recNames.join('、')}`);
@@ -1629,7 +1669,7 @@ const run = async () => {
     const p3 = await ctx3.newPage();
     p3.on('pageerror', (e) => errors.push(`pageerror（恢复备份）: ${e.message}`));
     await p3.addInitScript(FAKE_FOLDER);
-    await p3.goto(`${url}#/settings`);
+    await p3.goto(`${url}#/settings/data`);
     await p3.waitForSelector('[data-testid=auto-archive]');
     await p3.evaluate((x) => { const load = (d, s) => { for (const [n, v] of s.files) d.files.set(n, v); for (const [n, c] of s.dirs) { d.getDirectoryHandle(n, { create: true }); load(d.dirs.get(n), c); } }; load(window.__archiveRoot, x); }, saved);
     const files = () => p3.evaluate(() => JSON.stringify([...window.__archiveRoot.dirs.get('备份').files, ...window.__archiveRoot.files]));
@@ -1646,6 +1686,30 @@ const run = async () => {
     await ctx3.close();
   }
 
+  log('文件拖进窗口：在哪一页都能导入，每个文件一行结果；有问题的能看全部、能复制');
+  {
+    const bad = { format: 'xiyu-bank', kind: 'fgram', entries: [{ set: 2021, course: '专四真题', content: { prep: [{ skill: 'prep', text: 'Pienso ___ ti.', gaps: [{ answer: 'en', options: ['a', 'de', 'con'] }] }], mix: [{ skill: 'nada', text: 'x ___.', gaps: [{ answer: 'a', options: ['a', 'b', 'c'] }] }] } }] };
+    await page.goto(`${url}#/`);
+    await page.waitForSelector('text=Buen');
+    const dt = await page.evaluateHandle((files) => {
+      const d = new DataTransfer();
+      for (const [n, t] of files) d.items.add(new File([t], n, { type: 'application/json' }));
+      return d;
+    }, [['坏的真题.json', JSON.stringify(bad)], ['没写完.json', '{\n"a": 1,\n"b": "他说"你好""\n}']]);
+    await page.dispatchEvent('body', 'dragenter', { dataTransfer: dt });
+    await page.waitForSelector('text=松开导入');
+    await page.dispatchEvent('body', 'drop', { dataTransfer: dt });
+    await page.waitForSelector('[data-testid=import-results] >> text=坏的真题.json');
+    assert(page.url().endsWith('#/library'), '拖进来以后应到资料库');
+    await page.waitForSelector('[data-testid=import-results] >> text=/JSON 有误（第 3 行）/');
+    await page.getByRole('button', { name: '2 处问题' }).click();
+    await page.waitForSelector('text=/综合第 1 题的考点“nada”不存在/');
+    await page.waitForTimeout(400);
+    await shot('26-import-results');
+    await page.getByRole('button', { name: '清除' }).click();
+    await page.waitForSelector('[data-testid=import-results]', { state: 'detached' });
+  }
+
   log('同时开两个标签页：后开的只提示，点“在此打开”接管');
   {
     const p4 = await ctx.newPage();
@@ -1654,7 +1718,7 @@ const run = async () => {
     await p4.getByRole('button', { name: '在此打开' }).click();
     await p4.waitForFunction(() => window.__xiyu?.store.ready);
     await page.waitForSelector('text=已在另一个标签页打开');
-    assert((await p4.evaluate(() => window.__xiyu.store.sessions.length)) === 13, '接管后数据不全');
+    assert((await p4.evaluate(() => window.__xiyu.store.sessions.length)) === 14, '接管后数据不全');
     await p4.close();
     await page.waitForFunction(() => window.__xiyu?.store.ready);
   }
@@ -1664,9 +1728,9 @@ const run = async () => {
   await page.reload();
   await page.waitForSelector('text=Buen');
   const persisted = await S(() => ({ sessions: window.__xiyu.store.sessions.length, libs: window.__xiyu.store.libraries.length }));
-  assert(persisted.sessions === 13 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
-  await page.goto(`${url}#/settings`);
-  await page.waitForSelector('#dict-section >> text=重新导入');
+  assert(persisted.sessions === 14 && persisted.libs === 3, `刷新后数据丢了：${JSON.stringify(persisted)}`);
+  await page.goto(`${url}#/library`);
+  await page.waitForSelector('#dict-section >> text=/11 词/');
   await page.waitForTimeout(600);
   await shot('16-home-after');
 

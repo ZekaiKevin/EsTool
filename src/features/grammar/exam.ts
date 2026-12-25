@@ -255,7 +255,7 @@ export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: bo
     let best: { p: Passage; failed: number[]; alt: Record<number, string>; notes: Record<number, string> } | null = null;
     const orig = opts.source === 'corpus' ? await pickOriginal(sec) : null;
     if (!alive()) return;
-    if (opts.source === 'corpus' && !orig) patchSection(si, { note: '语料库中没有合适的文章，已改用 AI 生成' });
+    if (opts.source === 'corpus' && !orig) patchSection(si, { note: '没有合适的文章，已改用 AI 生成' });
     let lastErr: unknown = null;
     let plan = passageSlots(sec.pool || {}, level, size, sec.format, history);
     /** 正在返修的那篇，以及要改的空 */

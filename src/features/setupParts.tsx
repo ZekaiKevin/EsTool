@@ -1,6 +1,7 @@
 // 设置页共用的选择部件：单选卡片、课次条、勾选标签、右侧总结栏。
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Kbd, cx, toneBg, toneText, RadioDot } from '../components/ui';
+import { navigate } from '../app/router';
+import { Button, Kbd, Notice, cx, toneBg, toneText, RadioDot } from '../components/ui';
 import { IconCheck } from '../components/icons';
 import { tone } from '../lib/db/stats';
 
@@ -52,7 +53,20 @@ export function RadioCards<T extends string>({
   );
 }
 
-/** 带勾选框的标签：选中是浅底 + 勾，不是整块涂黑。 */
+/** 接口没配好：说缺什么，按钮直接到要改的那一页。每个开始页都用这一个 */
+export const ConfigNotice = ({ error }: { error: string }) => (
+  <Notice
+    tone="warn"
+    action={
+      <Button size="sm" onClick={() => navigate(/语音/.test(error) ? '/settings/voice' : '/settings/ai')}>
+        去设置
+      </Button>
+    }
+  >
+    {error}
+  </Notice>
+);
+
 /** 设置卡片里的小标题行：标题 + 说明 + 右侧按钮 */
 export const SectionHead = ({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) => (
   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
@@ -64,6 +78,7 @@ export const SectionHead = ({ title, aside, children }: { title: string; aside?:
   </div>
 );
 
+/** 带勾选框的标签：选中是浅底 + 勾，不是整块涂黑。 */
 export const CheckChip = ({ on, onClick, children, count, title }: { on: boolean; onClick: () => void; children: ReactNode; count?: ReactNode; title?: string }) => (
   <button
     type="button"

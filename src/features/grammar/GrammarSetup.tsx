@@ -1,5 +1,5 @@
 // 专项练习：按考点练（四大类 23 个考点），难度决定触发结构的范围；错题重练 / 变式。模拟考试在 ExamStart.tsx。
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -8,12 +8,11 @@ import { validateSettings } from '../../lib/ai/client';
 import { GROUPS, SKILLS, skillName } from '../../lib/ai/skills';
 import { planSlots } from '../../lib/ai/scheduler';
 import { DEFAULT_GRAMMAR_PREFS, FORMATS, FORMAT_LABEL, type Format, type GrammarPrefs, type Item, type Level, type Plan, type Skill } from '../../lib/ai/model';
-import { Button, Card, Notice, Segmented, cx, toast, toneBg, toneText } from '../../components/ui';
+import { Button, Card, Segmented, cx, toast, toneBg, toneText } from '../../components/ui';
 import { Reveal } from '../../components/motion';
-import { IconChevronRight, IconKey, IconRefresh } from '../../components/icons';
+import { IconChevronRight, IconRefresh } from '../../components/icons';
 import { RecentSessions } from '../common';
 import { HeroChip, SummaryPanel, useEnterToStart } from '../setupParts';
-import { AiSettingsForm } from '../settings/AiSettingsForm';
 import { startGrammarRun, startReplay } from './run';
 import { mayReplace } from '../ResumeStrip';
 import { sourceOf, type SourcePref } from '../../lib/bank/model';
@@ -115,12 +114,7 @@ export const PracticeSetup = () => {
   const acc = useDerived(() => skillAccuracy(store));
   const mistakes = useDerived(() => [...store.aiMistakes.values()].sort((a, b) => b.lastWrong - a.lastWrong));
   const configErr = validateSettings(s.ai);
-  const [showConfig, setShowConfig] = useState(!!configErr);
   const set = (p: Partial<GrammarPrefs>) => store.updateSettings({ grammar: { ...g, ...p } as never });
-
-  useEffect(() => {
-    if (configErr) setShowConfig(true);
-  }, [configErr]);
 
   const level: Level = g.scope === 'EEE4' ? 4 : 8;
   const inScope = (sk: Skill) => g.scope !== 'EEE4' || sk.level === 4;
@@ -143,13 +137,13 @@ export const PracticeSetup = () => {
   const line = sourceLine(src.mode, pool, take, g.count);
   const total = src.mode === 'bank' ? take : g.count;
 
-  const disabledReason = !selected.length ? '至少选一个考点' : !g.formats.length ? '至少选一种题型' : !slots.length ? '所选考点不支持这些题型' : src.mode === 'bank' && !take ? '题库里没有符合条件的题' : '';
+  const disabledReason = !selected.length ? '至少选一个考点' : !g.formats.length ? '至少选一种题型' : !slots.length ? '所选考点不支持这些题型' : src.mode === 'bank' && !take ? '题库里没有符合条件的题' : src.mode !== 'bank' ? configErr || '' : '';
 
   const go = async (plan: Plan, title: string, subtitle: string, source?: SourcePref) => {
     // 只从题库挑时不用调 AI
     if (configErr && source?.mode !== 'bank') {
-      setShowConfig(true);
-      return toast(`AI 未配置：${configErr}`, 'bad');
+      toast(`AI 未配置：${configErr}`, 'bad');
+      return navigate('/settings/ai');
     }
     if (!(await mayReplace('grammar'))) return;
     startGrammarRun(plan, s.ai, { verify: g.verify, title, subtitle, source });
@@ -244,16 +238,6 @@ export const PracticeSetup = () => {
             );
           })}
 
-          <Reveal open={showConfig}>
-            <Card className="flex flex-col gap-5 p-6 sm:p-7">
-              <div className="flex items-center gap-2.5">
-                <IconKey />
-                <h2 className="text-[17px] font-bold">AI 接口</h2>
-              </div>
-              {configErr && <Notice tone="warn">{configErr}</Notice>}
-              <AiSettingsForm compact />
-            </Card>
-          </Reveal>
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 lg:sticky lg:top-8">
@@ -288,7 +272,7 @@ export const PracticeSetup = () => {
                 ))}
               </div>
             </div>
-            <button type="button" onClick={() => setShowConfig((v) => !v)} className="press flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/6 px-3.5 py-3 text-left">
+            <button type="button" onClick={() => navigate('/settings/ai')} className="press flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-white/6 px-3.5 py-3 text-left">
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-xs text-hero-ink-2">出题模型</span>
                 <span className="truncate font-mono text-[13px]">{s.ai.model || '未设置'}</span>

@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Button, Card, Kbd, Notice, confirmDialog } from '../../components/ui';
+import { Card, Kbd, confirmDialog } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { CheckChip, useEnterToStart } from '../setupParts';
+import { ConfigNotice, CheckChip, useEnterToStart } from '../setupParts';
 import { Pills } from '../listen/ListenStart';
 import { Spark } from '../read/ReadStart';
 import { MobileStartBar } from '../PartsCard';
@@ -124,9 +124,7 @@ export const TranslateStart = () => {
           <SourceCard value={src} onChange={(v) => set({ src: v })} line={line}  />
 
           {configErr && !running && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 
@@ -166,7 +164,7 @@ export const TranslateStart = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/library')}
             className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hero-track px-3.5 text-left text-[13px] text-hero-ink-2 hover:text-hero-ink"
           >
             <span className="flex-1">{inBank.length ? `题库 ${inBank.length} 句 · 未做 ${undone} 句` : '未导入翻译题库'}</span>

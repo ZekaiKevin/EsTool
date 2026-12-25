@@ -219,8 +219,7 @@ const LookupCard = ({ open, leaving, onClose }: { open: Open; leaving: boolean; 
 
   const goImport = () => {
     onClose();
-    navigate('/settings');
-    setTimeout(() => document.getElementById('dict-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 400);
+    navigate('/library');
   };
 
   const shownDict = !!cur?.entries.length;

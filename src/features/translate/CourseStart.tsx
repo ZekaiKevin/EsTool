@@ -1,12 +1,12 @@
-// 翻译 · 课内：课本课后的中译西（设置 → 题库 → 导入「课内翻译」文件）。
+// 翻译 · 课内：课本课后的中译西（资料库页导入「课内翻译」文件）。
 // 选课本（单选 / 多选，和单词默写的词库一样）、每本的课次范围、范围、顺序、批改方式和题量。
 import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
+import { Button, Card, Kbd, confirmDialog, cx } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { CheckChip, LessonStrip, SectionHead, useEnterToStart } from '../setupParts';
+import { ConfigNotice, CheckChip, LessonStrip, SectionHead, useEnterToStart } from '../setupParts';
 import { lessonRangeLabel } from '../vocab/build';
 import { Pills } from '../listen/ListenStart';
 import { MobileStartBar } from '../PartsCard';
@@ -187,7 +187,7 @@ export const CourseStart = () => {
       <Card className="intro flex flex-col items-start gap-3 p-6">
         <h2 className="text-lg font-bold">题库里没有课内翻译</h2>
         <p className="text-sm text-ink-2">导入课本课后翻译的题库文件</p>
-        <Button onClick={() => navigate('/settings')}>去导入</Button>
+        <Button onClick={() => navigate('/library')}>去导入</Button>
       </Card>
     );
   }
@@ -297,9 +297,7 @@ export const CourseStart = () => {
         </Card>
 
         {aiErr && !running && (
-          <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-            {aiErr}
-          </Notice>
+          <ConfigNotice error={aiErr} />
         )}
       </div>
 

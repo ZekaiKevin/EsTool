@@ -9,7 +9,7 @@ import { IconEye, IconEyeOff } from './eye';
 
 const inputCls = 'min-h-11 w-full rounded-[10px] border border-line-strong bg-bg px-3.5 text-[15px] text-ink outline-none focus:border-accent';
 
-export const AiSettingsForm = ({ compact }: { compact?: boolean }) => {
+export const AiSettingsForm = () => {
   const s = useSettings();
   const ai = s.ai;
   const [draft, setDraft] = useState<AiSettings>(ai);

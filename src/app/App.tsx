@@ -27,7 +27,8 @@ import { TranslateQuiz } from '../features/translate/TranslateQuiz';
 import { MistakeBook } from '../features/mistakes/MistakeBook';
 import { BankPage } from '../features/bank/BankPage';
 import { RedoPage } from '../features/mistakes/RedoPage';
-import { LibraryManager } from '../features/library/LibraryManager';
+import { LibraryPage } from '../features/library/LibraryPage';
+import { DropLayer } from '../features/library/importer';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { LookupLayer } from '../features/dict/LookupLayer';
 
@@ -55,8 +56,8 @@ const Page = ({ route }: { route: string }) => {
   if (route === '/bank') return <BankPage />;
   if (route === '/mistakes') return <MistakeBook />;
   if (route === '/mistakes/redo') return <RedoPage />;
-  if (route === '/library') return <LibraryManager />;
-  if (route === '/settings') return <SettingsPage />;
+  if (route === '/library') return <LibraryPage />;
+  if (route === '/settings' || route.startsWith('/settings/')) return <SettingsPage />;
   return <Home />;
 };
 
@@ -100,6 +101,7 @@ const Main = () => {
     <>
       {focus ? <Page route={route} /> : <Shell route={route}><Page route={route} /></Shell>}
       <LookupLayer route={route} />
+      <DropLayer enabled={!focus} />
       <StorageBanner />
     </>
   );

@@ -33,11 +33,11 @@ test('课内翻译文件：必填项缺了跳过；alt 可以是字符串；ref 
 });
 
 test('课内翻译：导入进题库；再导入时句子以文件为准，作答记录保留', async () => {
-  const msg = await importBankFiles([new File([JSON.stringify(file([{ lesson: 3, no: 1, zh: '原句', es: 'Original.', ref: 'book' }]))], 'course.json')]);
+  const { text: msg } = await importBankFiles([new File([JSON.stringify(file([{ lesson: 3, no: 1, zh: '原句', es: 'Original.', ref: 'book' }]))], 'course.json')]);
   assert.match(msg, /已导入 1 题/);
   const id = courseId(BOOK, 3, 1);
   bank.record(id, { t: 1, right: 0, total: 1, score: 3 });
-  const fixed = () => importBankFiles([new File([JSON.stringify(file([{ lesson: 3, no: 1, zh: '原句', es: 'Corregido.', ref: 'book', note: '改过' }]))], 'course.json')]);
+  const fixed = async () => (await importBankFiles([new File([JSON.stringify(file([{ lesson: 3, no: 1, zh: '原句', es: 'Corregido.', ref: 'book', note: '改过' }]))], 'course.json')])).text;
   assert.equal(await fixed(), '已导入 0 题，更新 1 题');
   assert.equal(await fixed(), '已导入 0 题，合并 1 题的作答记录');
   const e = bank.get(id) as CourseEntry;

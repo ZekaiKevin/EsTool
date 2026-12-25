@@ -1,5 +1,5 @@
 // 语法 · 期末模拟：选套（课程期末单选，介词 + 综合），不需要 AI；右侧这一套的往次成绩和开始按钮。
-// 题目从题库来（设置 → 题库 → 导入「期末语法」文件）。
+// 题目从题库来（资料库页导入「期末语法」文件）。
 import { useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
@@ -60,7 +60,7 @@ export const FinalGrammarStart = () => {
       <Card className="intro flex flex-col items-start gap-3 p-6">
         <h2 className="text-lg font-bold">题库里没有期末语法</h2>
         <p className="text-sm text-ink-2">导入「期末语法-15套.json」</p>
-        <Button onClick={() => navigate('/settings')}>去导入</Button>
+        <Button onClick={() => navigate('/library')}>去导入</Button>
       </Card>
     );
   }

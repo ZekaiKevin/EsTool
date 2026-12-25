@@ -6,9 +6,9 @@ import { store } from '../../lib/db/store';
 import { PAPERS, paperTotal, type ReadPaper } from '../../lib/read/model';
 import { corpusNow, corpusStats, corpusStore, loadCorpus } from '../../lib/read/corpus';
 import { readScore } from '../../lib/read/grade';
-import { Button, Card, Kbd, Notice, confirmDialog, cx, RadioDot } from '../../components/ui';
+import { Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { PageHeader } from '../common';
 import { Pills } from '../listen/ListenStart';
 import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
@@ -174,9 +174,7 @@ export const ReadStart = () => {
           <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line}  />
 
           {configErr && !ongoing && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 
@@ -221,10 +219,10 @@ export const ReadStart = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/library')}
             className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hero-track px-3.5 text-left text-[13px] text-hero-ink-2 hover:text-hero-ink"
           >
-            <span className="flex-1">{stats?.total ? `语料库 ${stats.total} 篇` : '未导入语料库'}</span>
+            <span className="flex-1">{stats?.total ? `文章 ${stats.total} 篇` : '未导入文章'}</span>
             <IconChevronRight size={15} />
           </button>
           <button

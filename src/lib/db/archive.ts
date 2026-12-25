@@ -6,7 +6,7 @@
 //   设置.json                            设置和各模块偏好（AI 接口地址和模型、主题、各页的选择……），可用“导入备份”恢复
 //   听力录音/<日期 时间 DELE 级别>/        最近 5 套听力的录音（每段一个 .ogg，Opus 32 kbps；编码不了就存 .wav）和 录音稿.md
 //                                        每套只写一次（记在存档自己的小库里），之后浏览器里的录音被清掉也不影响存档
-//   题库/语法.json 听力.json 阅读.json 翻译.json   题库（出过的所有题和每次作答，不进每天的备份），可在设置 → 题库里导入；
+//   题库/语法.json 听力.json 阅读.json 翻译.json   题库（出过的所有题和每次作答，不进每天的备份），可在资料库页导入；
 //                                        文件里有本机没有的题时同样先改名留着
 //   题库/录音/<条目>/<段>.ogg               题库里听力题的录音（每段写一次）
 // API Key 默认不写进存档（文件夹同步到网盘时会跟着上传）；打开“存档里包含 API Key”才写。
@@ -705,7 +705,7 @@ const restoreBank = async (root: DirHandle): Promise<string> => {
   await add(dir, '题库', 2);
   if (!files.length) return '';
   await bank.load();
-  return importBankFiles(files);
+  return (await importBankFiles(files)).text;
 };
 
 /**

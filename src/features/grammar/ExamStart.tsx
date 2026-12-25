@@ -1,5 +1,5 @@
 // 模拟考试 · 选卷：只选专四卷 / 专八卷，卷面结构固定；右侧是往次成绩和开始按钮。
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -7,12 +7,11 @@ import { validateSettings } from '../../lib/ai/client';
 import { PAPERS, ROMAN, paperTotals, passageSizes, type PaperId } from '../../lib/ai/exam';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
-import { Card, Kbd, Notice, confirmDialog, cx, toast, RadioDot } from '../../components/ui';
-import { Reveal, SmoothHeight } from '../../components/motion';
-import { IconChevronRight, IconKey } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
+import { Card, Kbd, confirmDialog, cx, toast, RadioDot } from '../../components/ui';
+import { SmoothHeight } from '../../components/motion';
+import { IconChevronRight } from '../../components/icons';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { MobileStartBar } from '../PartsCard';
-import { AiSettingsForm } from '../settings/AiSettingsForm';
 import { prefsOf } from './GrammarSetup';
 import { clearExam, examHistory, startExam, useExam } from './exam';
 import { Pills } from '../listen/ListenStart';
@@ -47,7 +46,6 @@ export const ExamStart = () => {
   const aside = useRef<HTMLElement>(null);
   const history = useDerived(() => examHistory(paper), [paper]);
   const configErr = validateSettings(s.ai);
-  const [showConfig, setShowConfig] = useState(false);
   const setPaper = (p: PaperId) => store.updateSettings({ grammar: { ...g, paper: p } as never });
   useSyncExternalStore(corpusStore.subscribe, corpusStore.version);
   useEffect(() => {
@@ -84,14 +82,12 @@ export const ExamStart = () => {
 
   const ongoing = running && running.paper === paper ? running : null;
   const answered = ongoing ? Object.values(ongoing.answers).filter((v) => v.trim()).length : 0;
+  const needConfig = !ongoing && !!configErr && src.mode !== 'bank';
 
   const start = async () => {
     if (ongoing) return navigate('/grammar/exam');
+    if (needConfig) return;
     if (src.mode === 'bank' && !take) return toast('题库里没有符合条件的题', 'bad');
-    if (configErr && src.mode !== 'bank') {
-      setShowConfig(true);
-      return toast(`AI 未配置：${configErr}`, 'bad');
-    }
     if (running && Object.values(running.answers).some((v) => v.trim()) && !(await confirmDialog({ title: `放弃未完成的${PAPERS[running.paper].name}？`, confirmText: '放弃' }))) return;
     startExam(paper, s.ai, { verify: g.verify, source: useCorpus ? 'corpus' : 'ai', bank: src });
     navigate('/grammar/exam');
@@ -99,14 +95,11 @@ export const ExamStart = () => {
   const restart = async () => {
     if (answered && !(await confirmDialog({ title: '重新生成试卷？', body: `已答的 ${answered} 题不会保存。`, confirmText: '重新生成' }))) return;
     clearExam();
-    if (configErr && src.mode !== 'bank') {
-      setShowConfig(true);
-      return toast(`AI 未配置：${configErr}`, 'bad');
-    }
+    if (configErr && src.mode !== 'bank') return;
     startExam(paper, s.ai, { verify: g.verify, source: useCorpus ? 'corpus' : 'ai', bank: src });
     navigate('/grammar/exam');
   };
-  useEnterToStart(() => void start(), true);
+  useEnterToStart(() => void start(), !needConfig);
 
   const max = totals.points ?? totals.count;
   const scoreOf = (x: (typeof history)[number]) => x.exam!.score;
@@ -205,25 +198,16 @@ export const ExamStart = () => {
               { value: 'corpus', label: '真实文章' },
             ]}
             onChange={(v) => {
-              if (v === 'corpus' && !corpusN) return toast('语料库为空（设置 → 阅读语料库）', 'bad');
+              if (v === 'corpus' && !corpusN) return toast('还没有导入文章', 'bad');
               store.updateSettings({ grammar: { ...g, passageSource: v } as never });
             }}
           />
-          {useCorpus && <span className="text-[13px] text-ink-3">语料库 {corpusN} 篇</span>}
+          {useCorpus && <span className="text-[13px] text-ink-3">文章 {corpusN} 篇</span>}
         </Card>
 
         <SourceCard value={src} onChange={(v) => store.updateSettings({ grammar: { ...g, src: v } as never })} line={line}  />
 
-        <Reveal open={showConfig}>
-          <Card className="flex flex-col gap-5 p-6 sm:p-7">
-            <div className="flex items-center gap-2.5">
-              <IconKey />
-              <h2 className="text-[17px] font-bold">AI 接口</h2>
-            </div>
-            {configErr && <Notice tone="warn">{configErr}</Notice>}
-            <AiSettingsForm compact />
-          </Card>
-        </Reveal>
+        {needConfig && <ConfigNotice error={configErr} />}
       </div>
 
       <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
@@ -265,7 +249,12 @@ export const ExamStart = () => {
             ))}
           </ul>
         )}
-        <button type="button" onClick={() => void start()} className="press flex min-h-[54px] cursor-pointer items-center justify-center gap-2.5 rounded-[14px] bg-hero-ink text-base font-bold text-hero hover:opacity-90">
+        <button
+          type="button"
+          disabled={needConfig}
+          onClick={() => void start()}
+          className="press flex min-h-[54px] cursor-pointer items-center justify-center gap-2.5 rounded-[14px] bg-hero-ink text-base font-bold text-hero hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {ongoing ? `继续作答 · 已答 ${answered}` : `开始一套${spec.name}`}
           <Kbd tone="inverse">Enter</Kbd>
         </button>

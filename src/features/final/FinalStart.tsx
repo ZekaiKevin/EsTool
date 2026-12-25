@@ -1,13 +1,13 @@
 // 听力 · 期末（听力页里的一个分页）：选套（6 张卡）、卷面（整套 / 选部分）、方式（考试 / 练习）；右侧这一套的往次成绩和开始按钮。
-// 题目从题库来（设置 → 题库 → 导入期末听力文件）；录音第一次做时合成，存回题库。
+// 题目从题库来（资料库页导入期末听力文件）；录音第一次做时合成，存回题库。
 import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Button, Card, Kbd, Notice, confirmDialog, cx, RadioDot } from '../../components/ui';
+import { Button, Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { MobileStartBar, PartsCard, type Scope } from '../PartsCard';
-import { useEnterToStart } from '../setupParts';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { Pills } from '../listen/ListenStart';
 import { useBank } from '../bank/SourceCard';
 import { PARTS, formOf, pointsOf, type FinalMode, type FinalPart } from '../../lib/final/model';
@@ -78,7 +78,7 @@ export const FinalStart = () => {
       <Card className="intro flex flex-col items-start gap-3 p-6">
         <h2 className="text-lg font-bold">题库里没有期末听力</h2>
         <p className="text-sm text-ink-2">导入「期末听力-6套.json」</p>
-        <Button onClick={() => navigate('/settings')}>去导入</Button>
+        <Button onClick={() => navigate('/library')}>去导入</Button>
       </Card>
     );
   }
@@ -165,9 +165,7 @@ export const FinalStart = () => {
           </Card>
 
           {configErr && !ongoing && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 

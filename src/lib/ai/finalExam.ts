@@ -1,4 +1,4 @@
-// 期末语法单选：题目从题库来（设置 → 题库 → 导入「期末语法」文件，kind = fgram，一套一条）。
+// 期末语法单选：题目从题库来（资料库 → 导入「期末语法」文件，kind = fgram，一套一条）。
 //   每套 = 介词 + 综合，全是单选；真题卷有三选一，也有只考一部分的。题目顺序固定，选项每次开卷重新打乱。
 import { countBlanks, normalizeItem } from './item';
 import { skillById } from './skills';
@@ -11,6 +11,13 @@ const PARTS = [
   ['mix', '综合'],
 ] as const;
 const MIN_OPTIONS = 3;
+
+/** 一套里所有不合格的地方：提示只说第一处，“复制问题”给全部 */
+export class ImportProblem extends Error {
+  constructor(readonly problems: string[]) {
+    super(problems[0]);
+  }
+}
 
 /** 这道题哪里不合格：写给整理题库文件的人看 */
 const problemOf = (x: unknown): string => {
@@ -32,22 +39,22 @@ const problemOf = (x: unknown): string => {
 export const normalizeFinalGrammar = (raw: unknown): FinalGrammarContent => {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out: FinalGrammarContent = { prep: [], mix: [] };
+  const problems: string[] = [];
+  const seen = new Set<string>();
   for (const [part, name] of PARTS) {
     const list = r[part];
-    out[part] = (Array.isArray(list) ? list : []).map((x, i) => {
+    (Array.isArray(list) ? list : []).forEach((x, i) => {
       const skill = String((x as { skill?: unknown })?.skill || '');
-      if (!skillById(skill)) throw new Error(`${name}第 ${i + 1} 题的考点“${skill}”不存在`);
+      if (!skillById(skill)) return problems.push(`${name}第 ${i + 1} 题的考点“${skill}”不存在`);
       const it = normalizeItem(x, { skill, format: 'choice' }, 4, MIN_OPTIONS);
-      if (!it) throw new Error(`${name}第 ${i + 1} 题${problemOf(x)}`);
-      return { ...it, verified: true };
+      if (!it) return problems.push(`${name}第 ${i + 1} 题${problemOf(x)}`);
+      if (seen.has(it.id)) return problems.push(`题目重复：${it.text}`);
+      seen.add(it.id);
+      out[part].push({ ...it, verified: true });
     });
   }
-  if (!out.prep.length && !out.mix.length) throw new Error('没有题目');
-  const seen = new Set<string>();
-  for (const it of [...out.prep, ...out.mix]) {
-    if (seen.has(it.id)) throw new Error(`题目重复：${it.text}`);
-    seen.add(it.id);
-  }
+  if (!problems.length && !out.prep.length && !out.mix.length) problems.push('没有题目');
+  if (problems.length) throw new ImportProblem(problems);
   return out;
 };
 

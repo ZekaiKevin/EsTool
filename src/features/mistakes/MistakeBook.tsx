@@ -316,7 +316,7 @@ export const MistakeBook = () => {
     const err = validateSettings(s.ai);
     if (err) {
       toast(`AI 未配置：${err}`, 'bad');
-      navigate('/grammar');
+      navigate('/settings/ai');
       return;
     }
     if (!(await mayReplace('grammar'))) return;

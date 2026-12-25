@@ -4,10 +4,10 @@ import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { LEVELS, TASKS, totalQuestions, type ListenLevel } from '../../lib/listen/model';
-import { Button, Card, Kbd, Notice, confirmDialog, cx, Segmented, RadioDot } from '../../components/ui';
+import { Card, Kbd, confirmDialog, cx, Segmented, RadioDot } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconChevronRight } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
 import { answeredCount, discardListen, listenConfigError, listenSessions, loadListen, planListen, startListen, useListen } from './run';
 import { sourceOf } from '../../lib/bank/model';
@@ -172,9 +172,7 @@ export const ListenStart = () => {
           <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line}  />
 
           {configErr && !ongoing && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 
