@@ -7,7 +7,7 @@ import { store } from '../../lib/db/store';
 import { DIR_LABEL, PASS, passes, type TransItem } from '../../lib/translate/model';
 import { diffTokens } from '../../lib/translate/diff';
 import { setLookupBlocked } from '../dict/LookupLayer';
-import { QuizFrame, QuizProgress, Counter, judgeTransition, useQuizKeys, type Seg } from '../quiz/parts';
+import { AccentKeys, Hint, QuizFrame, QuizProgress, Counter, judgeTransition, useQuizKeys, type Seg } from '../quiz/parts';
 import { SourceLine } from '../read/parts';
 import { finishTrans, flagTrans, gotoTrans, gradeTrans, loadTrans, overrideTrans, revealTrans, selfGrade, setTransAnimator, setTransAnswer, skipTrans, startTranslate, useTrans, type TRunItem } from './run';
 import { courseTitle } from '../../lib/translate/course';
@@ -156,10 +156,17 @@ export const TranslateQuiz = () => {
     const id = await finishTrans();
     navigate(id ? `/result/${id}` : '/translate', { replace: true });
   };
+  /** 自己对照：判完直接下一句，不用再按一次 */
+  const judgeSelf = async (ok: boolean) => {
+    selfGrade(i, ok);
+    if (!last) return withTransition(() => gotoTrans(i + 1), 'card');
+    const id = await finishTrans();
+    navigate(id ? `/result/${id}` : '/translate', { replace: true });
+  };
   useQuizKeys({
     enter: () => void next(),
     digit: (n) => {
-      if (revealing && (n === 1 || n === 2)) selfGrade(i, n === 2);
+      if (revealing && (n === 1 || n === 2)) void judgeSelf(n === 2);
     },
   });
   const submit = () => (self ? revealTrans(i) : void gradeTrans(i));
@@ -174,9 +181,10 @@ export const TranslateQuiz = () => {
     navigate(id ? `/result/${id}` : '/translate', { replace: true });
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    // 回车提交，和别的练习一样；Shift + 回车换行。中文输入法选字时的回车不算
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      submit();
+      if (!e.repeat && it?.state !== 'grading' && (self || it?.answer.trim())) submit();
       return;
     }
     if (zhes) {
@@ -205,10 +213,8 @@ export const TranslateQuiz = () => {
       }
       hints={
         <>
-          <span>Ctrl / ⌘ + Enter {self ? '对照' : '提交'}</span>
-          {self && <span>1 没记住 · 2 记住了</span>}
-          <span>Enter 下一句</span>
-          {zhes && <span>a' → á · n' → ñ</span>}
+          <Hint k="Shift Enter">换行</Hint>
+          {zhes && <Hint k="a' n'">á ñ</Hint>}
         </>
       }
     >
@@ -292,8 +298,9 @@ export const TranslateQuiz = () => {
                 )}
               />
               {it.state === 'error' && <Notice tone="bad">{it.error || '批改失败'}</Notice>}
+              {zhes && <AccentKeys />}
               <div className="flex flex-wrap items-center gap-2.5">
-                <Button variant="primary" disabled={(!self && !it.answer.trim()) || it.state === 'grading'} onClick={submit}>
+                <Button variant="primary" kbd="Enter" disabled={(!self && !it.answer.trim()) || it.state === 'grading'} onClick={submit}>
                   {self ? '对照' : it.state === 'grading' ? '批改中…' : it.state === 'error' ? '重新批改' : '提交'}
                 </Button>
                 <Button variant="ghost" disabled={it.state === 'grading'} onClick={() => skipTrans(i)}>
@@ -323,10 +330,10 @@ export const TranslateQuiz = () => {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2.5 border-t border-line pt-4">
-                <Button variant="secondary" kbd="1" onClick={() => selfGrade(i, false)}>
+                <Button variant="secondary" kbd="1" onClick={() => void judgeSelf(false)}>
                   没记住
                 </Button>
-                <Button variant="primary" kbd="2" onClick={() => selfGrade(i, true)}>
+                <Button variant="primary" kbd="2" onClick={() => void judgeSelf(true)}>
                   记住了
                 </Button>
               </div>

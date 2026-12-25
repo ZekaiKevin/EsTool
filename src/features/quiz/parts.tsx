@@ -133,7 +133,15 @@ export const QuizFrame = ({
 };
 
 /** 舞台上半部分：高度算到答题线为止，题目贴着底边（离线 36px） */
-export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9 short:pt-3 short:pb-3">{children}</div>;
+export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9 low:pt-3 low:pb-5 short:pt-3 short:pb-3">{children}</div>;
+
+/** 判定后的一行：下一题 + 朗读、改判、移出。小笔记本上并成一行，下一题固定在右边 */
+export const JudgedActions = ({ next, children }: { next: ReactNode; children: ReactNode }) => (
+  <div className="flex w-full max-w-[680px] flex-col items-center gap-5 low:flex-row-reverse low:gap-2">
+    {next}
+    <div className="flex flex-wrap justify-center gap-1.5 low:mr-auto">{children}</div>
+  </div>
+);
 
 export const Hint = ({ k, children }: { k: string; children: ReactNode }) => (
   <span className="flex items-center gap-1.5">
@@ -146,108 +154,51 @@ export interface AnswerInputHandle {
   focus: () => void;
 }
 
-export const AnswerInput = forwardRef<
-  AnswerInputHandle,
-  {
-    id: string;
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
-    readOnly?: boolean;
-    placeholder?: string;
-    spanish?: boolean;
-    tone?: 'accent' | 'ok' | 'warn' | 'bad';
-    shake?: boolean;
-    size?: 'lg' | 'md';
-    autoFocusKey?: unknown;
-  }
->(({ id, label, value, onChange, onKeyDown, readOnly, placeholder, spanish = true, tone = 'accent', shake, size = 'lg', autoFocusKey }, ref) => {
-  const input = useRef<HTMLInputElement>(null);
-  const accent = useRef(new AccentInput(() => store.settings.accentDoubleTap));
-  useImperativeHandle(ref, () => ({ focus: () => input.current?.focus({ preventScroll: true }) }));
-  useEffect(() => {
-    const t = setTimeout(() => input.current?.focus({ preventScroll: true }), 80);
-    return () => clearTimeout(t);
-  }, [autoFocusKey]);
+type TextBox = HTMLInputElement | HTMLTextAreaElement;
+const spanishBox = (x: unknown): x is TextBox => (x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement) && x.lang === 'es' && !x.readOnly && x.isConnected;
 
+/** á é í ó ú ü ñ：插到正在写的（或刚才写的）那个西语输入框里。默写、填空、改错、篇章、翻译共用 */
+export const AccentKeys = ({ className, style }: { className?: string; style?: CSSProperties }) => {
+  const last = useRef<TextBox | null>(null);
+  useEffect(() => {
+    const on = () => {
+      if (spanishBox(document.activeElement)) last.current = document.activeElement;
+    };
+    on();
+    document.addEventListener('focusin', on);
+    return () => document.removeEventListener('focusin', on);
+  }, []);
   const insert = (ch: string) => {
-    const el = input.current;
-    if (!el || readOnly) return;
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    const next = value.slice(0, start) + ch + value.slice(end);
-    onChange(next);
+    const el = spanishBox(document.activeElement) ? document.activeElement : last.current;
+    if (!spanishBox(el)) return;
+    const at = el.selectionStart ?? el.value.length;
+    const next = el.value.slice(0, at) + ch + el.value.slice(el.selectionEnd ?? at);
+    // 走一遍原生的输入事件，各个输入框自己的 onChange 照常处理
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, next);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
     requestAnimationFrame(() => {
       el.focus({ preventScroll: true });
-      el.setSelectionRange(start + ch.length, start + ch.length);
+      el.setSelectionRange(at + ch.length, at + ch.length);
     });
   };
-
-  // 作答中：蓝色下划线；答对：灰线上从左到右画出一条绿线；答错 / 只差重音：立即变色 + 摇一下
-  const line = { accent: 'border-accent', ok: 'border-line-strong', warn: 'border-warn', bad: 'border-bad' }[tone];
   return (
-    <div className="flex flex-col gap-3.5">
-      <label htmlFor={id} className="text-[13px] text-ink-3">
-        {label}
-      </label>
-      <div className="relative">
-      <input
-        ref={input}
-        id={id}
-        type="text"
-        lang={spanish ? 'es' : 'zh-CN'}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        enterKeyHint="go"
-        readOnly={readOnly}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(spanish ? accent.current.transform(e.target.value) : e.target.value)}
-        onKeyDown={(e) => {
-          if (spanish && !readOnly) {
-            const restored = accent.current.keyDown(e.key, e.ctrlKey || e.metaKey || e.altKey, value);
-            if (restored !== null) {
-              e.preventDefault();
-              onChange(restored);
-              return;
-            }
-          }
-          onKeyDown?.(e);
-        }}
-        className={cx(
-          'w-full border-0 border-b-2 bg-transparent px-1 py-3 font-semibold tracking-[-0.01em] text-ink outline-none transition-colors duration-(--dur-tap)',
-          spanish ? 'font-display' : 'font-sans',
-          size === 'lg' ? 'text-[32px] sm:text-[40px]' : 'text-2xl',
-          line,
-          shake && 'animate-shake',
-        )}
-      />
-      {tone === 'ok' && <span aria-hidden className="draw absolute inset-x-0 bottom-0 h-0.5 bg-ok" />}
-      </div>
-      {spanish && (
-        <div role="group" aria-label="插入西语字母" className="flex flex-wrap gap-1.5">
-          {SPECIAL_CHARS.map((ch) => (
-            <button
-              key={ch}
-              type="button"
-              tabIndex={-1}
-              disabled={readOnly}
-              aria-label={`插入 ${ch}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insert(ch)}
-              className="press h-11 min-w-11 cursor-pointer rounded-[10px] border border-line bg-surface font-display text-lg font-semibold text-ink hover:border-ink-3 disabled:opacity-40"
-            >
-              {ch}
-            </button>
-          ))}
-        </div>
-      )}
+    <div role="group" aria-label="插入西语字母" style={style} className={cx('flex flex-wrap items-center gap-1.5', className)}>
+      {SPECIAL_CHARS.map((ch) => (
+        <button
+          key={ch}
+          type="button"
+          tabIndex={-1}
+          aria-label={`插入 ${ch}`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => insert(ch)}
+          className="press size-10 cursor-pointer rounded-[10px] border border-line bg-surface font-display text-[17px] font-semibold text-ink-2 hover:border-ink-3 hover:text-ink"
+        >
+          {ch}
+        </button>
+      ))}
     </div>
   );
-});
+};
 
 /**
  * 判定转场：答题线上的字原地变化。
@@ -302,18 +253,6 @@ export const AnswerLine = forwardRef<
     return () => clearTimeout(t);
   }, [vtKey]);
 
-  const insert = (ch: string) => {
-    const el = input.current;
-    if (!el || !asking) return;
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    onChange(value.slice(0, start) + ch + value.slice(end));
-    requestAnimationFrame(() => {
-      el.focus({ preventScroll: true });
-      el.setSelectionRange(start + ch.length, start + ch.length);
-    });
-  };
-
   const swap = mode === 'wrong' || (!spanish && mode === 'accent');
   const ok = verdict === 'right' || verdict === 'override';
   const tone = asking ? 'bg-accent' : ok ? 'bg-ok' : verdict === 'accent' ? 'bg-warn' : 'bg-bad';
@@ -362,12 +301,12 @@ export const AnswerLine = forwardRef<
         {!asking &&
           (swap ? (
             <span lang={spanish ? 'es' : 'zh-CN'} style={{ viewTransitionName: answerName, viewTransitionClass: 'answer' } as CSSProperties} className={cx('max-w-full text-center leading-tight text-balance', face(correct))}>
-              {spanish ? <DiffWord correct={correct} user={user} mode="wrong" delay={0.55} bare /> : correct}
+              {spanish ? <DiffWord correct={correct} user={user} mode={ok ? 'right' : 'wrong'} delay={0.55} bare /> : correct}
             </span>
           ) : (
             <span className="relative inline-flex max-w-full">
               <span lang={spanish ? 'es' : 'zh-CN'} style={{ viewTransitionName: typedName, viewTransitionClass: 'typed' } as CSSProperties} className={cx('max-w-full text-center leading-tight text-balance', face(user), ok && 'text-ok')}>
-                {spanish && mode === 'accent' ? <DiffWord correct={correct} user={user} mode="accent" bare /> : user}
+                {spanish && mode === 'accent' && !ok ? <DiffWord correct={correct} user={user} mode="accent" bare /> : user}
               </span>
               {/* 答对：词尾画出一个对勾（挂在字的右边，不挤动字的位置） */}
               {verdict === 'right' && (
@@ -388,23 +327,7 @@ export const AnswerLine = forwardRef<
         {asking ? (
           <>
           {tip && <span className="fade-up w-full text-center font-semibold text-warn">{tip}</span>}
-          {spanish && (
-            <div role="group" aria-label="插入西语字母" style={{ viewTransitionName: 'keys' }} className="flex flex-wrap items-center justify-center gap-1.5">
-              {SPECIAL_CHARS.map((ch) => (
-                <button
-                  key={ch}
-                  type="button"
-                  tabIndex={-1}
-                  aria-label={`插入 ${ch}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insert(ch)}
-                  className="press size-10 cursor-pointer rounded-[10px] border border-line bg-surface font-display text-[17px] font-semibold text-ink-2 hover:border-ink-3 hover:text-ink"
-                >
-                  {ch}
-                </button>
-              ))}
-            </div>
-          )}
+          {spanish && <AccentKeys style={{ viewTransitionName: 'keys' }} className="justify-center" />}
           </>
         ) : (
           <div style={{ viewTransitionName: 'vd' }} className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
@@ -430,11 +353,16 @@ export const AnswerLine = forwardRef<
       </section>
       {asking && (
         <div style={{ viewTransitionName: 'ask' }} className="mt-1 flex min-h-10 items-center justify-center gap-1">
-          {value.trim() && (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onSubmit} className="press min-h-10 cursor-pointer rounded-lg px-3 font-mono text-xs text-ink-3 hover:bg-surface-2 hover:text-ink">
-              Enter 提交
-            </button>
-          )}
+          {/* 没写时留着位置、变灰：开始打字时“不会”不会被挤走 */}
+          <button
+            type="button"
+            disabled={!value.trim()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onSubmit}
+            className="press flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-[13px] text-ink-3 enabled:hover:bg-surface-2 enabled:hover:text-ink disabled:cursor-default disabled:opacity-45"
+          >
+            提交 <Kbd>Enter</Kbd>
+          </button>
           {onGiveUp && (
             <button type="button" onClick={onGiveUp} className="press min-h-10 cursor-pointer rounded-lg px-3 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-ink">
               不会

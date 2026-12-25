@@ -138,7 +138,7 @@ export function Segmented<T extends string | number>({
             title={o.hint}
             onClick={() => onChange(o.value)}
             className={cx(
-              'press cursor-pointer rounded-[9px] font-medium',
+              'press cursor-pointer rounded-[9px] font-medium whitespace-nowrap',
               size === 'sm' ? 'min-h-9 text-[13px]' : 'min-h-10 text-sm',
               fill ? 'flex items-center justify-center gap-0.5 px-1 sm:gap-1.5 sm:px-3.5' : size === 'sm' ? 'px-3' : 'px-3.5',
               on ? 'text-ink' : 'text-ink-3 hover:text-ink',
@@ -146,7 +146,7 @@ export function Segmented<T extends string | number>({
             )}
           >
             {o.label}
-            {o.count !== undefined && <span className={cx('tabular font-mono font-semibold', fill ? '-mt-2 text-[10px] sm:mt-0 sm:text-xs' : 'ml-1.5 text-xs', on ? 'text-accent' : 'text-ink-3')}>{o.count}</span>}
+            {o.count !== undefined && <span className={cx('tabular font-mono font-semibold', fill ? '-mt-2 text-[10px] sm:mt-0 sm:text-xs' : 'ml-1.5 text-xs', fill && !on && 'max-[389px]:hidden', on ? 'text-accent' : 'text-ink-3')}>{o.count}</span>}
           </button>
         );
       })}
@@ -365,6 +365,39 @@ export const ToneDot = ({ tone }: { tone: 'good' | 'ok' | 'weak' | 'none' }) => 
 
 export const toneText = (tone: 'good' | 'ok' | 'weak' | 'none') => ({ good: 'text-ok', ok: 'text-accent', weak: 'text-bad', none: 'text-ink-3' })[tone];
 export const toneBg = (tone: 'good' | 'ok' | 'weak' | 'none') => ({ good: 'bg-ok', ok: 'bg-accent', weak: 'bg-bad', none: 'bg-line-strong' })[tone];
+
+/** 从屏幕底部弹出的一块：手机上的答题卡。点外面、按 Esc 都关 */
+export const Sheet = ({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) => {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { shown, leaving } = useLeaving(open);
+  useEffect(() => {
+    if (shown && !ref.current?.open) ref.current?.showModal();
+  }, [shown]);
+  if (!shown) return null;
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      data-leaving={leaving || undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+      className="mx-auto mt-auto mb-0 w-full max-w-[640px] rounded-t-[22px] border border-b-0 border-line bg-surface p-0 text-ink shadow-lift"
+    >
+      <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-bold">{title}</h2>
+          <button type="button" aria-label="关闭" onClick={onClose} className="press -my-2 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
+            <IconX />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+};
 
 // ---------------------------------------------------------------- Toast
 

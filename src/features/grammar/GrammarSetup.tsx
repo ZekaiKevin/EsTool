@@ -13,8 +13,10 @@ import { Reveal } from '../../components/motion';
 import { IconChevronRight, IconRefresh } from '../../components/icons';
 import { RecentSessions } from '../common';
 import { HeroChip, SummaryPanel, useEnterToStart } from '../setupParts';
-import { startGrammarRun, startReplay } from './run';
+import { startGrammarRun } from './run';
 import { mayReplace } from '../ResumeStrip';
+import { openSkills, redoGrammar } from '../launch';
+import { pickRedo } from '../../lib/db/mistakes';
 import { sourceOf, type SourcePref } from '../../lib/bank/model';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
@@ -65,11 +67,11 @@ const LevelTag = ({ level }: { level: Level }) => (
   <span className={cx('shrink-0 rounded-md px-2 py-0.5 text-[11.5px] font-bold', level === 4 ? 'bg-surface-2 text-ink-2' : 'bg-warn-soft text-warn')}>{level === 4 ? '专四' : '专八'}</span>
 );
 
-const SkillRow = ({ skill, on, dim, pct, onToggle }: { skill: Skill; on: boolean; dim: boolean; pct: number | null; onToggle: () => void }) => {
+const SkillRow = ({ skill, on, pct, onToggle }: { skill: Skill; on: boolean; pct: number | null; onToggle: () => void }) => {
   const [open, setOpen] = useState(false);
   const t = tone(pct);
   return (
-    <div className={cx('border-t border-line first:border-t-0 transition-opacity duration-(--dur-tap)', dim && 'opacity-50')}>
+    <div className="border-t border-line first:border-t-0">
       <div className="flex items-center gap-3 py-1.5 pr-2 pl-1.5 sm:gap-4">
         <button type="button" aria-pressed={on} onClick={onToggle} className="press flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 text-left hover:bg-surface-2/60">
           <Box state={on ? 'on' : 'off'} />
@@ -118,7 +120,7 @@ export const PracticeSetup = () => {
 
   const level: Level = g.scope === 'EEE4' ? 4 : 8;
   const inScope = (sk: Skill) => g.scope !== 'EEE4' || sk.level === 4;
-  const selected = SKILLS.filter((sk) => g.skills.includes(sk.id));
+  const selected = SKILLS.filter((sk) => inScope(sk) && g.skills.includes(sk.id));
   const skillsPlan: Plan = { kind: 'skills', level, skills: selected.map((sk) => sk.id), formats: g.formats, count: g.count };
   const slots = useMemo(() => (selected.length && g.formats.length ? planSlots(skillsPlan) : []), [g.skills.join(), g.formats.join(), g.count, level]); // eslint-disable-line react-hooks/exhaustive-deps
   const weakest = useMemo(
@@ -160,14 +162,10 @@ export const PracticeSetup = () => {
   const toggleSkill = (id: string) => set({ skills: g.skills.includes(id) ? g.skills.filter((x) => x !== id) : [...g.skills, id] });
   const toggleFormat = (f: Format) => set({ formats: g.formats.includes(f) ? g.formats.filter((x) => x !== f) : FORMATS.filter((x) => x === f || g.formats.includes(x)) });
 
-  const replay = async () => {
-    if (!mistakes.length || !(await mayReplace('grammar'))) return;
-    startReplay(mistakes.slice(0, 20).map((m) => m.item as Item));
-    navigate('/grammar/quiz');
-  };
+  const replay = () => void redoGrammar();
   const variants = () => {
     if (!mistakes.length) return;
-    const from = mistakes.slice(0, 10).map((m) => m.item as Item);
+    const from = pickRedo(mistakes, (m) => m.lastWrong, 10).map((m) => m.item as Item);
     void go({ kind: 'variants', level, from }, '语法 · 错题变式', `${from.length} 题`);
   };
 
@@ -195,13 +193,15 @@ export const PracticeSetup = () => {
                 </span>
               ))}
             </div>
-            <Button variant="accent" size="sm" className="ml-auto" onClick={() => set({ skills: weakest.map((w) => w.sk.id) })}>
+            <Button variant="accent" size="sm" className="ml-auto" onClick={() => void openSkills(weakest.map((w) => w.sk.id), { level, count: g.count })}>
               只练这 3 个
             </Button>
           </section>
 
           {GROUPS.map((grp, gi) => {
-            const items = SKILLS.filter((sk) => sk.group === grp.id);
+            // 专四只列专四的考点
+            const items = SKILLS.filter((sk) => sk.group === grp.id && inScope(sk));
+            if (!items.length) return null;
             const n = items.filter((sk) => g.skills.includes(sk.id)).length;
             const all = n === items.length;
             return (
@@ -231,7 +231,7 @@ export const PracticeSetup = () => {
                 </div>
                 <div className="px-1.5 py-1">
                   {items.map((sk) => (
-                    <SkillRow key={sk.id} skill={sk} on={g.skills.includes(sk.id)} dim={!inScope(sk)} pct={acc[sk.id] ?? null} onToggle={() => toggleSkill(sk.id)} />
+                    <SkillRow key={sk.id} skill={sk} on={g.skills.includes(sk.id)} pct={acc[sk.id] ?? null} onToggle={() => toggleSkill(sk.id)} />
                   ))}
                 </div>
               </Card>

@@ -1,17 +1,18 @@
 // 听力作答：上面是深色的播放卡（读题 → 第 1 遍 → 停顿 → 第 2 遍 → 作答），下面是题目，右边答题卡。
 //   考试：每段放两遍、不能拖动、不能变速；放完的部分不能再听
 //   练习：可以重听这段、0.85×、跳到下一段；做完能看原文
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { navigate, withTransition } from '../../app/router';
 import { sfx } from '../../app/feedback';
-import { Button, Notice, confirmDialog, cx } from '../../components/ui';
+import { Button, Notice, Sheet, confirmDialog, cx } from '../../components/ui';
+import { reducedMotion } from '../../components/motion';
 import { useHeaderHeight } from '../common';
 import { IconX } from '../../components/icons';
 import { LETTERS, MC_KEYS, type ListenQ } from '../../lib/listen/model';
 import { setLookupBlocked } from '../dict/LookupLayer';
-import { PHASES, PHASE_NAME, usePlayer } from './player';
+import { PHASES, PHASE_NAME, PLAY_ERROR, usePlayer } from './player';
 import { modeLine } from './ListenPrep';
-import { loadListen, markFinished, qKey, setCurrentTask, setListenAnswer, submitListen, taskSpec, useListen, type ListenRun, type TaskState } from './run';
+import { loadListen, markFinished, qKey, resynthSeg, setCurrentTask, setListenAnswer, submitListen, taskSpec, useListen, type ListenRun, type TaskState } from './run';
 
 const useClock = (from: number) => {
   const [now, setNow] = useState(Date.now());
@@ -71,6 +72,9 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
   const units = useMemo(() => (c ? (spec.play === 'each' ? c.segments.map((s) => [s.id]) : [c.segments.map((s) => s.id)]) : []), [c, spec.play]);
   const seconds = useMemo(() => Object.fromEntries(Object.entries(t.clips).map(([k, v]) => [k, v.seconds || 0])), [t.clips]);
   const p = usePlayer({ runId: r.id, units, seconds, play: spec.play, onDone: () => exam && markFinished(t.id) });
+  /** 放不出来的那段：重新合成到哪一步（busy、done，或失败原因） */
+  const [fix, setFix] = useState('');
+  useEffect(() => setFix(''), [p.error]);
   const [active, setActive] = useState(0); // bank：当前选中的人
   const starts = offsets(r);
   const total = r.tasks.reduce((n, x) => n + taskSpec(r, x.id).questions, 0);
@@ -108,12 +112,46 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
   /** each：第 u 段对应第 u 题 */
   const curQ = spec.play === 'each' && p.running ? p.unit : -1;
 
+  /** 手机上从底部弹出的答题卡 */
+  const [sheet, setSheet] = useState(false);
+  const player = useRef<HTMLElement>(null);
+  /** 把一题滚到播放卡正下方 */
+  const scrollToQ = (no: number) => {
+    const el = document.getElementById(`lq-${no}`);
+    if (!el) return;
+    const card = player.current;
+    const stuck = card && getComputedStyle(card).position === 'sticky' ? parseFloat(getComputedStyle(card).top) + card.offsetHeight : (head.current?.offsetHeight ?? 0);
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - stuck - 14, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
+  // 放到哪一段，页面跟到哪一题；自己刚滚动过就不抢
+  const moved = useRef(0);
+  useEffect(() => {
+    const on = () => (moved.current = Date.now());
+    window.addEventListener('wheel', on, { passive: true });
+    window.addEventListener('touchmove', on, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', on);
+      window.removeEventListener('touchmove', on);
+    };
+  }, []);
+  useEffect(() => {
+    if (curQ >= 0 && Date.now() - moved.current > 2000) scrollToQ(starts[ti] + curQ);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curQ]);
+  /** 答题卡上点题号：不在这一部分的先换过去 */
+  const goTo = async (i: number, qi: number) => {
+    setSheet(false);
+    if (i !== ti) return switchTo(i);
+    if (spec.kind === 'bank') setActive(qi);
+    scrollToQ(starts[i] + qi);
+  };
+
   // ------------------------------------------------------------------ 播放卡
   const playerCard = () => {
     const unitNo = spec.play === 'each' ? `${p.phase === 'idle' ? 1 : p.unit + 1}` : '';
     const stepIdx = PHASES.indexOf(p.phase as (typeof PHASES)[number]);
     return (
-      <section aria-label="播放" aria-live="polite" className="intro sticky top-[calc(var(--hdr)+10px)] z-10 flex flex-col gap-2.5 rounded-[18px] bg-hero px-4 py-3 text-hero-ink sm:gap-4 sm:rounded-[22px] sm:px-6 sm:py-5 short:static shadow-[0_14px_36px_rgb(21_23_28/0.16)]">
+      <section ref={player} aria-label="播放" aria-live="polite" className="intro sticky top-[calc(var(--hdr)+10px)] z-10 flex flex-col gap-2.5 rounded-[18px] bg-hero px-4 py-3 text-hero-ink sm:gap-4 sm:rounded-[22px] sm:px-6 sm:py-5 short:static shadow-[0_14px_36px_rgb(21_23_28/0.16)]">
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
           <div className="flex items-baseline gap-2">
             <span lang="es" className="font-display text-[15px] font-semibold text-hero-ink-2">
@@ -152,6 +190,34 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
         </ol>
         {(() => {
           if (!c) return null;
+          if (p.error) {
+            const { why, seg } = p.error;
+            return (
+              <div className="flex flex-wrap items-center gap-2 border-t border-hero-track pt-3" data-testid="clip-error">
+                <span className="mr-auto text-[13px] text-hero-ink-2">{fix === 'done' ? '已重新合成' : fix === 'busy' ? '合成中…' : fix || PLAY_ERROR[why]}</span>
+                <button type="button" onClick={p.next} disabled={fix === 'busy'} className="press min-h-10 cursor-pointer rounded-[10px] border border-hero-track px-3.5 text-sm hover:bg-hero-track disabled:opacity-45">
+                  跳过这段
+                </button>
+                {fix === 'done' || why === 'blocked' ? (
+                  <button type="button" onClick={p.retry} className="press min-h-10 cursor-pointer rounded-[10px] bg-hero-ink px-4 text-sm font-bold text-hero hover:opacity-90">
+                    继续
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={fix === 'busy'}
+                    onClick={() => {
+                      setFix('busy');
+                      void resynthSeg(ti, seg).then((err) => setFix(err ? `重新合成失败：${err}` : 'done'));
+                    }}
+                    className="press min-h-10 cursor-pointer rounded-[10px] bg-hero-ink px-4 text-sm font-bold text-hero hover:opacity-90 disabled:opacity-45"
+                  >
+                    重新合成
+                  </button>
+                )}
+              </div>
+            );
+          }
           if (p.phase === 'idle' && !(exam && finished)) {
             return (
               <button type="button" onClick={() => p.start()} className="press min-h-12 cursor-pointer rounded-[14px] bg-hero-ink text-[15px] font-bold text-hero hover:opacity-90">
@@ -282,7 +348,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
         ))}
       </div>
       {c!.qs.map((q, qi) => (
-        <div key={q.id} role="radiogroup" aria-label={`第 ${starts[ti] + qi} 句`} className="grid grid-cols-3 items-center gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,96px)] sm:px-6">
+        <div key={q.id} id={`lq-${starts[ti] + qi}`} role="radiogroup" aria-label={`第 ${starts[ti] + qi} 句`} className="grid grid-cols-3 items-center gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,96px)] sm:px-6">
           <span className="col-span-3 flex items-baseline gap-2.5 sm:col-span-1">
             <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{starts[ti] + qi}</span>
             <span lang="es" className="font-display text-[17px] leading-snug">
@@ -342,6 +408,7 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
             return (
               <button
                 key={q.id}
+                id={`lq-${starts[ti] + qi}`}
                 type="button"
                 aria-pressed={on}
                 onClick={() => setActive(qi)}
@@ -399,6 +466,56 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
       </div>
     );
 
+  /** 答题卡：电脑在右侧，手机从底部弹出；点题号到那一题 */
+  const sheetBody = (big: boolean) => (
+    <>
+      {r.tasks.map((x, i) => {
+        const s = taskSpec(r, x.id);
+        const ready = x.status === 'ready';
+        const here = i === ti;
+        return (
+          <div key={x.id} className="flex items-center gap-2.5">
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => void switchTo(i)}
+              aria-current={here ? 'true' : undefined}
+              title={ready ? undefined : '准备中'}
+              className={cx('press w-9 shrink-0 cursor-pointer rounded-md py-1 font-display text-[13px] font-bold disabled:cursor-default', here ? 'bg-ink text-bg' : ready ? 'text-ink hover:bg-surface-2' : 'text-ink-3/70')}
+            >
+              {s.no}
+            </button>
+            <div className="grid flex-1 gap-[5px]" style={{ gridTemplateColumns: `repeat(${Math.max(6, s.questions)}, minmax(0, 1fr))` }}>
+              {Array.from({ length: s.questions }, (_, qi) => {
+                const v = r.answers[qKey(x.id, qi)];
+                const cur = here && qi === curQ;
+                const text = v != null ? (s.kind === 'mc' ? MC_KEYS[v].toUpperCase() : LETTERS[v]) : String(starts[i] + qi);
+                return (
+                  <button
+                    key={qi}
+                    type="button"
+                    disabled={!ready}
+                    onClick={() => void goTo(i, qi)}
+                    aria-label={`第 ${starts[i] + qi} 题${v != null ? '，已答' : ''}`}
+                    className={cx(
+                      'press tabular grid cursor-pointer place-items-center rounded-[7px] border-[1.5px] font-mono font-semibold disabled:cursor-default',
+                      big ? 'h-10 text-[13px]' : 'h-[30px] text-[11px]',
+                      !ready && 'border-dashed border-line-strong text-ink-3/70',
+                      ready && v != null && 'border-ink bg-ink text-bg',
+                      ready && v == null && (cur ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong text-ink-2'),
+                    )}
+                  >
+                    {text}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+
   return (
     <div ref={wrap} className="flex min-h-dvh flex-col">
       <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
@@ -407,18 +524,30 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
         </button>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="truncate text-base font-bold">DELE {r.level} · 听力</h1>
-          <span className="text-[13px] text-ink-3">
+          <span className="text-[13px] text-ink-3 max-sm:hidden">
             {modeLine(r)} · {total} 题
           </span>
+          <span className="tabular font-mono text-[13px] text-ink-3 sm:hidden">{clock}</span>
         </div>
-        <span role="timer" aria-label="已用时间" className="tabular ml-auto flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 font-mono text-[15px] font-semibold">
+        <span className="ml-auto flex items-center gap-2 sm:gap-3">
+        <button type="button" aria-haspopup="dialog" aria-label={`答题卡，已答 ${answered} / ${total}`} onClick={() => setSheet(true)} className="press tabular min-h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-3 font-mono text-sm font-semibold text-ink-2 hover:border-line-strong lg:hidden">
+          {answered}/{total}
+        </button>
+        <span role="timer" aria-label="已用时间" className="tabular flex min-h-10 items-center max-sm:hidden gap-2 rounded-[10px] border border-line bg-surface px-3.5 font-mono text-[15px] font-semibold">
           <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="text-ink-3">
             <circle cx="12" cy="13" r="8" />
             <path d="M12 9v4l2 2M9 2h6" />
           </svg>
           {clock}
         </span>
+          <Button size="sm" variant="primary" onClick={() => void submit()} disabled={!r.tasks.some((x) => x.status === 'ready')}>
+            交卷
+          </Button>
+        </span>
       </header>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="答题卡">
+        {sheetBody(true)}
+      </Sheet>
 
       <main className="tab-pane mx-auto flex w-full max-w-[1200px] flex-1 flex-wrap items-start gap-7 px-4 pt-7 pb-16 sm:px-8">
         <article className="flex min-w-0 flex-[999_1_600px] flex-col gap-4">
@@ -437,58 +566,14 @@ const ExamBody = ({ r }: { r: ListenRun }) => {
           )}
         </article>
 
-        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_290px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 lg:sticky lg:top-24">
+        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_290px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 max-lg:hidden lg:sticky lg:top-24">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold">答题卡</h2>
             <span className="tabular font-mono text-sm font-semibold">
               {answered} / {total}
             </span>
           </div>
-          {r.tasks.map((x, i) => {
-            const s = taskSpec(r, x.id);
-            const ready = x.status === 'ready';
-            const here = i === ti;
-            return (
-              <div key={x.id} className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={!ready}
-                  onClick={() => void switchTo(i)}
-                  aria-current={here ? 'true' : undefined}
-                  title={ready ? undefined : '准备中'}
-                  className={cx('press w-9 shrink-0 cursor-pointer rounded-md py-1 font-display text-[13px] font-bold disabled:cursor-default', here ? 'bg-ink text-bg' : ready ? 'text-ink hover:bg-surface-2' : 'text-ink-3/70')}
-                >
-                  {s.no}
-                </button>
-                <div className="grid flex-1 gap-[5px]" style={{ gridTemplateColumns: `repeat(${Math.max(6, s.questions)}, minmax(0, 1fr))` }}>
-                  {Array.from({ length: s.questions }, (_, qi) => {
-                    const v = r.answers[qKey(x.id, qi)];
-                    const cur = here && qi === curQ;
-                    const text = v != null ? (s.kind === 'mc' ? MC_KEYS[v].toUpperCase() : LETTERS[v]) : String(starts[i] + qi);
-                    return (
-                      <span
-                        key={qi}
-                        aria-label={`第 ${starts[i] + qi} 题${v != null ? '，已答' : ''}`}
-                        className={cx(
-                          'tabular grid h-[30px] place-items-center rounded-[7px] border-[1.5px] font-mono text-[11px] font-semibold',
-                          !ready && 'border-dashed border-line-strong text-ink-3/70',
-                          ready && v != null && 'border-ink bg-ink text-bg',
-                          ready && v == null && (cur ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong text-ink-2'),
-                        )}
-                      >
-                        {text}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-          <div className="flex flex-col gap-2.5 border-t border-line pt-3">
-            <Button variant="primary" onClick={() => void submit()} disabled={!r.tasks.some((x) => x.status === 'ready')}>
-              交卷
-            </Button>
-          </div>
+          {sheetBody(false)}
         </aside>
       </main>
     </div>

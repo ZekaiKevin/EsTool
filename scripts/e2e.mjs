@@ -484,6 +484,36 @@ const run = async () => {
   await page.waitForFunction(() => !document.querySelector('[data-testid=resume]'));
   await page.waitForSelector('text=开始默写');
 
+  log('首页：没做完的今日复习就是主按钮；薄弱点点一下直接开一组；成绩页回车接着练');
+  await page.goto(`${url}#/`);
+  await page.waitForSelector('text=Buen');
+  assert(await page.getByRole('button', { name: /开始今日复习/ }).count(), '首页应有今日复习');
+  {
+    await begin(page.getByRole('button', { name: /开始今日复习/ }));
+    await page.waitForSelector('#answer');
+    await page.getByRole('button', { name: '不会' }).click();
+    await page.waitForSelector('text=错误');
+    await page.getByRole('button', { name: '退出练习' }).click();
+    await page.getByRole('button', { name: '退出', exact: true }).click();
+    await page.getByRole('button', { name: /继续今日复习 1 \/ \d+/ }).waitFor();
+    assert((await page.locator('[data-testid=resume]').count()) === 0, '今日复习不该再单独出一条');
+    await page.waitForTimeout(600);
+    await shot('01b-home-continue');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#answer');
+    assert((await current()).idx === 1, '首页回车应接着做今日复习');
+  }
+  // 还没换过去又点了别处：以最后一次为准，地址和页面不能对不上
+  await S(() => {
+    location.hash = '#/';
+    location.hash = '#/bank';
+  });
+  await S(() => {
+    location.hash = '#/';
+    location.hash = '#/vocab';
+  });
+  await page.waitForSelector('text=开始默写');
+
   // ---------------------------------------------------------- 单词默写：选择模式
   log('单词默写：选择 · 中 → 西，选错一题再选对一题');
   await page.getByRole('radio', { name: /^选择/ }).click();
@@ -623,6 +653,9 @@ const run = async () => {
     await page.waitForURL(/#\/result\//);
     const r = await S(() => window.__xiyu.store.sessions[0]);
     assert(r.total === 10 && r.right === 9, `时间轴成绩不对：${r.right} / ${r.total}（写了 ${other} 次另一种时态）`);
+    await page.goto(`${url}#/verb`);
+    await page.getByRole('radio', { name: '特训' }).click();
+    await page.getByRole('radio', { name: '全部动词' }).waitFor();
   }
 
   // ---------------------------------------------------------- 语法练习（模拟 AI）
@@ -841,7 +874,7 @@ const run = async () => {
   // ---------------------------------------------------------- 错题本 / 词库 / 设置
   log('错题本');
   await page.goto(`${url}#/mistakes`);
-  await page.waitForSelector('text=练这些错题');
+  await page.waitForSelector('button:has-text("重练")');
   await page.getByRole('tab', { name: /语法/ }).click();
   await page.waitForSelector('text=Pienso');
   await shot('13-mistakes');
@@ -1185,6 +1218,10 @@ const run = async () => {
   const bankFinal = await S(() => window.__xiyu.bank?.get?.('f:es3-4')?.audio || null);
   if (bankFinal) assert(Object.keys(bankFinal).length === 25, '录音应存回题库');
   await page.getByRole('button', { name: '回到听力' }).click();
+  // 做完一套回来，默认停在下一套没做过的
+  await page.getByRole('radio', { name: '第 4 套', exact: true }).waitFor();
+  assert((await page.getByRole('radio', { name: '第 4 套', exact: true }).getAttribute('aria-checked')) === 'false', '做完的那套不该还是默认选中');
+  await page.getByRole('radio', { name: '第 4 套', exact: true }).click();
   await page.waitForSelector('text=录音已合成');
   await shot('19n-final-start-after');
 
@@ -1212,6 +1249,20 @@ const run = async () => {
   await page.getByRole('button', { name: '继续' }).click();
   await page.getByRole('button', { name: /重听这段/ }).waitFor({ timeout: 10000 });
   assert(await page.getByTestId('clip-error').count() === 0, '继续后提示应消失');
+  // 浏览器拦下播放：说明原因、停在原地，不能一路空放到“本部分已放完”
+  await S(() => {
+    window.__play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      return this.src.startsWith('data:') ? window.__play.call(this) : Promise.reject(new DOMException('x', 'NotAllowedError'));
+    };
+  });
+  await page.getByRole('button', { name: /重听这段/ }).click();
+  await page.waitForSelector('text=浏览器拦截了播放', { timeout: 10000 });
+  await page.waitForTimeout(600);
+  assert((await page.getByText('本部分已放完').count()) === 0, '播放被拦时不该当成放完');
+  await S(() => void (HTMLMediaElement.prototype.play = window.__play));
+  await page.getByRole('button', { name: '继续' }).click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid=clip-error]'));
   await page.getByRole('button', { name: '离开' }).click();
   await page.getByRole('radiogroup', { name: '卷种' }).waitFor();
 
@@ -1354,7 +1405,9 @@ const run = async () => {
   await page.fill('#trans-answer', 'Si no me lo recordabas, ya olvidaría este asunto.');
   await page.waitForTimeout(300);
   await shot('23b-translate-question');
-  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('Shift+Enter');
+  assert((await page.inputValue('#trans-answer')).endsWith('\n'), 'Shift + 回车应换行');
+  await page.keyboard.press('Enter');
   await page.waitForSelector('section[aria-label="批改"]', { timeout: 15000 });
   assert(await page.locator('section[aria-label="批改"] del').count() > 0, '批改没有在译文上标出删改');
   assert((await S(() => document.documentElement.dataset.nav)) === 'judge', '批改回来应走判定转场');
@@ -1397,7 +1450,7 @@ const run = async () => {
   await okRow.getByRole('button', { name: '已收藏' }).waitFor();
   await page.goto(`${url}#/mistakes`);
   await page.getByRole('tab', { name: /阅读/ }).click();
-  await page.waitForSelector('text=练这些题');
+  await page.waitForSelector('text=/重练 \\d+ 题/');
   assert((await page.locator('main li').count()) === readWrong + 1, '阅读错题本条数应为答错 + 收藏');
   await page.getByRole('radiogroup', { name: '筛选' }).getByRole('radio', { name: '收藏' }).click();
   await page.waitForTimeout(300);
@@ -1406,7 +1459,7 @@ const run = async () => {
   await page.getByRole('button', { name: '原文' }).first().click();
   await page.waitForTimeout(400);
   await shot('24a-mistakes-read');
-  await page.getByRole('button', { name: /练这些题/ }).click();
+  await page.getByRole('button', { name: /^重练 \d+ 题$/ }).click();
   await page.waitForSelector('section[aria-label="题目"]');
   const savedBefore = await S(() => [...window.__xiyu.store.saved.values()].filter((x) => x.kind === "read").length);
   await page.locator('section[aria-label="题目"] [role=radio]').first().click();
@@ -1475,14 +1528,13 @@ const run = async () => {
     assert(await page.locator('section[aria-label="对照课本"] ins').count() > 0, '对照课本应标出课本多出来的部分');
     await page.waitForTimeout(400);
     await shot('23g-course-reveal');
+    // 判完直接到下一句
     await page.keyboard.press('2');
-    await page.waitForSelector('section[aria-label="批改"] >> text=记住了');
-    await page.keyboard.press('Enter');
     await page.waitForSelector('text=第 1 课 · 第 2 句');
     await page.getByRole('button', { name: '对照', exact: true }).click();
     await page.waitForSelector('section[aria-label="对照课本"] >> text=没写');
     await page.keyboard.press('1');
-    await page.waitForSelector('section[aria-label="批改"] >> text=没记住');
+    await page.waitForSelector('text=第 2 课 · 第 1 句');
     await page.getByRole('button', { name: '结束练习' }).click();
     await page.waitForSelector('text=逐题复盘');
     await page.waitForSelector('text=重练这组没过关的 1 句');
@@ -1541,11 +1593,19 @@ const run = async () => {
   await page.waitForTimeout(400);
   await shot('25a-bank');
   const allRows = await page.locator('[data-testid=bank-row]').count();
-  await page.locator('section[aria-label="按模型"] button').filter({ hasText: '未记录' }).click();
+  await page.getByRole('button', { name: '更多筛选' }).click();
+  await page.getByLabel('模型', { exact: true }).selectOption('-');
   await page.waitForTimeout(200);
   const oldRows = await page.locator('[data-testid=bank-row]').count();
   assert(oldRows >= 1 && oldRows < allRows, `按模型筛选不对：${oldRows} / ${allRows}`);
-  await page.locator('section[aria-label="按模型"] button').filter({ hasText: '未记录' }).click();
+  await page.getByLabel('模型', { exact: true }).selectOption('all');
+  // 按考点：选哪个就只剩那么多题
+  const topicBox = page.getByLabel('考点', { exact: true });
+  const topicN = Number((await topicBox.locator('option').nth(1).innerText()).match(/（(\d+)）$/)[1]);
+  await topicBox.selectOption({ index: 1 });
+  await page.waitForTimeout(200);
+  assert((await page.locator('[data-testid=bank-row]').count()) === Math.min(60, topicN), `按考点筛选不对：${topicN}`);
+  await topicBox.selectOption('all');
   await page.getByRole('radio', { name: '没做过' }).click();
   await page.waitForTimeout(200);
   const rows = page.locator('[data-testid=bank-row]');

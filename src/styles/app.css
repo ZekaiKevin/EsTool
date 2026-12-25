@@ -5,6 +5,8 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* 手机横过来：屏幕太矮，吸顶的条不再吸住 */
 @custom-variant short (@media (max-height: 500px));
+/* 小笔记本（1366×768 去掉浏览器的边框只剩六百多）：答题页收紧，题目、作答、解析放得进一屏 */
+@custom-variant low (@media (min-width: 40rem) and (min-height: 501px) and (max-height: 760px));
 
 /* ------------------------------------------------------------------
    设计令牌：颜色全部走变量，深色模式只换变量值，不再用 !important 硬改
@@ -49,6 +51,11 @@
 @media (min-width: 40rem) {
   :root {
     --line-y: 47dvh;
+  }
+}
+@media (min-width: 40rem) and (min-height: 501px) and (max-height: 760px) {
+  :root {
+    --line-y: 50dvh;
   }
 }
 
@@ -772,6 +779,30 @@
 }
 :root[data-nav="judge"]::view-transition-new(card) {
   animation: none;
+}
+/* 单选判定后只留你选的和正确的：两张卡滑到新位置，其余的原地淡出 */
+:root[data-nav="judge"] .opt {
+  view-transition-name: var(--opt);
+  view-transition-class: opt;
+}
+:root[data-nav="judge"]::view-transition-group(card-b) {
+  animation: none;
+}
+::view-transition-group(*.opt) {
+  animation-duration: var(--dur-glide);
+  animation-timing-function: var(--spring-glide);
+}
+:root[data-nav="judge"]::view-transition-old(*.opt) {
+  animation: var(--dur-tap) var(--ease-out) both vt-fade-out;
+}
+:root[data-nav="judge"]::view-transition-new(*.opt) {
+  animation: var(--dur-tap) var(--ease-out) both vt-fade-in;
+}
+::view-transition-old(*.opt),
+::view-transition-new(*.opt) {
+  height: 100%;
+  object-fit: none;
+  object-position: 0 0;
 }
 /* 写的字：大小不同的两张图按比例缩放，不拉伸 */
 ::view-transition-old(*.typed),

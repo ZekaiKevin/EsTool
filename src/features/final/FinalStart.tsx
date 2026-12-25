@@ -1,6 +1,6 @@
 // 听力 · 期末（听力页里的一个分页）：选套（6 张卡）、卷面（整套 / 选部分）、方式（考试 / 练习）；右侧这一套的往次成绩和开始按钮。
 // 题目从题库来（资料库页导入期末听力文件）；录音第一次做时合成，存回题库。
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -34,7 +34,10 @@ export const FinalStart = () => {
   const all = useDerived(() => finalSessions(), []);
   const setP = (patch: NonNullable<typeof s.listen.final>) => store.updateSettings({ listen: { final: patch } });
 
-  const cur = sets.find((e) => e.set === pref.set) || sets.find((e) => !e.spare) || sets[0];
+  // 没点过时停在做了一半的那套，再是第一套没做过的（备用卷放最后）
+  const [chosen, setChosen] = useState<number | null>(null);
+  const doneSet = (n: number) => all.some((x) => x.final!.set === n);
+  const cur = sets.find((e) => e.set === chosen) || sets.find((e) => e.id === running?.entryId) || sets.find((e) => !e.spare && !doneSet(e.set)) || sets.find((e) => e.set === pref.set) || sets.find((e) => !e.spare) || sets[0];
   const mode: FinalMode = pref.mode || 'exam';
   const scope: Scope = pref.scope || 'all';
   const picked: FinalPart[] = pref.pick?.length ? pref.pick : ['mc', 'ty', 'dc'];
@@ -98,7 +101,7 @@ export const FinalStart = () => {
                   role="radio"
                   aria-checked={on}
                   aria-label={`第 ${e.set} 套${e.spare ? '，备用' : ''}`}
-                  onClick={() => setP({ set: e.set })}
+                  onClick={() => (setChosen(e.set), setP({ set: e.set }))}
                   className={cx(
                     'press flex min-h-[160px] cursor-pointer flex-col justify-between gap-3.5 rounded-[20px] border-[1.5px] p-5 text-left',
                     on ? 'border-hero bg-hero text-hero-ink' : 'border-line bg-surface hover:border-line-strong',

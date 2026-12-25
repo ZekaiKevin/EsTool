@@ -1,4 +1,4 @@
-// 题库：出过的所有题。按类型分页（语法 / 听力 / 阅读 / 翻译），筛选、搜索、按模型看自己的正确率；
+// 题库：出过的所有题。按类型分页（语法 / 听力 / 阅读 / 翻译），按考点或卷面部分找、搜索；模型、时间这些收在“更多筛选”里；
 // 点一题看详情和每次作答；勾选几题直接练（不调 AI 出题）或删除。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate, withTransition } from '../../app/router';
@@ -21,14 +21,15 @@ import {
   type TransEntry,
   setLabel,
 } from '../../lib/bank/model';
-import { FORMAT_LABEL, type Item } from '../../lib/ai/model';
+import { FORMAT_LABEL, SKILL_IDS, type Item } from '../../lib/ai/model';
 import { skillName } from '../../lib/ai/skills';
 import { PAPERS as EXAM_PAPERS } from '../../lib/ai/exam';
 import { TASKS, plainText } from '../../lib/listen/model';
 import { PAPERS as READ_PAPERS, plainBody } from '../../lib/read/model';
 import { DIR_LABEL, type TransDir } from '../../lib/translate/model';
 import { Button, Card, confirmDialog, cx, toast, Segmented } from '../../components/ui';
-import { IconPause, IconPlay, IconSearch, IconTrash } from '../../components/icons';
+import { IconChevronDown, IconPause, IconPlay, IconSearch, IconTrash } from '../../components/icons';
+import { Reveal } from '../../components/motion';
 import { PageHeader } from '../common';
 import { Pills } from '../listen/ListenStart';
 import { ItemWithAnswer } from '../mistakes/MistakeBook';
@@ -100,6 +101,29 @@ const tagsOf = (e: BankEntry): string[] => {
   return [DIR_LABEL[e.s.dir], e.s.topic].filter(Boolean);
 };
 
+/** 找题用的那一栏：语法、翻译是考点，短文、听力、阅读是卷面的哪一部分。order 决定先后 */
+const topicOf = (e: BankEntry): { id: string; label: string; order: number } | null => {
+  if (e.kind === 'grammar') {
+    const i = (SKILL_IDS as readonly string[]).indexOf(e.item.skill);
+    return { id: e.item.skill, label: skillName(e.item.skill), order: i < 0 ? 999 : i };
+  }
+  if (e.kind === 'passage') {
+    const secs = EXAM_PAPERS[e.paper]?.sections ?? [];
+    const i = secs.findIndex((x) => x.id === e.section);
+    return { id: `${e.paper}:${e.section}`, label: `${paperOf(e)} ${secs[i]?.name ?? e.section}`, order: e.paper * 10 + i };
+  }
+  if (e.kind === 'listen') {
+    const i = TASKS[e.level]?.findIndex((t) => t.id === e.task) ?? -1;
+    return { id: e.task, label: `${e.level} ${TASKS[e.level]?.[i]?.no ?? e.task}`, order: (e.level === 'A2' ? 0 : 10) + i };
+  }
+  if (e.kind === 'read') {
+    const papers = Object.keys(READ_PAPERS);
+    const i = READ_PAPERS[e.paper]?.tasks.findIndex((t) => t.id === e.task) ?? -1;
+    return { id: e.task, label: `${paperOf(e).replace('DELE ', '')} ${READ_PAPERS[e.paper]?.tasks[i]?.no ?? e.task}`, order: papers.indexOf(e.paper) * 10 + i };
+  }
+  return e.kind === 'trans' && e.s.topic ? { id: e.s.topic, label: e.s.topic, order: 0 } : null;
+};
+
 const accText = (e: BankEntry) => {
   const st = statsOf(e);
   if (!st.n) return '没做过';
@@ -158,7 +182,7 @@ const Box = ({ state }: { state: 'on' | 'some' | 'off' }) => (
 const Select = ({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) => (
   <label className={cx('relative flex min-h-11 cursor-pointer items-center gap-2 rounded-[11px] border bg-surface pr-8 pl-3', value !== 'all' ? 'border-accent' : 'border-line')}>
     <span className="text-[13px] text-ink-3">{label}</span>
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="cursor-pointer appearance-none border-none bg-transparent text-[13px] font-semibold text-ink outline-none">
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[190px] cursor-pointer truncate appearance-none border-none bg-transparent text-[13px] font-semibold text-ink outline-none">
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -435,6 +459,8 @@ export const BankPage = () => {
   const [time, setTime] = useState('all');
   const [paper, setPaper] = useState('all');
   const [reported, setReported] = useState(false);
+  const [topic, setTopic] = useState('');
+  const [more, setMore] = useState(false);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [cur, setCur] = useState<string | null>(null);
@@ -464,6 +490,7 @@ export const BankPage = () => {
     setSrc('all');
     setModel('all');
     setPaper('all');
+    setTopic('');
     setLimit(PAGE);
   };
 
@@ -472,7 +499,8 @@ export const BankPage = () => {
   const papers = [...new Set(ofKind.map(paperOf))].sort();
   const needle = q.trim().toLowerCase();
 
-  const shown = useMemo(
+  /** 除了考点以外的条件都算上：考点后面的数字就是点了能看到几题 */
+  const pool = useMemo(
     () =>
       ofKind
         .filter((e) => {
@@ -491,6 +519,21 @@ export const BankPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bank.version(), kind, reported, done, src, model, time, paper, needle],
   );
+  const topics = useMemo(() => {
+    const m = new Map<string, { id: string; label: string; order: number; n: number }>();
+    for (const e of pool) {
+      const t = topicOf(e);
+      if (!t) continue;
+      const x = m.get(t.id);
+      if (x) x.n++;
+      else m.set(t.id, { ...t, n: 1 });
+    }
+    return [...m.values()].sort((a, b) => a.order - b.order || b.n - a.n);
+  }, [pool]);
+  const topicOn = topics.some((t) => t.id === topic) ? topic : '';
+  const shown = topicOn ? pool.filter((e) => topicOf(e)?.id === topicOn) : pool;
+  /** “更多筛选”里动过几项 */
+  const extra = [model !== 'all', time !== 'all', src !== 'all', reported].filter(Boolean).length;
   const visible = shown.slice(0, limit);
   const current = (cur && bank.get(cur)) || null;
   const selected = shown.filter((e) => sel.has(e.id));
@@ -591,7 +634,7 @@ export const BankPage = () => {
 
       <div className="tab-pane flex flex-col gap-5">
       <div className="intro flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {tab === 'grammar' && (
             <Pills
               label="单题或短文"
@@ -603,29 +646,55 @@ export const BankPage = () => {
               ]}
             />
           )}
-          <div className="flex items-center gap-2.5">
-            <span className="text-[13px] font-semibold text-ink-3">作答</span>
-            <Pills
-              label="作答"
-              value={done}
-              onChange={setDone}
-              options={[
-                { value: 'all', label: '全部' },
-                { value: 'none', label: '没做过' },
-                { value: 'wrong', label: '做错过' },
-                { value: 'right', label: '做对过' },
-              ]}
-            />
-          </div>
-          {sources.length > 1 && (
-            <div className="flex items-center gap-2.5">
-              <span className="text-[13px] font-semibold text-ink-3">来源</span>
-              <Pills label="来源" value={src} onChange={setSrc} options={[{ value: 'all' as const, label: '全部' }, ...sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]} />
-            </div>
-          )}
+          <Pills
+            label="作答"
+            value={done}
+            onChange={setDone}
+            options={[
+              { value: 'all', label: '全部' },
+              { value: 'none', label: '没做过' },
+              { value: 'wrong', label: '做错过' },
+              { value: 'right', label: '做对过' },
+            ]}
+          />
+          <span className="flex flex-wrap items-center gap-2">
+            {topics.length > 1 && (
+              <Select
+                label={kind === 'grammar' || kind === 'trans' ? '考点' : '部分'}
+                value={topicOn || 'all'}
+                onChange={(v) => {
+                  setTopic(v === 'all' ? '' : v);
+                  setLimit(PAGE);
+                }}
+                options={[{ value: 'all', label: '全部' }, ...topics.map((t) => ({ value: t.id, label: `${t.label}（${t.n}）` }))]}
+              />
+            )}
+            {papers.length > 1 && <Select label="卷别" value={paper} onChange={setPaper} options={[{ value: 'all', label: '全部' }, ...papers.map((p) => ({ value: p, label: p }))]} />}
+          </span>
+          <span className="flex min-w-0 flex-[1_1_260px] items-center gap-2 sm:justify-end">
+            <label className="flex min-h-11 max-w-[300px] min-w-0 flex-1 items-center gap-2 rounded-[11px] border border-line bg-surface px-3">
+              <IconSearch size={16} className="shrink-0 text-ink-3" />
+              <input type="search" aria-label="搜索题干" placeholder="搜索题干" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 border-none bg-transparent text-sm text-ink outline-none placeholder:text-ink-3" />
+            </label>
+            <button
+              type="button"
+              aria-expanded={more}
+              onClick={() => setMore((v) => !v)}
+              className={cx('press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[11px] border px-3 text-[13px] font-semibold', extra ? 'border-accent text-accent-strong' : 'border-line bg-surface text-ink-2 hover:border-line-strong')}
+            >
+              更多筛选{extra > 0 && <span className="tabular font-mono">{extra}</span>}
+              <IconChevronDown size={15} className="chev" />
+            </button>
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Select label="模型" value={model} onChange={setModel} options={[{ value: 'all', label: '全部' }, ...models.map((m) => ({ value: m || '-', label: modelLabel(m) }))]} />
+        <Reveal open={more} className="flex flex-wrap items-center gap-2.5">
+          <Select
+            label="模型"
+            value={model}
+            onChange={setModel}
+            options={[{ value: 'all', label: '全部' }, ...byModel.map((x) => ({ value: x.m || '-', label: `${modelLabel(x.m)}（${x.n} 题${x.pct == null ? '' : `，对 ${x.pct}%`}）` }))]}
+          />
+          {sources.length > 1 && <Select label="来源" value={src} onChange={(v) => setSrc(v as typeof src)} options={[{ value: 'all', label: '全部' }, ...sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]} />}
           <Select
             label="时间"
             value={time}
@@ -636,7 +705,6 @@ export const BankPage = () => {
               { value: '30', label: '近 30 天' },
             ]}
           />
-          {papers.length > 1 && <Select label="卷别" value={paper} onChange={setPaper} options={[{ value: 'all', label: '全部' }, ...papers.map((p) => ({ value: p, label: p }))]} />}
           <button
             type="button"
             aria-pressed={reported}
@@ -645,36 +713,8 @@ export const BankPage = () => {
           >
             含已报告
           </button>
-          <label className="flex min-h-11 max-w-[300px] min-w-0 flex-[1_1_200px] items-center gap-2 rounded-[11px] border border-line bg-surface px-3 sm:ml-auto">
-            <IconSearch size={16} className="shrink-0 text-ink-3" />
-            <input type="search" aria-label="搜索题干" placeholder="搜索题干" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 border-none bg-transparent text-sm text-ink outline-none placeholder:text-ink-3" />
-          </label>
-        </div>
+        </Reveal>
       </div>
-
-      {byModel.length > 0 && (
-        <section aria-label="按模型" className="intro grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-px overflow-hidden rounded-2xl border border-line bg-line">
-          {byModel.map((x) => {
-            const key = x.m || '-';
-            const on = model === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setModel(on ? 'all' : key)}
-                className={cx('press flex min-h-[68px] cursor-pointer flex-col justify-center gap-1 px-4 py-3 text-left', on ? 'bg-accent-soft' : 'bg-surface hover:bg-surface-2')}
-              >
-                <span className={cx('truncate font-mono text-[13px] font-semibold', on ? 'text-accent-strong' : 'text-ink-2')}>{modelLabel(x.m)}</span>
-                <span className="flex items-baseline gap-1.5 text-[13px] whitespace-nowrap text-ink-3">
-                  <span className="tabular font-display text-xl leading-none font-bold text-ink">{x.n}</span>题<span aria-hidden>·</span>正确率
-                  <span className="tabular font-mono font-semibold text-ink-2">{x.pct == null ? '—' : `${x.pct}%`}</span>
-                </span>
-              </button>
-            );
-          })}
-        </section>
-      )}
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-3">
@@ -720,9 +760,7 @@ export const BankPage = () => {
                       ))}
                       <Chip tone="solid">{paperOf(e)}</Chip>
                       {e.kind === 'listen' && <Chip>{Object.keys(e.audio).length ? dur(seconds(e)) : '无录音'}</Chip>}
-                      {sources.length > 1 && <Chip>{SOURCE_LABEL[e.source]}</Chip>}
-                      <span className="ml-1 font-mono text-xs text-ink-3">{modelLabel(e.model)}</span>
-                      {e.review && e.review !== 'pass' && <Chip tone={e.review === 'split' ? 'warn' : 'solid'}>{e.review === 'none' ? '未复核' : '有分歧'}</Chip>}
+                      {e.review === 'split' && <Chip tone="warn">有分歧</Chip>}
                       {e.flagged && <Chip tone="solid">已报告</Chip>}
                       {cooling && !e.flagged && <span className="text-xs text-ink-3">{md(until)} 后可再出</span>}
                       <span className="text-xs text-ink-3 sm:hidden">{accText(e)}</span>

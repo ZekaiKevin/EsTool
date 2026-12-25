@@ -3,7 +3,7 @@
 //   听译：每句 第 1 遍 → 停顿 → 第 2 遍 → 书写
 //   听写：通读 → 逐段（朗读 → 书写）→ 再通读
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TIME_SCALE, playOne, setRate, stopAudio, unlockAudio } from '../listen/player';
+import { TIME_SCALE, playOne, setRate, stopAudio, unlockAudio, type PlayError } from '../listen/player';
 import { DC_FULL, clipsOf, dcClip, tyClip, type FinalContent, type FinalMode, type FinalPart } from '../../lib/final/model';
 import { finalClipUrl } from './run';
 
@@ -48,7 +48,7 @@ interface St {
   paused: boolean;
 }
 
-export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record<string, number>; onDone: () => void; onClipError?: (clipId: string) => void }) => {
+export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record<string, number>; onDone: () => void; onClipError?: (clipId: string, why: PlayError) => void }) => {
   const [st, setSt] = useState<St>({ i: 0, phase: 'idle', t0: 0, dur: 0, paused: false });
   const [slow, setSlow] = useState(false);
   const [, setTick] = useState(0);
@@ -77,14 +77,15 @@ export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record
         for (const id of step.clips!) {
           if (!alive()) return;
           const c = await finalClipUrl(entryId, id);
-          const ok = c ? alive() && (await playOne(c.url, rate, alive)) : false;
           if (!alive()) return;
-          if (!ok) {
+          const why = c ? await playOne(c.url, rate, alive) : 'missing';
+          if (!alive()) return;
+          if (why) {
             // 录音缺了或放不出来：停在这一步，等重新合成后从这里继续
             token.current++;
             stopAudio();
             setSt((s) => ({ ...s, paused: true }));
-            optsRef.current.onClipError?.(id);
+            optsRef.current.onClipError?.(id, why);
             return;
           }
         }
@@ -149,7 +150,10 @@ export const useSequence = (o: { entryId: string; steps: Step[]; seconds: Record
       stopAudio();
       setSt((s) => ({ ...s, paused: true }));
     },
-    resume: () => go(st.i),
+    resume: () => {
+      unlockAudio();
+      go(st.i);
+    },
     stop: () => {
       token.current++;
       stopAudio();

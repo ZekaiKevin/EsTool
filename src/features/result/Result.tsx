@@ -18,6 +18,8 @@ import { missedRefs, setActiveSession } from '../../app/session';
 import { mayReplace } from '../ResumeStrip';
 import { buildVocabRetry } from '../vocab/build';
 import { buildVerbRetry } from '../verb/build';
+import { againOf } from '../launch';
+import { useEnterToStart } from '../setupParts';
 import { startReplay } from '../grammar/run';
 import { bank } from '../../lib/bank/store';
 import { bankId, type GrammarEntry } from '../../lib/bank/model';
@@ -51,6 +53,9 @@ export const Result = ({ id }: { id: string }) => {
   const pct = s && s.total ? Math.round((s.right / s.total) * 100) : 0;
   const drawn = useAfterEnter(COUNT_DELAY);
   const fired = useRef(false);
+  const again = useDerived(() => (s ? againOf(s) : null), [s]);
+  const main = useRef<() => void>(() => {});
+  useEnterToStart(() => main.current(), true, 900);
 
   useEffect(() => {
     if (s && record && !fired.current && Date.now() - s.t < 5000) {
@@ -104,6 +109,14 @@ export const Result = ({ id }: { id: string }) => {
     .filter(([, n]) => (n || 0) > 0)
     .sort((a, b) => (b[1] || 0) - (a[1] || 0)) as [RejectCode, number][];
   const rejectedTotal = rejected.reduce((n, [, k]) => n + k, 0);
+  // 第一个按钮也是回车键：有错题先重练，全对接着下一组
+  const goBackHome = () => navigate(back);
+  const actions: { label: string; run: () => void }[] = [
+    ...(misses.length ? [{ label: count ? `重练 ${count} 题` : '打开错题本', run: () => void retry() }] : []),
+    ...(again ? [{ label: again.label, run: again.start }] : []),
+    ...(!again || !misses.length ? [{ label: back === '/' ? '回到今日' : '回到开始页', run: goBackHome }] : []),
+  ].slice(0, 2);
+  main.current = actions[0].run;
 
   return (
     <div className="min-h-dvh">
@@ -163,14 +176,11 @@ export const Result = ({ id }: { id: string }) => {
             )}
           </div>
           <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-2.5">
-            {misses.length > 0 && (
-              <Button variant="primary" size="lg" onClick={retry}>
-                {count ? `重练 ${count} 题` : '打开错题本'}
+            {actions.map((a, i) => (
+              <Button key={a.label} variant={i ? 'secondary' : 'primary'} size="lg" kbd={i ? undefined : 'Enter'} onClick={a.run}>
+                {a.label}
               </Button>
-            )}
-            <Button variant="secondary" size="lg" onClick={() => navigate(back)}>
-              {back === '/' ? '回到今日' : '继续练习'}
-            </Button>
+            ))}
           </div>
         </Card>
 

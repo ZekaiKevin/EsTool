@@ -15,3 +15,12 @@ export const pickMistakes = <T>(items: T[], cardOf: (x: T) => Card | undefined, 
       .slice(0, limit),
   );
 };
+
+/**
+ * 语法、阅读、听力、翻译的重练抽题：上次重练后又错过的、还没重练过的先出（刚错的在前），
+ * 再是重练时又做错的，最后是做对的，隔得久的在前。
+ */
+export const pickRedo = <T extends { last?: { t: number; right: boolean } }>(items: T[], wrongAt: (x: T) => number, limit: number): T[] => {
+  const rank = (x: T) => (!x.last || wrongAt(x) > x.last.t ? 0 : x.last.right ? 2 : 1);
+  return [...items].sort((a, b) => rank(a) - rank(b) || (rank(a) ? a.last!.t - b.last!.t : wrongAt(b) - wrongAt(a))).slice(0, limit);
+};

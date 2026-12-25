@@ -149,11 +149,14 @@ export const buildVerbSession = (prefs: VerbPrefs, libs: ParsedLibrary[]): Activ
     }
   }
   const scopeLabel = { mixed: '全部动词', irregular: '不规则动词', mistakes: '错题重练' }[prefs.scope];
+  const picked = TENSES.filter((t) => prefs.tenses[t.id]);
+  const tenseLabel = picked.length > 2 ? `${picked.length} 种时态` : picked.map((t) => t.fullLabel).join('、');
+  const libLabel = libs.length > 1 || libs[0]?.lib.id !== store.currentLibrary.id ? `${libs.map((p) => p.lib.name).join(' + ')} · ` : '';
   return {
     id: newId(),
     kind: 'verb',
     title: `变位特训 · ${scopeLabel}`,
-    subtitle: prefs.scope === 'mistakes' ? `${questions.length} 题` : `${libs.map((p) => p.lib.name).join(' + ')}${prefs.weighted ? ' · 错题优先' : ''}`,
+    subtitle: prefs.scope === 'mistakes' ? `${questions.length} 题` : `${libLabel}${tenseLabel}${prefs.weighted ? ' · 错题优先' : ''}`,
     compareKey: `verb:${prefs.scope}:${libs.map((p) => p.lib.id).join('+')}`,
     questions,
     fromMistakes: prefs.scope === 'mistakes',

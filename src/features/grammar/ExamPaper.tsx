@@ -12,7 +12,8 @@ import { PAPERS, ROMAN, numberQuestions, paperTotals, passageSizes } from '../..
 import { textParts } from '../../lib/ai/item';
 import { SourceLine } from '../read/parts';
 import type { Passage } from '../../lib/ai/model';
-import { Button, Notice, confirmDialog, cx } from '../../components/ui';
+import { Button, Notice, Sheet, confirmDialog, cx } from '../../components/ui';
+import { reducedMotion } from '../../components/motion';
 import { IconChevronRight, IconX } from '../../components/icons';
 import { prefsOf } from './GrammarSetup';
 import { GapInput, type GapInputHandle } from './GapInput';
@@ -64,6 +65,24 @@ export const ExamPaper = () => {
   const [active, setActive] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const inputs = useRef(new Map<string, GapInputHandle | null>());
+  /** 下一次按数字键答的是哪一题；用键盘答过之后才在卷面上标出来 */
+  const cur = useRef('');
+  const [kb, setKb] = useState('');
+  const digit = useRef<(k: number) => void>(() => {});
+  /** 手机上从底部弹出的答题卡 */
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) || document.querySelector('dialog[open]')) return;
+      const k = /^[1-4]$/.test(e.key) ? Number(e.key) - 1 : /^[a-d]$/i.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
+      if (k < 0) return;
+      e.preventDefault();
+      digit.current(k);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const content = useMemo(() => (exam ? contentOf(exam) : null), [exam]);
   const numbering = useMemo(() => (content ? numberQuestions(content) : { ready: [], slots: [] }), [content]);
@@ -96,7 +115,28 @@ export const ExamPaper = () => {
   const done = numbering.ready.filter((q) => (answers[q.key] || '').trim()).length;
   const generating = exam.status === 'generating';
 
-  const answer = (key: string, v: string) => setExamAnswer(key, v);
+  // 选择题：1–4 / A–D 选当前这题，选完到下一道没答的。用键盘时才标出当前是哪题
+  const choices = numbering.ready.filter((q) => (q.passage ? q.passage.format === 'choice' : true));
+  const blank = (key: string) => !(answers[key] || '').trim();
+  const nextBlank = (key: string) => {
+    const at = choices.findIndex((q) => q.key === key);
+    return [...choices.slice(at + 1), ...choices.slice(0, at)].find((q) => blank(q.key));
+  };
+  const answer = (key: string, v: string) => {
+    setExamAnswer(key, v);
+    if (v) cur.current = nextBlank(key)?.key ?? key;
+  };
+  const byKey = (k: number) => {
+    const q = choices.find((x) => x.key === cur.current) ?? choices.find((x) => blank(x.key));
+    const o = q && (q.passage ? q.passage.gaps[q.gap ?? 0].options : q.item.gaps[0].options)?.[k];
+    if (!q || !o) return;
+    answer(q.key, o);
+    const next = choices.find((x) => x.key === cur.current)!;
+    setKb(next.key);
+    if (next.passage) setActive(next.key);
+    document.getElementById(`q-${next.no}`)?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  };
+  digit.current = byKey;
 
   const goTo = (key: string, no: number) => {
     const q = numbering.ready.find((x) => x.key === key);
@@ -111,6 +151,7 @@ export const ExamPaper = () => {
 
   /** 选择短文：选完跳到同一篇里下一个没答的空 */
   const pickInPassage = (key: string, value: string) => {
+    setKb('');
     answer(key, value);
     const [sec, pi] = key.split(':');
     const same = numbering.ready.filter((q) => q.key.startsWith(`${sec}:${pi}:`));
@@ -178,7 +219,7 @@ export const ExamPaper = () => {
           return (
             <div key={it.id} id={`q-${no}`} className={cx('animate-rise flex scroll-mt-28 flex-col gap-3 border-t border-line py-5 first:border-t-0', flash === key && 'q-flash')}>
               <p lang="es" className="font-display text-[19px] leading-[1.65] text-pretty sm:text-[20px]">
-                <span className="tabular mr-2.5 font-mono text-[13px] font-semibold text-ink-3">{no}</span>
+                <span className={cx('tabular mr-2.5 font-mono text-[13px] font-semibold', kb === key ? 'rounded-md bg-accent px-1.5 py-0.5 text-accent-ink' : 'text-ink-3')}>{no}</span>
                 {it.verified === false && <Unverified />}
                 {textParts(it).map((p, k) =>
                   p.type === 'text' ? (
@@ -205,7 +246,10 @@ export const ExamPaper = () => {
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => answer(key, on ? '' : o)}
+                      onClick={() => {
+                        setKb('');
+                        answer(key, on ? '' : o);
+                      }}
                       className={cx(
                         'press flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[11px] border-[1.5px] px-3 text-left',
                         on ? 'border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong',
@@ -367,6 +411,48 @@ export const ExamPaper = () => {
   };
 
   const unanswered = numbering.slots.length - done;
+  /** 答题卡：电脑在右侧，手机从底部弹出 */
+  const card = (close?: () => void) => (
+    <>
+      {content.sections.map((sec, si) => (
+        <div key={sec.spec.id} className="flex flex-col gap-2">
+          <span className="text-xs font-bold text-ink-3">
+            {ROMAN[si]} · {sec.spec.name}
+          </span>
+          <div className="grid grid-cols-8 gap-1.5">
+            {numbering.slots
+              .filter((x) => x.section === sec.spec.id)
+              .map((x) => {
+                const val = (answers[x.key] || '').trim();
+                const on = x.key === active;
+                return (
+                  <button
+                    key={x.key}
+                    type="button"
+                    disabled={!x.ready}
+                    aria-label={`第 ${x.no} 题${val ? '，已答' : x.ready ? '，未答' : '，还在出题'}`}
+                    onClick={() => {
+                      close?.();
+                      goTo(keyByNo.get(x.no)!, x.no);
+                    }}
+                    className={cx(
+                      'press tabular grid cursor-pointer place-items-center rounded-[7px] border-[1.5px] font-mono font-semibold disabled:cursor-default',
+                      close ? 'h-10 text-[13px]' : 'h-[30px] text-[11px]',
+                      !x.ready && 'border-dashed border-line-strong text-ink-3/70',
+                      x.ready && val && 'border-ink bg-ink text-bg',
+                      x.ready && !val && (on ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong text-ink-2 hover:border-accent'),
+                    )}
+                  >
+                    {x.no}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      ))}
+      <span className="border-t border-line pt-4 text-[13px] text-ink-3">{generating ? '试卷生成中' : unanswered ? `${unanswered} 题未答` : '已全部作答'}</span>
+    </>
+  );
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -376,23 +462,30 @@ export const ExamPaper = () => {
         </button>
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="truncate text-[15px] font-bold">{exam.title}</h1>
-          <span className="text-[13px] text-ink-3">
+          <span className="text-[13px] text-ink-3 max-sm:hidden">
             {totals.count} 题{totals.points != null && ` · ${totals.points} 分`}
           </span>
+          <span className="tabular font-mono text-[13px] text-ink-3 sm:hidden">{clock}</span>
         </div>
-        <span className="ml-auto flex items-center gap-3">
-          <span className="tabular font-mono text-sm font-semibold text-ink-2 lg:hidden">
+        <span className="ml-auto flex items-center gap-2 sm:gap-3">
+          <button type="button" aria-haspopup="dialog" aria-label={`答题卡，已答 ${done} / ${numbering.slots.length}`} onClick={() => setSheet(true)} className="press tabular min-h-10 cursor-pointer rounded-[10px] border border-line bg-surface px-3 font-mono text-sm font-semibold text-ink-2 hover:border-line-strong lg:hidden">
             {done}/{numbering.slots.length}
-          </span>
-          <span role="timer" aria-label="已用时间" className="tabular flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 font-mono text-[15px] font-semibold">
+          </button>
+          <span role="timer" aria-label="已用时间" className="tabular flex min-h-10 items-center max-sm:hidden gap-2 rounded-[10px] border border-line bg-surface px-3.5 font-mono text-[15px] font-semibold">
             <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="text-ink-3">
               <circle cx="12" cy="13" r="8" />
               <path d="M12 9v4l2 2M9 2h6" />
             </svg>
             {clock}
           </span>
+          <Button size="sm" variant="primary" onClick={() => void submit()} disabled={!numbering.ready.length}>
+            交卷
+          </Button>
         </span>
       </header>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="答题卡">
+        {card(() => setSheet(false))}
+      </Sheet>
 
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-wrap items-start gap-7 px-4 pt-8 pb-16 sm:px-8">
         <article className="flex min-w-0 flex-[999_1_600px] flex-col gap-5">
@@ -431,51 +524,14 @@ export const ExamPaper = () => {
           ))}
         </article>
 
-        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_280px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 lg:sticky lg:top-24">
+        <aside aria-label="答题卡" className="intro flex min-w-0 flex-[1_1_280px] flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 max-lg:hidden lg:sticky lg:top-24">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-bold">答题卡</h2>
             <span className="tabular font-mono text-sm font-semibold">
               {done} / {numbering.slots.length}
             </span>
           </div>
-          {content.sections.map((sec, si) => (
-            <div key={sec.spec.id} className="flex flex-col gap-2">
-              <span className="text-xs font-bold text-ink-3">
-                {ROMAN[si]} · {sec.spec.name}
-              </span>
-              <div className="grid grid-cols-8 gap-1.5">
-                {numbering.slots
-                  .filter((x) => x.section === sec.spec.id)
-                  .map((x) => {
-                    const val = (answers[x.key] || '').trim();
-                    const on = x.key === active;
-                    return (
-                      <button
-                        key={x.key}
-                        type="button"
-                        disabled={!x.ready}
-                        aria-label={`第 ${x.no} 题${val ? '，已答' : x.ready ? '，未答' : '，还在出题'}`}
-                        onClick={() => goTo(keyByNo.get(x.no)!, x.no)}
-                        className={cx(
-                          'press tabular grid h-[30px] cursor-pointer place-items-center rounded-[7px] border-[1.5px] font-mono text-[11px] font-semibold disabled:cursor-default',
-                          !x.ready && 'border-dashed border-line-strong text-ink-3/70',
-                          x.ready && val && 'border-ink bg-ink text-bg',
-                          x.ready && !val && (on ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong text-ink-2 hover:border-accent'),
-                        )}
-                      >
-                        {x.no}
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-          ))}
-          <div className="flex flex-col gap-2.5 border-t border-line pt-4">
-            <span className="text-[13px] text-ink-3">{generating ? '试卷生成中' : unanswered ? `${unanswered} 题未答` : '已全部作答'}</span>
-            <Button variant="primary" onClick={() => void submit()} disabled={!numbering.ready.length}>
-              交卷
-            </Button>
-          </div>
+          {card()}
         </aside>
       </main>
     </div>

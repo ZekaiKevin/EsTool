@@ -373,6 +373,26 @@ export const retryTask = (i: number) => {
   void runTask(run.id, i, controller.signal);
 };
 
+/** 考试中某段录音放不出来：只重新合成这一段，题目照常显示 */
+export const resynthSeg = async (i: number, segId: string): Promise<string> => {
+  const id = run?.id;
+  const t = run?.tasks[i];
+  const seg = t?.content?.segments.find((s) => s.id === segId);
+  if (!run || !id || !t || !seg) return '找不到这段录音';
+  try {
+    const a = await synthesize(effectiveTts(store.settings.tts, store.settings.ai), ttsRequestFor(specOf(run, t.id), seg, t.voices[segId]), { onFormat: rememberTtsFormat });
+    await saveClip(id, segId, { wav: a.wav, seconds: a.seconds });
+    if (t.bankId) void bank.putClip(t.bankId, segId, { wav: a.wav, seconds: a.seconds });
+    const k = `${id}/${segId}`;
+    void urls.get(k)?.then((u) => u && URL.revokeObjectURL(u.url));
+    urls.delete(k);
+    patchTask(id, i, (x) => ({ clips: { ...x.clips, [segId]: { status: 'done', seconds: a.seconds } } }));
+    return '';
+  } catch (e) {
+    return (e as Error).message || '语音合成失败';
+  }
+};
+
 export const setListenAnswer = (key: string, value: number | null) => {
   if (!run) return;
   const answers = { ...run.answers };

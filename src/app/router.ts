@@ -39,6 +39,8 @@ const direction = (from: string, to: string) => (sectionIndex(to) < sectionIndex
 const distance = (from: string, to: string) => Math.abs(sectionIndex(to) - sectionIndex(from)) || 1;
 
 let current = parse();
+/** 最后一次要去的页面。转场要先拍下旧画面才换页，这中间又点了别处时，得和它比，不能和还没换掉的 current 比 */
+let wanted = current;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -158,7 +160,8 @@ if (typeof document !== 'undefined') {
  * 比如答完最后一题时清空会话——若提前清，旧画面会先闪一下“练习已结束”，进度条也飞不成结果环。
  */
 export const navigate = (to: string, opts: { replace?: boolean; animate?: boolean; kind?: NavKind; dir?: 1 | -1; keepScroll?: boolean; onCommit?: () => void } = {}) => {
-  if (to === current) return;
+  if (to === wanted) return;
+  wanted = to;
   const kind = opts.kind || classify(current, to);
   const dir = opts.dir ?? direction(current, to);
   const apply = () => {
@@ -200,7 +203,8 @@ window.addEventListener('popstate', () => {
   const next = parse();
   const kind = pendingKind || classify(current, next);
   pendingKind = null;
-  if (next === current) return;
+  if (next === wanted) return;
+  wanted = next;
   const dir = direction(current, next);
   const dist = distance(current, next);
   withTransition(() => {

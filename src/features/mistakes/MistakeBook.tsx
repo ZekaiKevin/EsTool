@@ -16,7 +16,9 @@ import { Button, Card, Segmented, confirmDialog, cx, toast } from '../../compone
 import { Reveal } from '../../components/motion';
 import { IconChevronDown, IconSpeaker, IconStar, IconTrash } from '../../components/icons';
 import { PageHeader } from '../common';
-import { startGrammarRun, startReplay } from '../grammar/run';
+import { startGrammarRun } from '../grammar/run';
+import { REDO_MAX, redoGrammar, redoVerb, redoVocab } from '../launch';
+import { pickRedo } from '../../lib/db/mistakes';
 import { Para, paragraphs } from '../read/parts';
 import { clipUrl } from '../listen/run';
 import { mayReplace } from '../ResumeStrip';
@@ -34,9 +36,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'listen', label: '听力' },
   { id: 'trans', label: '翻译' },
 ];
-/** 一次重练最多几题 */
-const REDO_MAX = 20;
-
 /**
  * 把题目连同答案一起显示：
  *   单选 / 填空 / 篇章 —— 空格处填上答案
@@ -273,6 +272,11 @@ const TransRow = ({ x, open, onToggle }: { x: SavedTrans; open: boolean; onToggl
 };
 
 const last: { tab: Tab | null; filter: Filter } = { tab: null, filter: 'all' };
+/** 打开错题本并停在某一类 */
+export const openMistakes = (tab: Tab) => {
+  last.tab = tab;
+  navigate('/mistakes');
+};
 
 export const MistakeBook = () => {
   const counts = useDerived(() => mistakeCounts(store));
@@ -303,11 +307,6 @@ export const MistakeBook = () => {
   const savedShown = saved.filter((x) => x.kind === kindOf(tab) && pass(filter, x.wrong, x.starred));
   const filterable = tab !== 'vocab' && tab !== 'verb';
 
-  const replayOriginals = async () => {
-    if (!aiShown.length || !(await mayReplace('grammar'))) return;
-    startReplay(aiShown.slice(0, REDO_MAX).map((m) => m.item));
-    navigate('/grammar/quiz');
-  };
 
   /** 变式重练：同考点、同细项、同陷阱的新句子（需要 AI） */
   const replayVariants = async () => {
@@ -320,7 +319,7 @@ export const MistakeBook = () => {
       return;
     }
     if (!(await mayReplace('grammar'))) return;
-    const from = aiShown.slice(0, 10).map((m) => m.item);
+    const from = pickRedo(aiShown, (m) => m.lastWrong, 10).map((m) => m.item);
     const level = from.some((it) => it.level === 8) ? 8 : 4;
     startGrammarRun({ kind: 'variants', level, from }, s.ai, {
       verify: s.grammar.verify,
@@ -335,22 +334,18 @@ export const MistakeBook = () => {
     if (list[0].kind === 'trans') {
       const err = transConfigError();
       if (err) return toast(err, 'bad');
-      const ss = (list as SavedTrans[]).slice(0, REDO_MAX).map((x) => x.s);
+      const ss = pickRedo(list as SavedTrans[], (x) => x.t, REDO_MAX).map((x) => x.s);
       startTranslate({ ...store.settings.translate, count: ss.length }, ss);
       navigate('/translate/quiz');
       return;
     }
-    startRedo(list.slice(0, REDO_MAX).map((x) => x.id));
+    startRedo(pickRedo(list, (x) => x.t, REDO_MAX).map((x) => x.id));
   };
 
   const practice = () => {
-    if (tab === 'vocab') {
-      store.updateSettings({ vocab: { scope: 'mistakes' } });
-      navigate('/vocab');
-    } else if (tab === 'verb') {
-      store.updateSettings({ verb: { scope: 'mistakes', view: 'drill' } });
-      navigate('/verb');
-    } else if (tab === 'ai') void replayOriginals();
+    if (tab === 'vocab') void redoVocab();
+    else if (tab === 'verb') void redoVerb();
+    else if (tab === 'ai') void redoGrammar(aiShown);
     else redoSaved(savedShown);
   };
 
@@ -380,20 +375,14 @@ export const MistakeBook = () => {
             <Button variant="ghost" onClick={clearTab} disabled={!n}>
               清空
             </Button>
-            {tab === 'ai' ? (
-              <>
-                <Button variant="secondary" onClick={replayOriginals} disabled={!n}>
-                  重练原题
-                </Button>
-                <Button variant="primary" onClick={replayVariants} disabled={!n}>
-                  变式重练
-                </Button>
-              </>
-            ) : (
-              <Button variant="primary" onClick={practice} disabled={!n}>
-                {filterable ? `练这些题${n ? ` (${Math.min(n, REDO_MAX)})` : ''}` : '练这些错题'}
+            {tab === 'ai' && (
+              <Button variant="secondary" onClick={replayVariants} disabled={!n}>
+                变式重练
               </Button>
             )}
+            <Button variant="primary" onClick={practice} disabled={!n}>
+              {n ? `重练 ${Math.min(n, REDO_MAX)} 题` : '重练'}
+            </Button>
           </div>
         }
       />
@@ -438,7 +427,7 @@ export const MistakeBook = () => {
 
       <div className="tab-pane flex flex-col gap-6">
       {tab === 'ai' && aiSkills.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="考点" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {['', ...aiSkills].map((id) => {
             const on = (aiSkill && aiSkills.includes(aiSkill) ? aiSkill : '') === id;
             return (
@@ -447,7 +436,7 @@ export const MistakeBook = () => {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setAiSkill(id)}
-                className={cx('press flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium', on ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong bg-surface text-ink-2 hover:text-ink')}
+                className={cx('press flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium whitespace-nowrap', on ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line-strong bg-surface text-ink-2 hover:text-ink')}
               >
                 {id ? skillName(id) : '全部'}
                 <span className="tabular font-mono text-xs opacity-70">{id ? aiCount(id) : ai.length}</span>
@@ -467,11 +456,11 @@ export const MistakeBook = () => {
                 const m = c.meta as VocabCardMeta;
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-3.5 sm:px-6">
-                    <span lang="es" className="min-w-[140px] flex-[1_1_160px] font-display text-xl font-bold">
+                    <span lang="es" className="min-w-0 flex-1 font-display text-xl font-bold sm:min-w-[140px] sm:flex-[1_1_160px]">
                       {m.es}
                     </span>
-                    <span className="flex-[1_1_160px] text-[15px]">{m.cn}</span>
-                    <span className="flex-[1_1_120px] text-[13px] text-ink-3">
+                    <span className="text-[15px] max-sm:order-1 max-sm:basis-full sm:flex-[1_1_160px]">{m.cn}</span>
+                    <span className="text-[13px] text-ink-3 max-sm:order-1 max-sm:basis-full sm:flex-[1_1_120px]">
                       {libName(c.libId)} · 第 {m.lesson} 课{c.lastInput ? ` · 上次写成 ${c.lastInput}` : ''}
                     </span>
                     <span className="tabular rounded-md bg-bad-soft px-2 py-0.5 font-mono text-xs font-semibold text-bad">×{c.wrong}</span>
@@ -489,17 +478,17 @@ export const MistakeBook = () => {
                 const correct = p?.[m.typeId]?.[m.pIndex];
                 return (
                   <li key={c.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-3.5 sm:px-6">
-                    <span lang="es" className="min-w-[120px] flex-[1_1_140px] font-display text-xl font-bold">
+                    <span lang="es" className="min-w-0 flex-1 font-display text-xl font-bold sm:min-w-[120px] sm:flex-[1_1_140px]">
                       {m.verb}
                     </span>
-                    <span className="flex-[1_1_180px] text-[15px]">
+                    <span className="text-[15px] max-sm:order-1 max-sm:basis-full sm:flex-[1_1_180px]">
                       {t?.fullLabel}
                       {!t?.nonFinite && <span className="text-ink-3"> · {t?.pronouns[m.pIndex]}</span>}
                     </span>
-                    <span lang="es" className="flex-[1_1_120px] font-display font-semibold text-ok">
+                    <span lang="es" className="font-display font-semibold text-ok max-sm:order-1 max-sm:flex-1 sm:flex-[1_1_120px]">
                       {correct}
                     </span>
-                    <span className="text-xs text-ink-3">{when(c.lastWrong)}</span>
+                    <span className="text-xs text-ink-3 max-sm:order-1">{when(c.lastWrong)}</span>
                     <span className="tabular rounded-md bg-bad-soft px-2 py-0.5 font-mono text-xs font-semibold text-bad">×{c.wrong}</span>
                     <button type="button" aria-label={`把 ${m.verb} 移出错题本`} onClick={() => store.removeFromBook(c.id)} className="press grid size-10 cursor-pointer place-items-center rounded-[10px] text-ink-3 hover:bg-surface-2 hover:text-bad">
                       <IconTrash size={16} />

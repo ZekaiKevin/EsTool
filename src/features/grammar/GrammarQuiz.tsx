@@ -4,7 +4,7 @@
 //   篇章 —— 一段短文多个空，回车跳到下一空，答完逐空给出解析
 //   改错 —— 句子里的词都能点：点出错的词（可以连着点扩展成词组），再写出改正后的样子
 // AI 边生成边做：还没出好的题在进度条上显示为微光，等题时只有一句话。
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { navigate, withTransition } from '../../app/router';
 import { useSettings } from '../../app/hooks';
 import { sfx } from '../../app/feedback';
@@ -14,8 +14,9 @@ import { skillName } from '../../lib/ai/skills';
 import { FORMAT_LABEL, type Answer, type Item, type ItemCheck } from '../../lib/ai/model';
 import type { Session, Verdict } from '../../lib/db/types';
 import { Button, IconButton, Kbd, Notice, Tag, cx, toast } from '../../components/ui';
+import { reducedMotion } from '../../components/motion';
 import { IconBulb, IconStop } from '../../components/icons';
-import { Counter, isMilestone, isOverrideKey, QuizFrame, QuizProgress, followFocus, optionKeys, useLookPause, useQuizKeys, type Seg } from '../quiz/parts';
+import { AccentKeys, Counter, isMilestone, isOverrideKey, QuizFrame, QuizProgress, followFocus, optionKeys, useLookPause, useQuizKeys, type Seg } from '../quiz/parts';
 import { cancelGrammarRun, clearGrammarRun, grammarProgress, setGrammarProgress, startGrammarRun, useGrammarRun } from './run';
 import { Coach } from './Coach';
 import { GapInput, type GapInputHandle } from './GapInput';
@@ -142,6 +143,14 @@ export const GrammarQuiz = () => {
   /** 答这题之前连对几题（改判后接上） */
   const streakBefore = useRef(0);
   const gapRefs = useRef<(GapInputHandle | null)[]>([]);
+  /** 判定后的解析：不在屏幕里就滚上来，不用自己找 */
+  const fb = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!answered) return;
+    const t = setTimeout(() => fb.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), 60);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!answered]);
   const fixRef = useRef<GapInputHandle | null>(null);
 
   const item: Item | undefined = run?.items[idx];
@@ -193,7 +202,10 @@ export const GrammarQuiz = () => {
     setBest((b) => Math.max(b, s));
     if (item.format === 'choice' && judge === 'end') return advance(vs, list, Math.max(best, s));
     look.start(verdict);
-    setAnswered({ verdict, answer, check });
+    const show = () => setAnswered({ verdict, answer, check });
+    // 单选：没选中的错误选项收起来，留下的滑到新位置，解析跟着上来
+    if (item.format === 'choice') withTransition(show, 'judge');
+    else show();
     if (verdict === 'right') sfx.right();
     else if (verdict === 'accent') sfx.almost();
     else sfx.wrong();
@@ -478,6 +490,7 @@ export const GrammarQuiz = () => {
 
   const options = item?.format === 'choice' ? item.gaps[0]?.options || [] : [];
   const picked = answered?.answer[0];
+  const isRight = (o: string) => !!item && (o === item.gaps[0].answer || item.gaps[0].alts.includes(o));
 
   return (
     <QuizFrame
@@ -545,7 +558,7 @@ export const GrammarQuiz = () => {
               lang="es"
               className={cx(
                 'font-display font-semibold tracking-[-0.01em] text-pretty',
-                item.format === 'cloze' ? 'text-[clamp(19px,2.4vw,25px)] leading-[1.95]' : 'text-[clamp(23px,3.2vw,34px)] leading-[1.55]',
+                item.format === 'cloze' ? 'text-[clamp(19px,2.4vw,25px)] leading-[1.95] low:text-[20px] low:leading-[1.8]' : 'text-[clamp(23px,3.2vw,34px)] leading-[1.55] low:text-[26px] low:leading-[1.45]',
               )}
             >
               {sentence(item)}
@@ -606,8 +619,9 @@ export const GrammarQuiz = () => {
           {item.format === 'choice' && (
             <div key={`o${idx}`} role="group" aria-label="选项" style={{ viewTransitionName: 'card-b' }} className="card-enter grid gap-2.5 sm:grid-cols-2">
               {options.map((opt, i) => {
-                const isAnswer = !!answered && (opt === item.gaps[0].answer || item.gaps[0].alts.includes(opt));
+                const isAnswer = !!answered && isRight(opt);
                 const isPicked = !!answered && picked === opt;
+                if (answered && !isAnswer && !isPicked) return null;
                 const isSel = !answered && choice === opt;
                 const note = isPicked && !isAnswer ? item.distractors?.[opt] : undefined;
                 return (
@@ -618,12 +632,12 @@ export const GrammarQuiz = () => {
                     disabled={!!answered}
                     onClick={() => tap(opt)}
                     onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: choice === opt, pick: () => tap(opt), confirm: submitCurrent })}
+                    style={{ '--opt': `opt-${i}` } as CSSProperties}
                     className={cx(
-                      'press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left disabled:cursor-default',
+                      'opt press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left disabled:cursor-default',
                       !answered && (isSel ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent'),
                       isAnswer && 'border-ok bg-ok-soft',
                       isPicked && !isAnswer && 'border-bad bg-bad-soft',
-                      answered && !isAnswer && !isPicked && 'border-line bg-surface opacity-50',
                     )}
                   >
                     <span className="flex items-center gap-3.5">
@@ -641,15 +655,24 @@ export const GrammarQuiz = () => {
                       {isAnswer && !isPicked && <span className="text-[13px] font-bold text-ok">正确答案</span>}
                       {isPicked && !isAnswer && <span className="text-[13px] font-bold text-bad">你的选择</span>}
                     </span>
-                    {note && <span className="fade-up pl-10 text-[13.5px] leading-relaxed text-ink-2">{note}</span>}
+                    {note && <span className="pl-10 text-[13.5px] leading-relaxed text-ink-2">{note}</span>}
                   </button>
                 );
               })}
+              {answered && options.some((o) => o !== picked && !isRight(o)) && (
+                <span className="px-1 text-sm text-ink-3 sm:col-span-2">
+                  其他选项{' '}
+                  <span lang="es" className="font-display">
+                    {options.filter((o) => o !== picked && !isRight(o)).map(show).join('、')}
+                  </span>
+                </span>
+              )}
             </div>
           )}
 
           {!answered && (item.format !== 'choice' || judge !== 'pick') && (
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              {item.format !== 'choice' && <AccentKeys className="mr-auto" />}
               <Button variant="accent" kbd="Enter" onClick={submitCurrent} disabled={item.format === 'choice' ? choice === null : item.format === 'fix' ? !sel || !(inputs[0] || '').trim() : false}>
                 {item.format !== 'choice' ? '提交' : judge === 'confirm' ? '确认' : last ? '看结果' : '下一题'}
               </Button>
@@ -658,7 +681,7 @@ export const GrammarQuiz = () => {
 
           {answered && v && (
             <>
-              <section aria-live="polite" style={{ viewTransitionName: 'fb' }} className="fade-up flex flex-col gap-4 border-t border-line pt-6">
+              <section ref={fb} aria-live="polite" style={{ viewTransitionName: 'fb' }} className="fade-up flex scroll-mt-24 scroll-mb-24 flex-col gap-4 border-t border-line pt-6 low:gap-3 low:pt-4">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <VerdictPill v={v} />
                   {item.sub && <Tag>{item.sub}</Tag>}
@@ -689,27 +712,28 @@ export const GrammarQuiz = () => {
                   </ol>
                 )}
               </section>
-              <div className="fade-up flex flex-col gap-6">
+              <div className="fade-up">
                 <Coach key={`coach-${idx}`} item={item} answer={answered.answer} check={answered.check} />
-                <div className="flex flex-wrap items-center justify-end gap-2.5">
-                  <div className="mr-auto flex flex-wrap items-center gap-1">
-                    <StarAi item={item} />
-                    <FlagItem key={item.id} item={item} />
-                  </div>
-                  {(v === 'wrong' || v === 'accent') && (
-                    <Button variant="secondary" kbd="Ctrl Enter" onClick={override}>
-                      算我对
-                    </Button>
-                  )}
-                  {v === 'override' && (
-                    <Button variant="ghost" onClick={undoOverride}>
-                      撤销改判
-                    </Button>
-                  )}
-                  <Button variant="primary" kbd="Enter" onClick={next} className="max-sm:hidden short:hidden">
-                    {last ? '看结果' : '下一题'}
-                  </Button>
+              </div>
+              {/* 内容比一屏长时这一行贴着底边，下一题总在手边 */}
+              <div className="fade-up bottom-0 z-10 -mt-2 flex flex-wrap items-center justify-end gap-2.5 bg-linear-to-t from-bg from-75% to-transparent pt-6 pb-3 sm:sticky short:static">
+                <div className="mr-auto flex flex-wrap items-center gap-1">
+                  <StarAi item={item} />
+                  <FlagItem key={item.id} item={item} />
                 </div>
+                {(v === 'wrong' || v === 'accent') && (
+                  <Button variant="secondary" kbd="Ctrl Enter" onClick={override}>
+                    算我对
+                  </Button>
+                )}
+                {v === 'override' && (
+                  <Button variant="ghost" onClick={undoOverride}>
+                    撤销改判
+                  </Button>
+                )}
+                <Button variant="primary" kbd="Enter" onClick={next} className="max-sm:hidden short:hidden">
+                  {last ? '看结果' : '下一题'}
+                </Button>
               </div>
               {/* 手机上解析很长：下一题固定在屏幕底部，不用往下找 */}
               <div className="hidden h-14 max-sm:block short:block" />

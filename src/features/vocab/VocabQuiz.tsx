@@ -14,7 +14,7 @@ import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
 import { Button, Tag, cx } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconSpeaker, IconChevronDown, IconCheck, IconX } from '../../components/icons';
-import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, optionKeys, useLookPause, useQuizKeys, type AnswerInputHandle, type LineMode, type Seg } from '../quiz/parts';
+import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, optionKeys, useLookPause, useQuizKeys, type AnswerInputHandle, type LineMode, type Seg, JudgedActions } from '../quiz/parts';
 import { ConjugationTable } from '../verb/ConjugationTable';
 import { PRONOUNS_DISPLAY } from '../../lib/spanish/verbs';
 
@@ -282,7 +282,7 @@ export const VocabQuiz = () => {
       aside={<SpeakToggle />}
     >
       <StageTop>
-        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center short:gap-2">
+        <div key={idx} style={{ viewTransitionName: 'card' }} className="card-enter flex flex-col items-center gap-3.5 text-center low:gap-2.5 short:gap-2">
           <div className="flex flex-wrap justify-center gap-2">
             {q.word.type !== 'other' && <Tag mono>{displayPos(q.word.type)}</Tag>}
             {q.word.type !== 'other' && <Tag>{describePos(q.word.type)}</Tag>}
@@ -296,10 +296,10 @@ export const VocabQuiz = () => {
             )}
           </div>
           {cnToEs ? (
-            <h1 className="text-[clamp(44px,8vw,84px)] short:text-[36px] leading-[1.12] font-black tracking-[0.02em] text-balance">{q.word.cn}</h1>
+            <h1 className="text-[clamp(44px,8vw,84px)] low:text-[54px] short:text-[36px] leading-[1.12] font-black tracking-[0.02em] text-balance">{q.word.cn}</h1>
           ) : (
             <div className="flex items-center gap-3">
-              <h1 lang="es" className="font-display text-[clamp(44px,8vw,80px)] short:text-[36px] leading-[1.08] font-bold tracking-[-0.03em]">
+              <h1 lang="es" className="font-display text-[clamp(44px,8vw,80px)] low:text-[54px] short:text-[36px] leading-[1.08] font-bold tracking-[-0.03em]">
                 {q.word.es}
               </h1>
               <button type="button" aria-label={`朗读 ${q.word.es}`} onClick={() => speak(q.word.es, true)} className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2">
@@ -387,7 +387,7 @@ export const VocabQuiz = () => {
       )}
 
       {answered && v && (
-        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full max-w-[680px] flex-col items-center gap-5 pt-5">
+        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full max-w-[680px] flex-col items-center gap-5 pt-5 low:gap-4 low:pt-3">
           {choice && (
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <Tag tone={v === 'right' ? 'ok' : 'bad'}>{v === 'right' ? (q.isNew ? '正确 · 新词' : '正确') : '错误'}</Tag>
@@ -395,11 +395,14 @@ export const VocabQuiz = () => {
               {!cnToEs && choice.options[choice.answer] !== q.word.cn && <span className="text-sm text-ink-2">{q.word.cn}</span>}
             </div>
           )}
-          {/* “下一题”单独一行、排在最前：答对答错都在同一个位置，连点不会误触别的 */}
-          <Button variant="primary" kbd="Enter" onClick={next}>
-            {idx >= qs.length - 1 ? '看结果' : '下一题'}
-          </Button>
-          <div className="flex flex-wrap justify-center gap-1.5">
+          {/* “下一题”排在最前：答对答错都在同一个位置，连点不会误触别的 */}
+          <JudgedActions
+            next={
+              <Button variant="primary" kbd="Enter" onClick={next}>
+                {idx >= qs.length - 1 ? '看结果' : '下一题'}
+              </Button>
+            }
+          >
             <Button variant="ghost" onClick={() => speak(q.word.es, true)}>
               <IconSpeaker size={16} /> 朗读
             </Button>
@@ -418,7 +421,7 @@ export const VocabQuiz = () => {
                 {removed ? '已移出错题本' : '移出错题本'}
               </Button>
             )}
-          </div>
+          </JudgedActions>
           {example && <ExampleCard ex={example.ex} />}
           {verbObj && verbObj.indicative.length >= 6 && (
             <div className="flex w-full flex-col gap-3 border-t border-line pt-5">

@@ -1,13 +1,15 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { navigate } from '../../app/router';
 import { useCurrentLibrary, useDerived } from '../../app/hooks';
-import { getActiveSession, setActiveSession } from '../../app/session';
 import { store } from '../../lib/db/store';
 import { activeDays, lessonMastery, streakDays, todayQueue, tone, weakPoints, weekActivity } from '../../lib/db/stats';
-import { Button, Card, Notice, SectionTitle, cx, toast, toneBg, toneText } from '../../components/ui';
-import { IconArrowRight, IconFlame } from '../../components/icons';
+import { Button, Card, Notice, SectionTitle, cx, toneBg, toneText } from '../../components/ui';
+import { IconArrowRight, IconChevronRight, IconFlame } from '../../components/icons';
 import { REVIEW_MAX, buildMultiReviewSession, buildReviewSession } from '../vocab/build';
-import { ResumeStrip, mayReplace } from '../ResumeStrip';
+import { ResumeStrip, useReviewLeft } from '../ResumeStrip';
+import { openSession, openWeak } from '../launch';
+import { openMistakes } from '../mistakes/MistakeBook';
+import { useEnterToStart } from '../setupParts';
 import { TENSES } from '../../lib/spanish/verbs';
 import { corpusNow, corpusStore } from '../../lib/read/corpus';
 import { bank } from '../../lib/bank/store';
@@ -67,44 +69,33 @@ export const Home = () => {
   );
   const othersDue = others.reduce((n, x) => n + x.queue.due.length, 0);
 
-  const begin = async (s: ReturnType<typeof buildReviewSession>) => {
-    if (typeof s === 'string') return toast(s);
-    // 没做完的也是今日复习：剩下的词还在今天的队列里，不用问
-    if (!getActiveSession()?.compareKey.startsWith('review') && !(await mayReplace('vocab'))) return;
-    setActiveSession(s);
-    navigate('/vocab/quiz');
-  };
-  const startReview = () => begin(buildReviewSession(queue, lib));
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.isComposing || total === 0) return;
-      const el = document.activeElement;
-      if (el && el !== document.body) return;
-      e.preventDefault();
-      startReview();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  // 主按钮：没做完的今日复习接着做；做完了就练最弱的一项
+  const left = useReviewLeft();
+  const main = left
+    ? { label: `继续今日复习 ${left.done} / ${left.total}`, run: () => navigate('/vocab/quiz') }
+    : total > 0
+      ? { label: '开始今日复习', run: () => void openSession(buildReviewSession(queue, lib)) }
+      : weak[0]
+        ? { label: `练${/^[A-Za-z]/.test(weak[0].name) ? ' ' : ''}${weak[0].name}`, run: () => openWeak(weak[0]) }
+        : null;
+  useEnterToStart(() => main?.run(), !!main);
 
   const m = store.migration?.stats;
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="intro flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm text-ink-3">{dateLabel()}</span>
-          <h1 className="font-display text-[40px] leading-none font-bold tracking-[-0.02em] sm:text-[44px]" lang="es">
-            {greeting()}
-          </h1>
-        </div>
+      {/* 手机上“连续 N 天”和日期一行，不单独占一行 */}
+      <header className="intro grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 sm:items-end">
+        <span className="text-sm text-ink-3">{dateLabel()}</span>
+        <h1 className="col-span-2 font-display text-[40px] leading-none font-bold tracking-[-0.02em] max-sm:order-last sm:col-span-1 sm:row-start-2 sm:text-[44px]" lang="es">
+          {greeting()}
+        </h1>
         {streak > 0 && (
-          <div className="flex items-center gap-2.5 rounded-full border border-line bg-surface py-2 pr-4 pl-2.5">
-            <span aria-hidden className="grid size-7 place-items-center rounded-full bg-stem text-stem-ink">
+          <div className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:gap-2.5 sm:py-2 sm:pr-4 sm:pl-2.5">
+            <span aria-hidden className="grid size-6 place-items-center rounded-full bg-stem text-stem-ink sm:size-7">
               <IconFlame size={15} />
             </span>
-            <span className="text-sm">
+            <span className="text-[13px] sm:text-sm">
               连续 <b className="tabular font-mono">{streak}</b> 天
             </span>
           </div>
@@ -147,8 +138,6 @@ export const Home = () => {
           {store.broken.length} 条记录已损坏，无法读取
         </Notice>
       )}
-
-      <ResumeStrip />
 
       <section aria-labelledby="today-h" className="intro flex flex-wrap gap-5">
         <div className="flex min-w-0 flex-[2_1_440px] flex-col gap-7 rounded-[22px] bg-hero p-7 text-hero-ink sm:p-8">
@@ -197,23 +186,23 @@ export const Home = () => {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            {total > 0 && (
-              <Button variant="hero" size="lg" kbd="Enter" onClick={startReview} className="max-sm:w-full">
-                开始今日复习
+            {main && (
+              <Button variant="hero" size="lg" kbd="Enter" onClick={main.run} className="max-sm:w-full">
+                {main.label}
               </Button>
             )}
             {othersDue > 0 && (
-              <button type="button" onClick={() => begin(buildMultiReviewSession(others))} className="press min-h-12 cursor-pointer rounded-[14px] border border-hero-track px-4 text-[15px] font-semibold hover:bg-hero-track max-sm:w-full">
+              <button type="button" onClick={() => void openSession(buildMultiReviewSession(others))} className="press min-h-12 cursor-pointer rounded-[14px] border border-hero-track px-4 text-[15px] font-semibold hover:bg-hero-track max-sm:w-full">
                 其他词库到期 <span className="tabular font-mono">{othersDue}</span>
               </button>
             )}
-            {total > 0 && (
+            {total > 0 && !left && (
               <span className="tabular text-sm text-hero-ink-2 max-sm:order-first max-sm:w-full sm:ml-auto">
                 {total > group ? `本组 ${group} 个 · ` : ''}约 {minutes} 分钟
               </span>
             )}
           </div>
-          <ol aria-label="本周完成情况" className="grid grid-cols-7 gap-2">
+          <ol aria-label="本周完成情况" className="mt-auto grid grid-cols-7 gap-2">
             {week.map((d) => (
               <li key={d.label} className="flex flex-col items-center gap-1.5">
                 <span className={cx('h-1.5 w-full rounded-full', d.done ? 'bg-hero-accent' : d.today ? 'bg-hero-track' : 'bg-hero-track/60')} />
@@ -229,41 +218,49 @@ export const Home = () => {
 
         {/* 还没有练习数据时不占位，今日复习卡片铺满整行 */}
         {weak.length > 0 && (
-        <Card className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 p-7">
-          <div className="flex items-baseline justify-between">
+        <Card className="flex min-w-0 flex-[1_1_300px] flex-col gap-2 p-6 sm:p-7">
+          <div className="flex items-baseline justify-between pb-1">
             <h2 className="text-[17px] font-bold">薄弱点</h2>
             <span className="text-[13px] text-ink-3">近 14 天</span>
           </div>
-          {weak.map((w) => {
+          {/* 点一行直接开一组 */}
+          <ul className="-mx-3 flex flex-col">
+            {weak.map((w) => {
               const t = tone(w.pct);
               return (
-                <div key={w.key} className="flex flex-col gap-2">
-                  <div className="flex justify-between gap-3 text-sm">
-                    <span className="font-medium">{w.name}</span>
-                    <span className={cx('tabular font-mono font-semibold', toneText(t))}>{w.pct}%</span>
-                  </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                    <div className={cx('bar h-1.5 rounded-full', toneBg(t))} style={{ width: `${w.pct}%` }} />
-                  </div>
-                  <span className="text-xs text-ink-3">{w.note}</span>
-                </div>
+                <li key={w.key}>
+                  <button type="button" onClick={() => openWeak(w)} aria-label={`练 ${w.name}，正确率 ${w.pct}%`} className="press group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-surface-2/70">
+                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <span className="flex justify-between gap-3 text-sm">
+                        <span className="font-medium">{w.name}</span>
+                        <span className={cx('tabular font-mono font-semibold', toneText(t))}>{w.pct}%</span>
+                      </span>
+                      <span className="block h-1.5 overflow-hidden rounded-full bg-surface-2">
+                        <span className={cx('bar block h-1.5 rounded-full', toneBg(t))} style={{ width: `${w.pct}%` }} />
+                      </span>
+                      <span className="truncate text-xs text-ink-3">{w.note}</span>
+                    </span>
+                    <IconChevronRight size={16} className="shrink-0 text-ink-3 group-hover:text-ink" />
+                  </button>
+                </li>
               );
             })}
-          {(
-            <a
-              href="#/mistakes"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/mistakes');
-              }}
-              className="press mt-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent"
-            >
-              打开错题本 <IconArrowRight size={16} />
-            </a>
-          )}
+          </ul>
+          <a
+            href="#/mistakes"
+            onClick={(e) => {
+              e.preventDefault();
+              openMistakes(weak[0].kind);
+            }}
+            className="press mt-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent"
+          >
+            打开错题本 <IconArrowRight size={16} />
+          </a>
         </Card>
         )}
       </section>
+
+      <ResumeStrip />
 
       <section aria-labelledby="modes-h" className="intro flex flex-col gap-3.5">
         <SectionTitle id="modes-h">练习模式</SectionTitle>

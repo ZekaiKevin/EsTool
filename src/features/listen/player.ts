@@ -34,20 +34,23 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** 自动化测试（地址带 ?e2e）时把读题、停顿、作答的等待缩短到几十分之一 */
 export const TIME_SCALE = typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search) ? 0.02 : 1;
 
-/** 放一个音频，放完（或被打断、出错）返回 */
-/** 放一段；false = 录音坏了（解码失败）放不出来 */
+/** 放不出来的原因：missing 没有这段录音；broken 录音坏了；blocked 浏览器不让自动播放 */
+export type PlayError = 'missing' | 'broken' | 'blocked';
+export const PLAY_ERROR: Record<PlayError, string> = { missing: '没有这段录音', broken: '这段录音无法播放', blocked: '浏览器拦截了播放' };
+
+/** 放一段。放完或被打断返回 null；没放出来返回原因，调用的地方停下来说明，不能当成放完了 */
 export const playOne = (url: string, rate: () => number, alive: () => boolean) => {
   const a = audio();
-  if (!a) return Promise.resolve(true);
-  return new Promise<boolean>((resolve) => {
-    const done = (ok = true) => {
+  if (!a) return Promise.resolve<PlayError | null>('broken');
+  return new Promise<PlayError | null>((resolve) => {
+    const done = (why: PlayError | null = null) => {
       a.onended = null;
       a.onerror = null;
       clearInterval(watch);
-      resolve(ok);
+      resolve(why);
     };
     a.onended = () => done();
-    a.onerror = () => done(!alive());
+    a.onerror = () => done(alive() ? 'broken' : null);
     // 被打断（token 变了）也要结束等待
     const watch = setInterval(() => {
       if (!alive()) {
@@ -57,7 +60,8 @@ export const playOne = (url: string, rate: () => number, alive: () => boolean) =
     }, 120);
     a.src = url;
     a.playbackRate = rate();
-    void a.play().catch((x: Error) => done(x?.name !== 'NotSupportedError'));
+    // AbortError：被下一次播放打断，不算出错
+    void a.play().catch((x: Error) => done(!alive() || x?.name === 'AbortError' ? null : x?.name === 'NotAllowedError' ? 'blocked' : 'broken'));
   });
 };
 /** 播放中改速度 */
@@ -65,36 +69,17 @@ export const setRate = (r: number) => {
   if (el) el.playbackRate = r;
 };
 
-/** 依次放一组段落；token 变了（重听、跳过、离开）就停 */
-const playClips = async (runId: string, segIds: string[], rate: () => number, alive: () => boolean) => {
-  const a = audio();
-  if (!a) return;
+/** 依次放一组段落；token 变了（重听、跳过、离开）就停。有一段放不出来就停在那里，返回原因 */
+const playClips = async (runId: string, segIds: string[], rate: () => number, alive: () => boolean): Promise<{ why: PlayError; seg: string } | null> => {
   for (let i = 0; i < segIds.length; i++) {
-    if (!alive()) return;
+    if (!alive()) return null;
     const clip = await clipUrl(runId, segIds[i]);
-    if (!clip || !alive()) continue;
-    await new Promise<void>((resolve) => {
-      const done = () => {
-        a.onended = null;
-        a.onerror = null;
-        clearInterval(watch);
-        resolve();
-      };
-      a.onended = done;
-      a.onerror = done;
-      // 被打断（token 变了）也要结束等待
-      const watch = setInterval(() => {
-        if (!alive()) {
-          a.pause();
-          done();
-        }
-      }, 120);
-      a.src = clip.url;
-      a.playbackRate = rate();
-      void a.play().catch(done);
-    });
+    if (!alive()) return null;
+    const why = clip ? await playOne(clip.url, rate, alive) : 'missing';
+    if (why) return { why, seg: segIds[i] };
     if (i < segIds.length - 1) await sleep(700);
   }
+  return null;
 };
 
 export interface PlayerState {
@@ -103,6 +88,8 @@ export interface PlayerState {
   /** 当前阶段开始时刻 / 时长（秒），用来画进度和倒计时 */
   t0: number;
   dur: number;
+  /** 录音没放出来：停在这一步，等重试或跳过 */
+  error?: { why: PlayError; seg: string };
 }
 
 /** units：每一项是要连着放的段 id；seconds：段 id → 时长 */
@@ -130,8 +117,12 @@ export const usePlayer = (opts: { runId: string; units: string[][]; seconds: Rec
       const o = optsRef.current;
       if (phase === 'play1' || phase === 'play2') {
         setSt({ unit, phase, t0: performance.now(), dur: unitSeconds(unit) });
-        void playClips(o.runId, o.units[unit] || [], () => (slowRef.current ? 0.85 : 1), alive).then(() => {
-          if (alive()) go(unit, phase === 'play1' ? 'pause' : 'answer');
+        void playClips(o.runId, o.units[unit] || [], () => (slowRef.current ? 0.85 : 1), alive).then((bad) => {
+          if (!alive()) return;
+          if (!bad) return go(unit, phase === 'play1' ? 'pause' : 'answer');
+          token.current++;
+          stopAudio();
+          setSt({ unit, phase, t0: performance.now(), dur: 0, error: bad });
         });
         return;
       }
@@ -156,10 +147,10 @@ export const usePlayer = (opts: { runId: string; units: string[][]; seconds: Rec
 
   // 倒计时刷新
   useEffect(() => {
-    if (st.phase === 'idle' || st.phase === 'done') return;
+    if (st.phase === 'idle' || st.phase === 'done' || st.error) return;
     const t = setInterval(() => setTick((x) => x + 1), 250);
     return () => clearInterval(t);
-  }, [st.phase]);
+  }, [st.phase, st.error]);
 
   // 离开页面：停
   useEffect(
@@ -180,7 +171,7 @@ export const usePlayer = (opts: { runId: string; units: string[][]; seconds: Rec
     ...st,
     elapsed,
     left: Math.max(0, Math.ceil(st.dur - elapsed)),
-    playing: st.phase === 'play1' || st.phase === 'play2',
+    playing: !st.error && (st.phase === 'play1' || st.phase === 'play2'),
     running: st.phase !== 'idle' && st.phase !== 'done',
     slow,
     setSlow,
@@ -189,6 +180,11 @@ export const usePlayer = (opts: { runId: string; units: string[][]; seconds: Rec
       go(unit, 'read');
     },
     replay: () => go(st.unit, 'play1'),
+    /** 放不出来停住以后：再放这一遍 */
+    retry: () => {
+      unlockAudio();
+      go(st.unit, st.phase);
+    },
     next: () => (st.unit + 1 < opts.units.length ? go(st.unit + 1, 'read') : go(st.unit, 'done')),
     stop: () => {
       token.current++;

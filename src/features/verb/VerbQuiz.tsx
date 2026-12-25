@@ -7,7 +7,7 @@ import { alternatives, diagnoseVerbAnswer, tenseById, STEM_CHANGE_FAMILIES, type
 import type { Card as CardT, Session, Verdict } from '../../lib/db/types';
 import { Button, Tag, cx } from '../../components/ui';
 import { IconSpeaker } from '../../components/icons';
-import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useLookPause, useQuizKeys, verdictStyle, type LineMode, type Seg } from '../quiz/parts';
+import { Counter, isMilestone, isOverrideKey, AnswerLine, QuizFrame, QuizProgress, SpeakToggle, StageTop, judgeTransition, useLookPause, useQuizKeys, verdictStyle, type LineMode, type Seg, JudgedActions } from '../quiz/parts';
 import { ConjugationTable } from './ConjugationTable';
 import { TenseAxis } from './TenseAxis';
 import { SessionGone } from '../vocab/VocabQuiz';
@@ -176,7 +176,7 @@ export const VerbQuiz = () => {
       aside={<SpeakToggle />}
     >
       <StageTop>
-        <div key={idx} style={{ viewTransitionName: 'card' }} className={cx('card-enter flex flex-col items-center gap-3.5 text-center short:gap-2', ax && 'pt-4')}>
+        <div key={idx} style={{ viewTransitionName: 'card' }} className={cx('card-enter flex flex-col items-center gap-3.5 text-center low:gap-2 short:gap-2', ax && 'pt-4 low:pt-0')}>
           <div className="flex flex-wrap justify-center gap-2">
             {/* 时间轴考的就是用哪个时态，答完才说 */}
             {(!ax || answered) && <Tag tone="accent">{tense.fullLabel}</Tag>}
@@ -195,15 +195,15 @@ export const VerbQuiz = () => {
                 <b lang="es" className="font-display text-2xl">{q.verbObj.verb}</b>
                 <span className="text-base text-ink-3">{q.verbObj.meaning}</span>
               </span>
-              <p lang="es" className="max-w-[760px] font-display text-[clamp(24px,4vw,36px)] short:text-[22px] leading-snug font-semibold tracking-[-0.01em] text-balance">
+              <p lang="es" className="max-w-[760px] font-display text-[clamp(24px,4vw,36px)] low:text-[28px] short:text-[22px] leading-snug font-semibold tracking-[-0.01em] text-balance">
                 {ax.pre} <span className={cx('inline-block border-b-[3px] text-center', answered ? 'border-transparent text-accent-strong' : 'min-w-[3.2em] border-ink-3')}>{answered ? alternatives(q.correct)[0] : '\u00a0'}</span> {ax.post}
               </p>
             </>
           ) : (
           <>
           <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
-            {q.pronoun && <span className="font-display text-[clamp(24px,4vw,36px)] short:text-[24px] font-semibold text-ink-3">{q.pronoun}</span>}
-            <span lang="es" className="font-display text-[clamp(48px,8vw,76px)] short:text-[36px] leading-none font-bold tracking-[-0.03em]">
+            {q.pronoun && <span className="font-display text-[clamp(24px,4vw,36px)] low:text-[26px] short:text-[24px] font-semibold text-ink-3">{q.pronoun}</span>}
+            <span lang="es" className="font-display text-[clamp(48px,8vw,76px)] low:text-[50px] short:text-[36px] leading-none font-bold tracking-[-0.03em]">
               {q.verbObj.verb}
             </span>
           </div>
@@ -244,12 +244,15 @@ export const VerbQuiz = () => {
       />
 
       {answered && v && vs && (
-        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full flex-col items-center gap-5 pt-5">
-          {/* “下一题”单独一行、排在最前：答对答错都在同一个位置，连点不会误触别的 */}
-          <Button variant="primary" kbd="Enter" onClick={next}>
-            {idx >= qs.length - 1 ? '看结果' : '下一题'}
-          </Button>
-          <div className="flex flex-wrap justify-center gap-1.5">
+        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full flex-col items-center gap-5 pt-5 low:gap-4 low:pt-3">
+          {/* “下一题”排在最前：答对答错都在同一个位置，连点不会误触别的 */}
+          <JudgedActions
+            next={
+              <Button variant="primary" kbd="Enter" onClick={next}>
+                {idx >= qs.length - 1 ? '看结果' : '下一题'}
+              </Button>
+            }
+          >
             <Button variant="ghost" onClick={() => speak(spoken(), true)}>
               <IconSpeaker size={16} /> 朗读
             </Button>
@@ -268,7 +271,7 @@ export const VerbQuiz = () => {
                 {removed ? '已移出错题本' : '移出错题本'}
               </Button>
             )}
-          </div>
+          </JudgedActions>
           {answered.diag.kind && v !== 'override' && (
             <div className={cx('flex w-full max-w-[680px] flex-col gap-1.5 rounded-2xl px-5 py-4', vs.bg)}>
               <span className={cx('text-[13px] font-bold', vs.fg)}>

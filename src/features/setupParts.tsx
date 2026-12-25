@@ -243,11 +243,11 @@ export const SummaryPanel = ({
   const panelVisible = useInView(ref);
   return (
   <>
-  <div ref={ref} className="intro flex flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink">
+  <div ref={ref} className="intro flex flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink low:gap-3.5 low:p-5">
     <div className="flex flex-col gap-1">
       <span className="text-[13px] text-hero-ink-2">本组</span>
       <div className="flex items-baseline gap-2">
-        <span style={{ viewTransitionName: 'count' }} className="tabular font-display text-[68px] leading-none font-bold tracking-[-0.04em]">
+        <span style={{ viewTransitionName: 'count' }} className="tabular font-display text-[68px] leading-none font-bold tracking-[-0.04em] low:text-[48px]">
           {total}
         </span>
         <span className="text-base text-hero-ink-2">
@@ -297,11 +297,15 @@ export const HeroChip = ({ on, onClick, children, mono }: { on: boolean; onClick
   </button>
 );
 
-/** 设置页的回车开始：焦点不在任何控件上时生效。 */
-export const useEnterToStart = (start: () => void, enabled: boolean) => {
+/**
+ * 回车开始：焦点不在任何控件上时生效。
+ * settle：页面打开后多久才算数。成绩页用，免得交最后一题时连按的回车把成绩跳过去。
+ */
+export const useEnterToStart = (start: () => void, enabled: boolean, settle = 0) => {
+  const born = useRef(Date.now());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.isComposing || !enabled) return;
+      if (e.key !== 'Enter' || e.isComposing || e.repeat || !enabled || Date.now() - born.current < settle) return;
       const el = document.activeElement;
       if (el && el !== document.body) return;
       if (document.querySelector('dialog[open]')) return;

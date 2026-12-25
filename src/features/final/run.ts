@@ -112,6 +112,8 @@ export const discardFinal = async () => {
 
 let controller: AbortController | null = null;
 let preparing: string | null = null;
+/** 这一轮还没合成完，又有一段要重新合成：等这一轮结束再来一轮 */
+let again: Promise<void> | null = null;
 
 /** 一部分的录音是否都好了 */
 export const partReady = (r: FinalRun, p: FinalPart) => {
@@ -119,9 +121,19 @@ export const partReady = (r: FinalRun, p: FinalPart) => {
   return !!e && clipsOf(e.content, p).every((id) => r.clips[id] === 'done');
 };
 
-const prepare = async () => {
-  if (!run || preparing === run.id) return;
+const prepare = async (): Promise<void> => {
+  if (!run) return;
   const id = run.id;
+  if (preparing === id) return (again ??= round!.then(() => ((again = null), run?.id === id ? prepare() : undefined)));
+  const job = synthAll(id);
+  round = job.catch(() => {});
+  return job;
+};
+/** 正在跑的这一轮 */
+let round: Promise<void> | null = null;
+
+const synthAll = async (id: string) => {
+  if (!run) return;
   const e = entryOf(run);
   if (!e) return patch({ note: '题库里找不到这一套' });
   // 已经在题库里的（别的卷子刚合成的）直接算好；题库里没有了的（删掉重合成）重新排队

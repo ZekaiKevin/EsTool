@@ -1,6 +1,6 @@
 // 语法 · 期末模拟：选套（课程期末单选，介词 + 综合），不需要 AI；右侧这一套的往次成绩和开始按钮。
 // 题目从题库来（资料库页导入「期末语法」文件）。
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -20,20 +20,25 @@ export const FinalGrammarStart = () => {
   const g = prefsOf(s.grammar);
   useBank();
   const sets = finalGrammarEntries();
-  const cur = sets.find((e) => e.set === g.finalSet) || sets[0];
-  const spec = PAPERS.final;
-  const counts = cur ? [cur.content.prep.length, cur.content.mix.length] : [0, 0];
-  const secs = spec.sections.map((sec, i) => ({ ...sec, count: counts[i] })).filter((sec) => sec.count);
-  const totals = paperTotals({ ...spec, sections: secs });
   const running = useExam();
-  const aside = useRef<HTMLElement>(null);
   const all = useDerived(() => examHistory('final'), []);
-  const history = cur ? all.filter((h) => h.exam!.entryId === cur.id) : [];
   const bestOf = (id: string) => {
     const hs = all.filter((h) => h.exam!.entryId === id);
     return hs.length ? Math.max(...hs.map((h) => h.exam!.score)) : null;
   };
-  const setSet = (n: number) => store.updateSettings({ grammar: { ...g, finalSet: n } as never });
+  // 没点过时停在做了一半的那套，再是第一套没做过的
+  const [picked, setPicked] = useState<number | null>(null);
+  const cur = sets.find((e) => e.set === picked) || sets.find((e) => e.id === running?.entryId) || sets.find((e) => bestOf(e.id) == null) || sets.find((e) => e.set === g.finalSet) || sets[0];
+  const spec = PAPERS.final;
+  const counts = cur ? [cur.content.prep.length, cur.content.mix.length] : [0, 0];
+  const secs = spec.sections.map((sec, i) => ({ ...sec, count: counts[i] })).filter((sec) => sec.count);
+  const totals = paperTotals({ ...spec, sections: secs });
+  const aside = useRef<HTMLElement>(null);
+  const history = cur ? all.filter((h) => h.exam!.entryId === cur.id) : [];
+  const setSet = (n: number) => {
+    setPicked(n);
+    store.updateSettings({ grammar: { ...g, finalSet: n } as never });
+  };
 
   const ongoing = running && cur && running.entryId === cur.id ? running : null;
   const answered = ongoing ? Object.values(ongoing.answers).filter((v) => v.trim()).length : 0;

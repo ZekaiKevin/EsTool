@@ -9,7 +9,7 @@ import { PAPERS } from '../../lib/ai/exam';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { skillById, skillName } from '../../lib/ai/skills';
 import type { Session } from '../../lib/db/types';
-import { Card, cx } from '../../components/ui';
+import { Card, Kbd, cx } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, RollNumber } from '../common';
 import { score3 } from '../../lib/score';
@@ -17,6 +17,8 @@ import { prefsOf } from './GrammarSetup';
 import { FlagItem } from './GrammarQuiz';
 import { finalGrammarEntries, restartExam, startFinal } from './exam';
 import { useBank } from '../bank/SourceCard';
+import { openReplay, openSkills } from '../launch';
+import { useEnterToStart } from '../setupParts';
 
 const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -56,13 +58,10 @@ export const ExamReport = ({ s }: { s: Session }) => {
   const perfect = r.skills.length - weak.length;
   const unitWord = r.unit === '分' ? '分' : '题';
 
-  const practiceWeak = () => {
-    const g = prefsOf(settings.grammar);
-    const ids = weak.slice(0, 3).map((k) => k.id);
-    if (!ids.length) return navigate('/grammar');
-    store.updateSettings({ grammar: { ...g, mode: 'practice', scope: r.paper === 8 ? 'EEE8' : 'EEE4', skills: ids } as never });
-    navigate('/grammar');
-  };
+  /** 做错的题原样再做一遍；存着整道题的才行 */
+  const redo = wrong.flatMap((q) => store.aiMistakes.get(q.itemId)?.item ?? q.item ?? []);
+  const worst = [...weak].sort((a, b) => a.got / a.n - b.got / b.n).slice(0, 3);
+  const practiceWeak = () => void openSkills(worst.map((k) => k.id), { level: r.paper === 8 ? 8 : 4 });
   // 期末卷：下一套（最后一套之后回到第一套）
   const sets = r.paper === 'final' ? finalGrammarEntries() : [];
   const next = sets.find((e) => e.set > (r.set ?? 0)) || sets[0];
@@ -74,6 +73,12 @@ export const ExamReport = ({ s }: { s: Session }) => {
     } else restartExam(r, settings.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
     navigate('/grammar/exam');
   };
+  const actions: { label: string; run: () => void }[] = [
+    ...(redo.length ? [{ label: `重练 ${redo.length} 题`, run: () => void openReplay(redo) }] : []),
+    { label: r.paper === 'final' ? (next ? startSetLabel(next.set) : '回到期末模拟') : `开始一套${spec.name}`, run: again },
+    ...(worst.length ? [{ label: `练最弱的 ${worst.length} 个考点`, run: practiceWeak }] : []),
+  ];
+  useEnterToStart(actions[0].run, true, 900);
   const partName = (id: string) => (r.paper !== 'final' && PART_TAG[id] ? PART_TAG[id] : r.parts.find((p) => p.id === id)?.name || id);
 
   // 走势线：最多近 6 套
@@ -138,12 +143,20 @@ export const ExamReport = ({ s }: { s: Session }) => {
           </div>
 
           <div className="flex flex-[1_1_220px] flex-col gap-2.5">
-            <button type="button" onClick={practiceWeak} disabled={!weak.length} className="press min-h-[52px] cursor-pointer rounded-[14px] bg-hero-ink text-[15px] font-bold text-hero disabled:opacity-45">
-              {weak.length ? `练最弱的 ${Math.min(3, weak.length)} 个考点` : '全部正确'}
-            </button>
-            <button type="button" onClick={again} className="press min-h-[52px] cursor-pointer rounded-[14px] border border-hero-track text-[15px] font-medium text-hero-ink hover:bg-hero-track/40">
-              {r.paper === 'final' ? (next ? startSetLabel(next.set) : '回到期末模拟') : `开始一套${spec.name}`}
-            </button>
+            {actions.map((a, i) => (
+              <button
+                key={a.label}
+                type="button"
+                onClick={a.run}
+                className={cx(
+                  'press flex min-h-[52px] cursor-pointer items-center justify-center gap-2.5 rounded-[14px] text-[15px]',
+                  i ? 'border border-hero-track font-medium text-hero-ink hover:bg-hero-track/40' : 'bg-hero-ink font-bold text-hero hover:opacity-90',
+                )}
+              >
+                {a.label}
+                {!i && <Kbd tone="inverse">Enter</Kbd>}
+              </button>
+            ))}
           </div>
         </section>
 

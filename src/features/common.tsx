@@ -98,6 +98,19 @@ const fmtWhen = (t: number) => {
   return sameDay ? `今天 ${hm}` : yest ? `昨天 ${hm}` : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 };
 
+/** 一组练了什么：单词先写课次（当前词库的不重复写名字），免得几行看起来一样 */
+const briefOf = (s: Session) =>
+  s.kind !== 'vocab'
+    ? s.subtitle || s.title
+    : (s.subtitle || s.title)
+        .split(' + ')
+        .map((x) => {
+          const [lib, range] = x.split(/ · (?=第 )/);
+          return !range ? x : lib === store.currentLibrary.name ? range : `${range} · ${lib}`;
+        })
+        .join('、');
+const DIRS = /中 → 西|西 → 中|混合/;
+
 /** match：只列这一类（compareKey 相同）；except：不列这一类 */
 export const RecentSessions = ({ kind, match, except }: { kind: Session['kind']; match?: string; except?: string }) => {
   const list = useDerived(() => store.sessions.filter((s) => s.kind === kind && !s.exam && (!match || s.compareKey === match) && (!except || s.compareKey !== except)).slice(0, 5), [kind, match, except]);
@@ -119,8 +132,8 @@ export const RecentSessions = ({ kind, match, except }: { kind: Session['kind'];
                 className="press flex min-h-12 items-center gap-3 rounded-[10px] px-2 hover:bg-surface-2"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">{s.subtitle || s.title}</span>
-                  <span className="text-xs text-ink-3">{fmtWhen(s.t)}</span>
+                  <span className="truncate text-sm font-medium">{briefOf(s)}</span>
+                  <span className="text-xs text-ink-3">{[fmtWhen(s.t), s.kind === 'vocab' && DIRS.exec(s.title)?.[0]].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className={cx('tabular font-mono text-sm font-semibold', pct >= 80 ? 'text-ok' : pct >= 60 ? 'text-accent' : 'text-bad')}>
                   {s.right}/{s.total}
