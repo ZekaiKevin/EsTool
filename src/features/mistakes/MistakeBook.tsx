@@ -22,7 +22,7 @@ import { pickRedo } from '../../lib/db/mistakes';
 import { Para, paragraphs } from '../read/parts';
 import { clipUrl } from '../listen/run';
 import { mayReplace } from '../ResumeStrip';
-import { startTranslate, transConfigError } from '../translate/run';
+import { discardTrans, startTranslate, transConfigError } from '../translate/run';
 import { Feedback, scoreTone } from '../translate/TranslateQuiz';
 import { RedoTags, StarTag, listenChoice, readChoice, startRedo } from './RedoPage';
 
@@ -329,11 +329,13 @@ export const MistakeBook = () => {
     navigate('/grammar/quiz');
   };
 
-  const redoSaved = (list: SavedItem[]) => {
+  const redoSaved = async (list: SavedItem[]) => {
     if (!list.length) return;
     if (list[0].kind === 'trans') {
       const err = transConfigError();
       if (err) return toast(err, 'bad');
+      if (!(await mayReplace('trans'))) return;
+      await discardTrans();
       const ss = pickRedo(list as SavedTrans[], (x) => x.t, REDO_MAX).map((x) => x.s);
       startTranslate({ ...store.settings.translate, count: ss.length }, ss);
       navigate('/translate/quiz');
@@ -346,7 +348,7 @@ export const MistakeBook = () => {
     if (tab === 'vocab') void redoVocab();
     else if (tab === 'verb') void redoVerb();
     else if (tab === 'ai') void redoGrammar(aiShown);
-    else redoSaved(savedShown);
+    else void redoSaved(savedShown);
   };
 
   const n = tab === 'vocab' ? vocab.length : tab === 'verb' ? verb.length : tab === 'ai' ? aiShown.length : savedShown.length;

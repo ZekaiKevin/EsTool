@@ -16,6 +16,7 @@ import { fmtDuration, RollNumber } from '../common';
 import { clipUrl, listenConfigError, listenSessions, startListen } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { listenSavedId, makeSavedListen } from '../mistakes/saved';
+import { mayReplace } from '../ResumeStrip';
 
 
 const ACCENT_NAME = { es: '西班牙', mix: '拉美混合' };
@@ -104,9 +105,10 @@ export const ListenReport = ({ s }: { s: Session }) => {
     toast(on ? '已取消报告' : '已报告，本题不计分', 'ok');
   };
 
-  const start = (only?: string[]) => {
+  const start = async (only?: string[]) => {
     const err = listenConfigError();
     if (err) return toast(err, 'bad');
+    if (!(await mayReplace('listen'))) return;
     startListen({ level: r.level, mode: only ? 'practice' : settings.listen.mode, accent: r.accent, only, source: sourceOf(settings.listen.src) });
     navigate('/listen/prep');
   };

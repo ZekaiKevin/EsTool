@@ -16,6 +16,7 @@ import { prefsOf } from './GrammarSetup';
 import { clearExam, examHistory, startExam, useExam } from './exam';
 import { Pills } from '../listen/ListenStart';
 import { corpusNow, corpusStore, loadCorpus } from '../../lib/read/corpus';
+import { mayReplace } from '../ResumeStrip';
 
 const ES: Record<PaperId, string> = { 4: 'EEE4 · Gramática y léxico', 8: 'EEE8 · Gramática y léxico', final: 'Examen final · Gramática' };
 
@@ -88,7 +89,7 @@ export const ExamStart = () => {
     if (ongoing) return navigate('/grammar/exam');
     if (needConfig) return;
     if (src.mode === 'bank' && !take) return toast('题库里没有符合条件的题', 'bad');
-    if (running && Object.values(running.answers).some((v) => v.trim()) && !(await confirmDialog({ title: `放弃未完成的${PAPERS[running.paper].name}？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('exam'))) return;
     startExam(paper, s.ai, { verify: g.verify, source: useCorpus ? 'corpus' : 'ai', bank: src });
     navigate('/grammar/exam');
   };

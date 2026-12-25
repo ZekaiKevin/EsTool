@@ -15,6 +15,7 @@ import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard'
 import { discardRead, loadRead, planRead, readAnswered, readConfigError, readSessions, startRead, useRead } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
+import { mayReplace } from '../ResumeStrip';
 
 const ORDER: ReadPaper[] = ['A2', 'B1', 'EEE4', 'EEE8'];
 const MODE_NOTE = { exam: '不可查词', practice: '可查词' };
@@ -81,7 +82,7 @@ export const ReadStart = () => {
   const start = async () => {
     if (ongoing) return navigate(ongoing.tasks.some((t) => t.status === 'ready') ? '/read/exam' : '/read/prep');
     if (configErr || empty || (only && !only.length)) return;
-    if (running && readAnswered(running) && !(await confirmDialog({ title: `放弃未完成的${spaced(PAPERS[running.paper].name)}阅读？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('read'))) return;
     startRead({ paper: p.paper, mode: p.mode, only: only?.map((t) => t.id), source: src });
     navigate('/read/prep');
   };

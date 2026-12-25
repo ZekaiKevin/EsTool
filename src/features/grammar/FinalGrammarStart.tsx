@@ -14,6 +14,7 @@ import { Spark, fmtDate, fmtScore } from './ExamStart';
 import { examHistory, finalGrammarEntries, startFinal, useExam } from './exam';
 import { useBank } from '../bank/SourceCard';
 import { setLabel, startSetLabel } from '../../lib/bank/model';
+import { mayReplace } from '../ResumeStrip';
 
 export const FinalGrammarStart = () => {
   const s = useSettings();
@@ -46,7 +47,7 @@ export const FinalGrammarStart = () => {
   const start = async () => {
     if (ongoing) return navigate('/grammar/exam');
     if (!cur) return;
-    if (running && Object.values(running.answers).some((v) => v.trim()) && !(await confirmDialog({ title: `放弃未完成的${running.paper === 'final' ? running.title : PAPERS[running.paper].name}？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('exam'))) return;
     if (startFinal(cur.id)) navigate('/grammar/exam');
   };
   const restart = async () => {

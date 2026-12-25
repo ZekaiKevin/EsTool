@@ -51,6 +51,7 @@ const patch = (p: Partial<FinalRun>) => {
   save();
 };
 
+export const getFinal = () => run;
 export const useFinal = () =>
   useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),

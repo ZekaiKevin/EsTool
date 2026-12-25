@@ -12,6 +12,7 @@ import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard'
 import { answeredCount, discardListen, listenConfigError, listenSessions, loadListen, planListen, startListen, useListen } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
+import { mayReplace } from '../ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -66,7 +67,7 @@ export const ListenStart = () => {
   const start = async () => {
     if (ongoing) return navigate(ongoing.tasks.some((t) => t.status === 'ready') ? '/listen/exam' : '/listen/prep');
     if (configErr || empty || (only && !only.length)) return;
-    if (running && answeredCount(running) && !(await confirmDialog({ title: `放弃未完成的 ${running.level} 听力？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('listen'))) return;
     startListen({ level, mode: p.mode, accent: p.accent, only: only?.map((t) => t.id), source: src });
     navigate('/listen/prep');
   };

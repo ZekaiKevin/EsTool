@@ -16,6 +16,7 @@ import { Para, SourceLine, paragraphs } from './parts';
 import { readConfigError, readSessions, startRead } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedRead, readSavedId } from '../mistakes/saved';
+import { mayReplace } from '../ResumeStrip';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -63,9 +64,10 @@ export const ReadReport = ({ s }: { s: Session }) => {
     syncBankFlag(s.id, r.tasks, q.taskId, next, 'r');
     toast(on ? '已取消报告' : '已报告，本题不计分', 'ok');
   };
-  const start = (only?: string[]) => {
+  const start = async (only?: string[]) => {
     const err = readConfigError();
     if (err) return toast(err, 'bad');
+    if (!(await mayReplace('read'))) return;
     startRead({ paper: r.paper, mode: only ? 'practice' : settings.read.mode, only, source: sourceOf(settings.read.src) });
     navigate('/read/prep');
   };

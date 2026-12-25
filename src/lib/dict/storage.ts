@@ -3,6 +3,7 @@
 import { parseDictFile, buildTextbookIndex, type DictMap, type DictSummary, type FormsMap, type TextbookIndex, type LookupSources } from './dict';
 import { store } from '../db/store';
 import { sideDb } from '../db/side';
+import { readFileText } from '../readFile';
 
 const OS = 'files';
 
@@ -69,15 +70,6 @@ export const loadDict = () => {
 };
 
 // ------------------------------------------------------------------ 导入 / 删除
-
-export const readFileText = async (f: File): Promise<string> => {
-  const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
-  const gz = head[0] === 0x1f && head[1] === 0x8b;
-  if (!gz) return f.text();
-  if (typeof DecompressionStream === 'undefined') throw new Error('此浏览器无法解压 .gz 文件');
-  const stream = f.stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).text();
-};
 
 const fmt = (n: number) => n.toLocaleString('zh-CN');
 

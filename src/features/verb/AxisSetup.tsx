@@ -43,8 +43,9 @@ export const AxisSetup = () => {
   const count = a.count ?? 10;
   const mood = a.mood ?? 'mix';
 
-  const [q, setQ] = useState('');
-  const key = stripAccents(normalizeAnswer(q));
+  /** 正在输入的动词；null = 没在输入，显示选中的那个 */
+  const [q, setQ] = useState<string | null>(null);
+  const key = stripAccents(normalizeAnswer(q ?? ''));
   const pick = (text: string) => {
     setQ(text);
     const k = stripAccents(normalizeAnswer(text));
@@ -54,7 +55,7 @@ export const AxisSetup = () => {
   const missing = !!key && ![...verbs.keys()].some((v) => stripAccents(normalizeAnswer(v)).startsWith(key));
   const shuffle = () => {
     const pool = AXIS_PHRASES.filter((x) => x.verb !== verb.verb);
-    setQ('');
+    setQ(null);
     set({ verb: pool[Math.floor(Math.random() * pool.length)].verb });
   };
 
@@ -84,10 +85,10 @@ export const AxisSetup = () => {
                 aria-label="动词"
                 list="axis-verbs"
                 lang="es"
-                value={q || verb.verb}
+                value={q ?? verb.verb}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => pick(e.target.value)}
-                onBlur={() => setQ('')}
+                onBlur={() => setQ(null)}
                 autoComplete="off"
                 spellCheck={false}
                 aria-invalid={missing || undefined}

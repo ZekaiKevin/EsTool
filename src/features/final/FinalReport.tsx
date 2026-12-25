@@ -14,6 +14,7 @@ import { fmtScore, tyPending, tyScore, type FinalResult } from '../../lib/final/
 import { LOST_LABEL, spaceBefore, type DcMark } from '../../lib/final/dictado';
 import { playOne, stopAudio, unlockAudio } from '../listen/player';
 import { goListen } from '../listen/ListenPage';
+import { mayReplace } from '../ResumeStrip';
 import { canAiGrade, finalClipUrl, gradeError, gradeTy, isGrading, selfGradeTy, startFinal, useTyGrading } from './run';
 
 const fmtDur = (ms: number) => {
@@ -27,8 +28,9 @@ export const FinalReport = ({ s }: { s: Session }) => {
   useTyGrading();
   const d = new Date(s.t);
   const pending = tyPending(r.ty);
-  const again = () => {
+  const again = async () => {
     if (!bank.get(r.entryId)) return goListen('final');
+    if (!(await mayReplace('final'))) return;
     startFinal({ entryId: r.entryId, mode: r.mode, parts: r.parts });
     navigate('/listen/final/exam');
   };
@@ -51,7 +53,7 @@ export const FinalReport = ({ s }: { s: Session }) => {
           <button type="button" onClick={() => goListen('final')} className="press min-h-11 cursor-pointer rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:border-line-strong">
             换一套
           </button>
-          <button type="button" onClick={again} className="press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90">
+          <button type="button" onClick={() => void again()} className="press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90">
             再做一遍
           </button>
         </div>

@@ -9,13 +9,13 @@ import { Reveal } from '../../components/motion';
 import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, RollNumber } from '../common';
 import { Feedback, scoreTone } from './TranslateQuiz';
-import { amendTrans, discardTrans, redoPool, startCourse, startTranslate, transConfigError, useTrans } from './run';
+import { amendTrans, discardTrans, redoPool, startCourse, startTranslate, transConfigError } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedTrans, transSavedId } from '../mistakes/saved';
+import { mayReplace } from '../ResumeStrip';
 
 export const TranslateReport = ({ s }: { s: Session }) => {
   const r = s.translate!;
-  const running = useTrans();
   const [open, setOpen] = useState<number | null>(() => {
     const k = r.items.findIndex((x) => !x.grade || x.grade.score < PASS);
     return k >= 0 ? k : null;
@@ -39,14 +39,16 @@ export const TranslateReport = ({ s }: { s: Session }) => {
     if (course) {
       if (!redo) return navigate('/translate');
       if (!self && transConfigError()) return toast(transConfigError(), 'bad');
-      if (running) await discardTrans();
+      if (!(await mayReplace('trans'))) return;
+      await discardTrans();
       const p = store.settings.translate;
       if (startCourse({ sel: [], scope: 'all', order: 'book', grade: course.grade, count: 0 }, p, courseRedo)) navigate('/translate/quiz');
       return;
     }
     const err = transConfigError();
     if (err) return toast(err, 'bad');
-    if (running) await discardTrans();
+    if (!(await mayReplace('trans'))) return;
+    await discardTrans();
     startTranslate(store.settings.translate, redo ? redoPool() : undefined);
     navigate('/translate/quiz');
   };

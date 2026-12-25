@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Button, Card, Kbd, confirmDialog, cx } from '../../components/ui';
+import { Button, Card, Kbd, cx } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { ConfigNotice, CheckChip, LessonStrip, SectionHead, useEnterToStart } from '../setupParts';
 import { lessonRangeLabel } from '../vocab/build';
@@ -16,6 +16,7 @@ import { booksOf, courseStats, pickCourse, type CourseSel } from '../../lib/tran
 import type { CourseEntry } from '../../lib/bank/model';
 import type { CoursePrefs } from '../../lib/db/types';
 import { courseSessions, discardTrans, loadTrans, startCourse, transConfigError, useTrans } from './run';
+import { mayReplace } from '../ResumeStrip';
 
 const DEFAULT: CoursePrefs = { books: [], multi: false, ranges: {}, scope: 'todo', order: 'book', grade: 'ai', count: 10 };
 
@@ -170,12 +171,11 @@ export const CourseStart = () => {
   const history = useDerived(() => courseSessions(), []);
   const aiErr = c.grade === 'ai' ? transConfigError() : '';
   const doneN = running ? running.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
-  const activeDone = active ? active.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
   const empty = !take;
 
   const go = async () => {
     if (aiErr || empty) return;
-    if (active && activeDone && !(await confirmDialog({ title: '放弃这组练习？', body: `已做的 ${activeDone} 题不会保存。`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('trans'))) return;
     await discardTrans();
     if (startCourse({ ...c, sel }, s.translate)) navigate('/translate/quiz');
   };

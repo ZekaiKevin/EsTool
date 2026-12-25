@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickMistakes } from '../src/lib/db/mistakes';
+import { pickMistakes, pickRedo } from '../src/lib/db/mistakes';
 import { newSrs, review, Rating } from '../src/lib/srs/fsrs';
 import type { Card } from '../src/lib/db/types';
 
@@ -46,4 +46,24 @@ test('错题重练：刚答错的比刚答对的先回来，到期相同错得�
   assert.deepEqual(order(1), new Set(['d']));
   assert.deepEqual(order(2), new Set(['d', 'c']));
   assert.deepEqual(order(3), new Set(['d', 'c', 'a']));
+});
+
+test('语法、阅读这些的重练：又错过的、没重练过的先出，再是重练又错的，最后是做对最久的', () => {
+  const x = (id: string, wrong: number, last?: [number, boolean]) => ({ id, wrong, ...(last ? { last: { t: last[0], right: last[1] } } : {}) });
+  const list = [x('对-近', 1, [90, true]), x('错-近', 1, [80, false]), x('没练-早', 10), x('对-早', 1, [20, true]), x('错-早', 1, [30, false]), x('没练-近', 50), x('练对后又错', 95, [90, true])];
+  assert.deepEqual(
+    pickRedo(list, (i) => i.wrong, 99).map((i) => i.id),
+    ['练对后又错', '没练-近', '没练-早', '错-早', '错-近', '对-早', '对-近'],
+  );
+});
+
+test('语法错题重练：一组 20 题，几组下来轮遍整本', () => {
+  const book = Array.from({ length: 90 }, (_, i) => ({ id: i, wrong: i, last: undefined as { t: number; right: boolean } | undefined }));
+  const seen = new Set<number>();
+  for (let round = 0, t = 1000; round < 5; round++)
+    for (const q of pickRedo(book, (i) => i.wrong, 20)) {
+      seen.add(q.id);
+      q.last = { t: ++t, right: true };
+    }
+  assert.equal(seen.size, 90);
 });

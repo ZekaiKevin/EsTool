@@ -82,7 +82,7 @@ export const AXIS_PHRASES: AxisPhrase[] = [
   { verb: 'oír', es: 'la radio', cn: '~听广播', past: '听了广播', now: '在听广播' },
   { verb: 'empezar', es: 'el curso', cn: '~开学', past: '开学了', now: '开学' },
   { verb: 'conducir', es: 'el coche', cn: '~开车', past: '开了车', now: '在开车' },
-  { verb: 'terminar', es: 'el trabajo', cn: '~做完工作', past: '做完了工作', now: '快做完工作了', done: '~做完工作' },
+  { verb: 'terminar', es: 'el trabajo', cn: '~做完工作', past: '做完了工作', now: '正好做完工作', done: '~做完工作' },
   { verb: 'levantarse', es: 'temprano', cn: '~早起', past: '起得很早', now: '起得很早', habit: true },
   { verb: 'acostarse', es: 'tarde', cn: '~睡得很晚', past: '睡得很晚', now: '睡得很晚', habit: true },
 ];

@@ -80,7 +80,11 @@ const importLibrary = async (file: File, text: string, askName: boolean): Promis
 };
 
 export const runImport = async (files: File[]): Promise<ImportResult[]> => {
-  if (!files.length || state.busy) return [];
+  if (!files.length) return [];
+  if (state.busy) {
+    toast('上一批还在导入');
+    return [];
+  }
   set({ busy: true });
   try {
     const results = await importFiles(files, (f, text) => importLibrary(f, text, files.length === 1));

@@ -38,18 +38,26 @@ const everyLesson = (): LibRange[] =>
     const p = store.parsedLibrary(l);
     return { p, from: p.lessons[0] ?? 1, to: p.lessons[p.lessons.length - 1] ?? 1 };
   });
+/** 单独记一个 compareKey：成绩只和同样条件的比，“再来一组”也找得回条件 */
+const keyed = (s: ActiveSession | string, compareKey: string) => (typeof s === 'string' ? s : { ...s, compareKey });
+
 /** 单词错题：所有词库一起，不动开始页的选择；给了词性就只练这一种 */
 export const redoVocab = (pos?: string) => {
   const kinds = Object.fromEntries(Object.keys(POS_LABELS).map((k) => [k, !pos || k === pos])) as VocabPrefs['pos'];
-  return openSession(buildVocabSession({ ...store.settings.vocab, scope: 'mistakes', count: REDO_MAX, pos: kinds }, everyLesson()));
+  return openSession(keyed(buildVocabSession({ ...store.settings.vocab, scope: 'mistakes', count: REDO_MAX, pos: kinds }, everyLesson()), pos ? `vocab:mistakes:${pos}` : 'vocab:mistakes'));
 };
 
 /** 变位错题 */
 export const redoVerb = () => openSession(buildVerbSession({ ...store.settings.verb, scope: 'mistakes', count: REDO_MAX }, store.libraries.map((l) => store.parsedLibrary(l))));
 
 /** 只练一种时态，做错过的优先 */
-const drillTense = (id: TenseId) =>
-  openSession(buildVerbSession({ ...store.settings.verb, scope: 'mixed', weighted: true, count: 10, tenses: Object.fromEntries(TENSES.map((t) => [t.id, t.id === id])) as VerbPrefs['tenses'] }, [store.parsedLibrary(store.currentLibrary)]));
+const drillTense = (id: TenseId, lib = store.currentLibrary) =>
+  openSession(
+    keyed(
+      buildVerbSession({ ...store.settings.verb, scope: 'mixed', weighted: true, count: 10, tenses: Object.fromEntries(TENSES.map((t) => [t.id, t.id === id])) as VerbPrefs['tenses'] }, [store.parsedLibrary(lib)]),
+      `verb:tense:${id}:${lib.id}`,
+    ),
+  );
 
 /** 今日复习的下一组：剩下几个词、怎么开始。没有剩的返回 null */
 export const nextReview = (key: string): { left: number; build: () => ActiveSession | string } | null => {
@@ -71,7 +79,8 @@ export const againOf = (s: Session): { label: string; start: () => void } | null
     const next = nextReview(key);
     return next && { label: `下一组 · 剩 ${next.left} 个`, start: () => void openSession(next.build()) };
   }
-  if (key === 'vocab:mistakes') return { label: '再来一组', start: () => void redoVocab() };
+  const redo = /^vocab:mistakes(?::(.+))?$/.exec(key);
+  if (redo) return { label: '再来一组', start: () => void redoVocab(redo[1]) };
   const vocab = /^vocab:(.+):(cn_to_es|es_to_cn|mixed)(:choice)?$/.exec(key);
   if (vocab) {
     const libs = vocab[1].split('+').flatMap((x): LibRange[] => {
@@ -84,6 +93,8 @@ export const againOf = (s: Session): { label: string; start: () => void } | null
     return { label: '再来一组', start: () => void openSession(buildVocabSession(prefs, libs)) };
   }
   if (key === AXIS_KEY) return { label: '再来一组', start: () => void openAxis() };
+  const tense = /^verb:tense:([^:]+):(.*)$/.exec(key);
+  if (tense) return { label: '再来一组', start: () => void drillTense(tense[1] as TenseId, store.libraries.find((l) => l.id === tense[2])) };
   const verb = /^verb:(mixed|irregular|mistakes):(.*)$/.exec(key);
   if (verb) {
     if (verb[1] === 'mistakes') return { label: '再来一组', start: () => void redoVerb() };
@@ -92,7 +103,7 @@ export const againOf = (s: Session): { label: string; start: () => void } | null
   }
   if (key === 'ai:mistakes') return store.aiMistakes.size ? { label: '再来一组', start: () => void redoGrammar() } : null;
   const skills = /^ai:skills:(4|8):([^:]*):([^:]*)$/.exec(key);
-  if (skills) return { label: '再来一组', start: () => void openSkills(skills[2].split(','), { level: Number(skills[1]) as Level, formats: skills[3].split(',') as Format[], count: grammarPrefs().count }) };
+  if (skills) return { label: '再来一组', start: () => void openSkills(skills[2].split(','), { level: Number(skills[1]) as Level, formats: skills[3].split(',') as Format[], count: s.total || grammarPrefs().count }) };
   return null;
 };
 

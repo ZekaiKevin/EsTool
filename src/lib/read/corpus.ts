@@ -3,6 +3,7 @@
 // 兼容旧语料（corpus_eee4 / corpus_eee8：一篇长文被切成几段、每段带 Gemini 起的标题）：同一网址的连续几段拼回一篇。
 import type { Band } from './model';
 import { sideDb } from '../db/side';
+import { readFileText } from '../readFile';
 
 export interface Article {
   id: string;
@@ -194,7 +195,7 @@ export const importCorpus = async (files: File[]): Promise<string> => {
   for (const f of files) {
     let json: unknown;
     try {
-      json = JSON.parse(await f.text());
+      json = JSON.parse(await readFileText(f));
     } catch (e) {
       throw new Error(`「${f.name}」不是有效的 JSON：${(e as Error).message.slice(0, 80)}`);
     }

@@ -13,6 +13,7 @@ import { useBank } from '../bank/SourceCard';
 import { PARTS, formOf, pointsOf, type FinalMode, type FinalPart } from '../../lib/final/model';
 import { fmtScore } from '../../lib/final/grade';
 import { answeredOf, discardFinal, finalEntries, finalSessions, loadFinal, missingClips, resynthSet, startFinal, ttsConfigError, useFinal } from './run';
+import { mayReplace } from '../ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -58,7 +59,7 @@ export const FinalStart = () => {
   const start = async () => {
     if (ongoing) return navigate('/listen/final/exam');
     if (blocked || !cur) return;
-    if (running && answeredOf(running) && !(await confirmDialog({ title: `放弃未完成的第 ${running.set} 套？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('final'))) return;
     startFinal({ entryId: cur.id, mode, parts });
     navigate('/listen/final/exam');
   };

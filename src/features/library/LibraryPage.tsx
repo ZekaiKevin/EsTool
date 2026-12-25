@@ -186,7 +186,7 @@ const DictRow = () => {
       icon={<IconSearch size={19} />}
       title="词典"
       meta={s ? `${s.words.toLocaleString()} 词，变形 ${s.forms.toLocaleString()} 条` : '未导入'}
-      more={s ? [s.meta.source && 'Wiktionary（CC BY-SA）', s.meta.built].filter(Boolean).join('，') : '双击西语单词查词'}
+      more={s ? [s.meta.source && 'Wiktionary（CC BY-SA）', s.meta.built, s.meta.model].filter(Boolean).join('，') : '双击西语单词查词'}
     >
       {s && (
         <Act

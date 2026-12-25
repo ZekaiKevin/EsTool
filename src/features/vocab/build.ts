@@ -99,7 +99,18 @@ export const buildVocabSession = (prefs: VocabPrefs, libs: LibRange[]): ActiveSe
 };
 
 /** 成绩页“重练”：只练这一组没做对的词，方向和原来一样。一个都找不到（词库删了）返回 null */
+/** 这一组是默写还是选择：今日复习总是默写，按课次的写在 compareKey 里，看不出来的照现在的设置 */
+const modeOf = (s: Session): VocabMode => {
+  const key = s.compareKey;
+  if (key.startsWith('review')) return 'type';
+  if (/:choice$/.test(key)) return 'choice';
+  if (/^vocab:(?!mistakes).*:(cn_to_es|es_to_cn|mixed)$/.test(key)) return 'type';
+  const orig = key.startsWith('retry:') ? store.sessions.find((x) => x.id === key.slice(6)) : undefined;
+  return orig ? modeOf(orig) : store.settings.vocab.mode;
+};
+
 export const buildVocabRetry = (s: Session): ActiveSession | null => {
+  const mode = modeOf(s);
   const wanted = new Set(missedRefs(s.items));
   const asked = new Map(s.items.map((it) => [it.ref, it.prompt]));
   // 以前的记录没存是哪个词：按题面和答案对
@@ -109,7 +120,7 @@ export const buildVocabRetry = (s: Session): ActiveSession | null => {
     return p.words.flatMap((w) => {
       const id = vocabCardId(l.id, w.entryId);
       const dir = wanted.delete(id) ? (asked.get(id) === w.es ? 'es_to_cn' : 'cn_to_es') : pairs.delete(`${w.cn}\n${w.es}`) ? 'cn_to_es' : pairs.delete(`${w.es}\n${w.cn}`) ? 'es_to_cn' : null;
-      return dir ? [toQ(w, p, dir, store.settings.vocab.mode)] : [];
+      return dir ? [toQ(w, p, dir, mode)] : [];
     });
   });
   if (!questions.length) return null;

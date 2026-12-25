@@ -5,11 +5,12 @@ import { navigate } from '../../app/router';
 import { confetti } from '../../app/feedback';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
+import { validateSettings } from '../../lib/ai/client';
 import { PAPERS } from '../../lib/ai/exam';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { skillById, skillName } from '../../lib/ai/skills';
 import type { Session } from '../../lib/db/types';
-import { Card, Kbd, cx } from '../../components/ui';
+import { Card, Kbd, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
 import { fmtDuration, RollNumber } from '../common';
 import { score3 } from '../../lib/score';
@@ -18,6 +19,7 @@ import { FlagItem } from './GrammarQuiz';
 import { finalGrammarEntries, restartExam, startFinal } from './exam';
 import { useBank } from '../bank/SourceCard';
 import { openReplay, openSkills } from '../launch';
+import { mayReplace } from '../ResumeStrip';
 import { useEnterToStart } from '../setupParts';
 
 const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -65,17 +67,24 @@ export const ExamReport = ({ s }: { s: Session }) => {
   // 期末卷：下一套（最后一套之后回到第一套）
   const sets = r.paper === 'final' ? finalGrammarEntries() : [];
   const next = sets.find((e) => e.set > (r.set ?? 0)) || sets[0];
-  const again = () => {
+  const again = async () => {
     const g = prefsOf(settings.grammar);
+    const src = sourceOf((g as { src?: unknown }).src);
+    const err = r.paper !== 'final' && src.mode !== 'bank' ? validateSettings(settings.ai) : '';
+    if (err) {
+      toast(`AI 未配置：${err}`, 'bad');
+      return navigate('/settings/ai');
+    }
+    if (!(await mayReplace('exam'))) return;
     if (r.paper === 'final') {
       if (!next || !startFinal(next.id)) return navigate('/grammar');
       store.updateSettings({ grammar: { ...g, finalSet: next.set } as never });
-    } else restartExam(r, settings.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
+    } else restartExam(r, settings.ai, { verify: g.verify, bank: src });
     navigate('/grammar/exam');
   };
   const actions: { label: string; run: () => void }[] = [
     ...(redo.length ? [{ label: `重练 ${redo.length} 题`, run: () => void openReplay(redo) }] : []),
-    { label: r.paper === 'final' ? (next ? startSetLabel(next.set) : '回到期末模拟') : `开始一套${spec.name}`, run: again },
+    { label: r.paper === 'final' ? (next ? startSetLabel(next.set) : '回到期末模拟') : `开始一套${spec.name}`, run: () => void again() },
     ...(worst.length ? [{ label: `练最弱的 ${worst.length} 个考点`, run: practiceWeak }] : []),
   ];
   useEnterToStart(actions[0].run, true, 900);

@@ -9,6 +9,7 @@ import { clipsOf, normalizeFinalContent, type FinalContent } from '../final/mode
 import { ImportProblem, normalizeFinalGrammar } from '../ai/finalExam';
 import { normalizeCourseFile } from '../translate/course';
 import { importBank, loadBank, parseBankFile } from '../translate/bank';
+import { readFileText } from '../readFile';
 
 const finalClipIds = (c: FinalContent) => [...clipsOf(c, 'mc'), ...clipsOf(c, 'ty'), ...clipsOf(c, 'dc')];
 
@@ -72,9 +73,9 @@ export const importBankFiles = async (files: File[]): Promise<BankReport> => {
       audio.push(f);
       continue;
     }
-    if (!/\.json$/i.test(f.name)) continue;
+    if (!/\.(json|txt|gz)$/i.test(f.name)) continue;
     try {
-      const data = JSON.parse(await f.text());
+      const data = JSON.parse(await readFileText(f));
       if (!isBankFile(data)) {
         if (parseBankFile(data).sentences.length) sentences.push(f);
         else bad++;

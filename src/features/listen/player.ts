@@ -38,25 +38,30 @@ export const TIME_SCALE = typeof location !== 'undefined' && /[?&]e2e\b/.test(lo
 export type PlayError = 'missing' | 'broken' | 'blocked';
 export const PLAY_ERROR: Record<PlayError, string> = { missing: '没有这段录音', broken: '这段录音无法播放', blocked: '浏览器拦截了播放' };
 
+/** 现在归第几次播放用：播放元素只有一个，被后一次顶掉的不能再去停它、清它的回调 */
+let turn = 0;
+
 /** 放一段。放完或被打断返回 null；没放出来返回原因，调用的地方停下来说明，不能当成放完了 */
 export const playOne = (url: string, rate: () => number, alive: () => boolean) => {
   const a = audio();
   if (!a) return Promise.resolve<PlayError | null>('broken');
+  const my = ++turn;
   return new Promise<PlayError | null>((resolve) => {
     const done = (why: PlayError | null = null) => {
-      a.onended = null;
-      a.onerror = null;
       clearInterval(watch);
+      if (my === turn) {
+        a.onended = null;
+        a.onerror = null;
+      }
       resolve(why);
     };
     a.onended = () => done();
     a.onerror = () => done(alive() ? 'broken' : null);
     // 被打断（token 变了）也要结束等待
     const watch = setInterval(() => {
-      if (!alive()) {
-        a.pause();
-        done();
-      }
+      if (alive() && my === turn) return;
+      if (my === turn) a.pause();
+      done();
     }, 120);
     a.src = url;
     a.playbackRate = rate();

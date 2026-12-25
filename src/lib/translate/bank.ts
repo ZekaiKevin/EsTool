@@ -5,6 +5,7 @@ import { parseGenObject, countEs } from './prompt';
 import { corpusNow, loadCorpus, type Article } from '../read/corpus';
 import type { TextSource } from '../read/model';
 import { sideDb } from '../db/side';
+import { readFileText } from '../readFile';
 
 const db = sideDb('xiyu-trans', ['kv']);
 const get = <T,>(k: string) => db.get<T>('kv', k);
@@ -56,7 +57,7 @@ export const importBank = async (files: File[]): Promise<string> => {
   let dup = 0;
   let bad = 0;
   for (const f of files) {
-    const { sentences, skipped } = parseBankFile(JSON.parse(await f.text()));
+    const { sentences, skipped } = parseBankFile(JSON.parse(await readFileText(f)));
     bad += skipped;
     for (const s of sentences) {
       if (have.has(s.id)) {

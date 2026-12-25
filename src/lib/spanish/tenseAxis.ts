@@ -22,24 +22,24 @@ export interface AxisStop {
   /** 轴上并排给出的另一个时态（昨天的事：简单过去时 / 过去未完成时） */
   also?: TenseId;
   /** 也说得通的时态，练习时算对 */
-  ok?: { ind?: TenseId; sub?: TenseId };
+  ok?: { ind?: TenseId[]; sub?: TenseId[] };
   /** 到某时为止已经做完：只配会“做完”的动词，动词前加 ya */
   by?: boolean;
 }
 
 export const AXIS: Record<AxisBase, AxisStop[]> = {
   now: [
-    { id: 'n1', label: '昨天', es: 'ayer', cn: '昨天', rel: 'before', ind: 'preterite', also: 'imperfect', sub: 'subjImperfect', ok: { ind: 'imperfect', sub: 'subjPerfect' } },
-    { id: 'n2', label: '今天上午', es: 'esta mañana', cn: '今天上午', rel: 'before', ind: 'perfect', sub: 'subjPerfect', ok: { ind: 'preterite', sub: 'subjImperfect' } },
+    { id: 'n1', label: '昨天', es: 'ayer', cn: '昨天', rel: 'before', ind: 'preterite', also: 'imperfect', sub: 'subjImperfect', ok: { ind: ['imperfect'], sub: ['subjPerfect'] } },
+    { id: 'n2', label: '今天上午', es: 'esta mañana', cn: '今天上午', rel: 'before', ind: 'perfect', sub: 'subjPerfect', ok: { ind: ['preterite', 'imperfect'], sub: ['subjImperfect'] } },
     { id: 'n3', label: '现在', es: 'ahora', cn: '现在', rel: 'same', ind: 'indicative', sub: 'subjunctive' },
-    { id: 'n4', label: '明天', es: 'mañana', cn: '明天', rel: 'after', ind: 'futureImperfect', sub: 'subjunctive', ok: { ind: 'indicative' } },
-    { id: 'n5', label: '周一前', es: 'para el lunes', cn: '周一前', rel: 'after', ind: 'futurePerfect', sub: 'subjPerfect', ok: { ind: 'futureImperfect', sub: 'subjunctive' }, by: true },
+    { id: 'n4', label: '明天', es: 'mañana', cn: '明天', rel: 'after', ind: 'futureImperfect', sub: 'subjunctive', ok: { ind: ['indicative'] } },
+    { id: 'n5', label: '周一前', es: 'para el lunes', cn: '周一前', rel: 'after', ind: 'futurePerfect', sub: 'subjPerfect', ok: { ind: ['futureImperfect'], sub: ['subjunctive'] }, by: true },
   ],
   past: [
-    { id: 'p1', label: '前一天', es: 'el día anterior', cn: '前一天', rel: 'before', ind: 'pluperfect', sub: 'subjPluperfect', ok: { ind: 'preterite', sub: 'subjImperfect' } },
+    { id: 'p1', label: '前一天', es: 'el día anterior', cn: '前一天', rel: 'before', ind: 'pluperfect', sub: 'subjPluperfect', ok: { ind: ['preterite', 'imperfect'], sub: ['subjImperfect'] } },
     { id: 'p2', label: '那时候', es: 'en ese momento', cn: '那会儿', rel: 'same', ind: 'imperfect', sub: 'subjImperfect' },
-    { id: 'p3', label: '第二天', es: 'al día siguiente', cn: '第二天', rel: 'after', ind: 'conditional', sub: 'subjImperfect', ok: { ind: 'imperfect' } },
-    { id: 'p4', label: '下周一前', es: 'para el lunes siguiente', cn: '下周一前', rel: 'after', ind: 'conditionalPerfect', sub: 'subjPluperfect', ok: { ind: 'conditional', sub: 'subjImperfect' }, by: true },
+    { id: 'p3', label: '第二天', es: 'al día siguiente', cn: '第二天', rel: 'after', ind: 'conditional', sub: 'subjImperfect', ok: { ind: ['imperfect'] } },
+    { id: 'p4', label: '下周一前', es: 'para el lunes siguiente', cn: '下周一前', rel: 'after', ind: 'conditionalPerfect', sub: 'subjPluperfect', ok: { ind: ['conditional'], sub: ['subjImperfect'] }, by: true },
   ],
 };
 
@@ -162,8 +162,7 @@ export const makeAxisItem = (
   const fits = all.filter((t) => (p === 0 ? forMe(t) : !(t.id === 'querer' && p === 3)));
   const trigger = pickOne(fits.length ? fits : all.filter((t) => !t.other), rnd);
   const typeId = mood === 'ind' ? stop.ind : stop.sub;
-  const alt = stop.ok?.[mood];
-  const accept = alt ? formAt(verb, alt, p) : '';
+  const accept = (stop.ok?.[mood] ?? []).map((t) => formAt(verb, t, p)).filter(Boolean).join(' / ');
   return {
     verb,
     typeId,

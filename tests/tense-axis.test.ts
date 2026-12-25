@@ -115,6 +115,9 @@ test('也说得通的写法记在题里', () => {
   const s = makeAxisItem('now', AXIS.now[3], 'sub', { verb: 'venir', p: 2, rnd: rng(1) })!;
   assert.equal(s.correct, 'venga');
   assert.equal(s.cue.accept, undefined);
+  // 今天上午、前一天的事：过去未完成时也说得通（estaba en casa esta mañana）
+  assert.equal(makeAxisItem('now', AXIS.now[1], 'ind', { verb: 'estar', p: 2, rnd: rng(1) })!.cue.accept, 'estuvo / estaba');
+  assert.equal(makeAxisItem('past', AXIS.past[0], 'ind', { verb: 'tener', p: 2, rnd: rng(1) })!.cue.accept, 'tuvo / tenía');
 });
 
 test('重练：同一个动词、时态、人称换一句', () => {

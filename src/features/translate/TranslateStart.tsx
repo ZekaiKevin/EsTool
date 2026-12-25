@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Card, Kbd, confirmDialog } from '../../components/ui';
+import { Card, Kbd } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
 import { ConfigNotice, CheckChip, useEnterToStart } from '../setupParts';
 import { Pills } from '../listen/ListenStart';
@@ -17,6 +17,7 @@ import { sourceOf } from '../../lib/bank/model';
 import type { TransDir } from '../../lib/translate/model';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
+import { mayReplace } from '../ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -49,11 +50,10 @@ export const TranslateStart = () => {
   const n = src.mode === 'bank' ? take : p.count;
   const empty = src.mode === 'bank' && !take;
   const doneN = running ? running.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
-  const activeDone = active ? active.items.filter((x) => x.state === 'graded' || x.state === 'skipped').length : 0;
 
   const go = async (useRedo: boolean) => {
     if (configErr || (!useRedo && empty)) return;
-    if (active && activeDone && !(await confirmDialog({ title: '放弃这组练习？', body: `已做的 ${activeDone} 题不会保存。`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('trans'))) return;
     await discardTrans();
     startTranslate(p, useRedo ? redo : undefined);
     navigate('/translate/quiz');

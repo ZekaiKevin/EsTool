@@ -32,6 +32,8 @@ test('认文件：看内容，不看文件名', () => {
   assert.equal(kind({ mistakeStorage: {} }), 'backup');
   assert.equal(kind({ d: { ser: [] } }), 'dict');
   assert.equal(kind({ venga: ['venir'], fuera: ['ser', 'ir'] }), 'dict');
+  assert.equal(kind({ venga: [{ l: 'venir', t: ['subj'] }] }), 'dict');
+  assert.equal(kind({ forms: { venga: 'venir' } }), 'dict');
   assert.equal(kind([{ dir: 'zh-es', src: '你好', ref: 'Hola' }]), 'bank');
   assert.equal(kind([{ title: 'a', text: 'b' }]), 'corpus');
   assert.equal(kind({ articles: [{ title: 'a', text: 'b' }] }), 'corpus');
@@ -48,6 +50,10 @@ test('认不出的说清楚为什么', () => {
   assert.match(err('{"format":"xiyu-foo"}'), /xiyu-foo/);
   assert.match(err('{"lunes":{"a":1}}'), /认不出/);
   assert.match(err('hola'), /认不出/);
+  // 别的软件的配置文件：不能当成变形表，不然会把词典里的整张表换掉
+  assert.match(err('{"name":"x","version":"1.0","description":"hi"}'), /认不出/);
+  assert.match(err('{"apiKey":"k","baseUrl":"u"}'), /认不出/);
+  assert.match(err('{"name":"hola","title":"libro"}'), /认不出/);
 });
 
 test('JSON 坏在哪儿：引号没转义、少逗号、多逗号都指到那一行', () => {
@@ -146,4 +152,33 @@ test('选整个存档文件夹：每天的备份只取最新一份，设置和�
   assert.deepEqual(pickFromFolder([f('存档/设置.json')]).map((x) => x.name), ['设置.json']);
   // 一个一个选的文件不受影响
   assert.equal(pickFromFolder([json({}, '备份1.json'), json({}, '备份2.json')]).length, 2);
+});
+
+test('整个存档文件夹：特意留下的备份也要，听力录音不当成题库录音', () => {
+  const at = (path: string) => json({}, path.split('/').pop()!, `存档/${path}`);
+  const files = ['备份/西语助手备份-2026-12-24.json', '备份/西语助手备份-2026-12-25.json', '备份/西语助手备份-2026-12-25-1830.json', '设置.json', '听力录音/2026-12-24 1010 DELE A2/T1-01.ogg', '题库/语法.json', '题库/录音/l_a/s1.ogg', '错题本.md'].map(at);
+  assert.deepEqual(
+    pickFromFolder(files).map((f) => f.name),
+    ['西语助手备份-2026-12-25.json', '西语助手备份-2026-12-25-1830.json', '语法.json', 's1.ogg'],
+  );
+});
+
+test('.gz 的题库和文章也能导', async () => {
+  const gz = async (x: unknown, name: string) => new File([await new Response(new Blob([JSON.stringify(x)]).stream().pipeThrough(new CompressionStream('gzip'))).blob()], name);
+  bank.entries.clear();
+  const course = { format: 'xiyu-bank', version: 1, kind: 'course', book: '压缩的课本', entries: [{ lesson: 1, no: 1, zh: '你好。', es: 'Hola.', ref: 'book' }] };
+  const [r] = await importFiles([await gz(course, 'course.json.gz')], none);
+  assert.equal(r.state, 'ok');
+  assert.match(r.text, /已导入 1 题/);
+  // 文章：Node 里没有 IndexedDB，存不下；但不能说成“不是有效的 JSON”
+  const [a] = await importFiles([await gz({ articles: [{ id: 'gz-1', title: 'Título', text: 'Texto del artículo. '.repeat(40) }] }, 'art.json.gz')], none);
+  assert.equal(a.kind, 'corpus');
+  assert.doesNotMatch(a.text, /有效的 JSON/);
+});
+
+test('同时选两份词典：只用后一份，前一份说明没导入', async () => {
+  const dict = (w: string) => ({ d: { [w]: [{ p: '名', s: [{ z: '意思' }] }] } });
+  const out = await importFiles([json(dict('uno'), '一.json'), json(dict('dos'), '二.json')], none);
+  assert.deepEqual(out.map((r) => [r.name, r.state]), [['一.json', 'bad'], ['二.json', 'ok']]);
+  assert.match(out[0].text, /二\.json/);
 });

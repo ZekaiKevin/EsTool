@@ -5,8 +5,9 @@ import { importBankFiles } from '../bank/io';
 import { ImportProblem } from '../ai/finalExam';
 import { store } from '../db/store';
 import { isLegacyArchive } from '../db/migrate';
-import { importDictFiles, readFileText } from '../dict/storage';
+import { importDictFiles } from '../dict/storage';
 import { importCorpus } from '../read/corpus';
+import { readFileText } from '../readFile';
 
 export type ImportKind = 'library' | 'examples' | 'confuse' | 'bank' | 'dict' | 'corpus' | 'backup';
 export const KIND_LABEL: Record<ImportKind, string> = { library: '词库', examples: '例句', confuse: '易混词', bank: '题库', dict: '词典', corpus: '文章', backup: '备份' };
@@ -65,6 +66,9 @@ const jsonError = (text: string): Pick<Sniffed, 'error' | 'near'> => {
   return { error: `JSON 有误（第 ${line} 行）`, near: `第 ${line} 行，“${text.slice(at, at + 1)}”这里：${text.slice(from, at + 40).split('\n')[0].trim()}` };
 };
 
+/** { 变形: "原形" } 这种写法至少这么多条才认：真的变形表有几万条，几条的多半是别的软件的配置 */
+const MIN_FORMS = 100;
+
 /** 看内容认文件，不看文件名 */
 export const sniff = (text: string): Sniffed => {
   const body = text.replace(/^\uFEFF/, '');
@@ -95,10 +99,12 @@ export const sniff = (text: string): Sniffed => {
     if (first && [first.text, first.content, first.body].some((x) => typeof x === 'string')) return { kind: 'corpus', json };
     return { kind: null, error: list.length ? '认不出文件内容' : '文件里没有内容' };
   }
-  // 词典的变形表：{ 变形: 原形 | 原形[] }
+  // 词典的变形表：{ 变形: 原形 | 原形[] }。导入会换掉整张表，所以两边都得是西语单词，别的扁平 JSON 不能算
   if (obj(json)) {
-    const rows = Object.entries(obj(json.forms) ? json.forms : json).filter(([k]) => k !== 'meta').slice(0, 30);
-    if (rows.length && rows.every(([, v]) => typeof v === 'string' || (Array.isArray(v) && v.length > 0))) return { kind: 'dict', json };
+    const rows = Object.entries(obj(json.forms) ? json.forms : json).filter(([k]) => k !== 'meta');
+    const word = (x: unknown) => typeof x === 'string' && /^[a-záéíóúüñ]+(?:[ -][a-záéíóúüñ]+)*$/i.test(x);
+    const good = rows.filter(([k, v]) => word(k) && (Array.isArray(v) ? v.length > 0 && v.every((x) => word(x) || (obj(x) && word(x.l ?? x.lemma))) : word(v)));
+    if (good.length && good.length >= rows.length * 0.95 && (obj(json.forms) || good.length >= MIN_FORMS || good.every(([, v]) => Array.isArray(v)))) return { kind: 'dict', json };
   }
   return { kind: null, error: '认不出文件内容' };
 };
@@ -120,15 +126,21 @@ const ORDER: ImportKind[] = ['library', 'examples', 'confuse', 'bank', 'dict', '
 
 const pathOf = (f: File) => (f as File & { webkitRelativePath?: string }).webkitRelativePath || '';
 
-/** 选了整个文件夹（多半是存档）：只留能导入的。每天一份的备份取最新的一份，里面已经有设置 */
+/**
+ * 选了整个文件夹（多半是存档）：只留能导入的。每天一份的备份取最新的一份，里面已经有设置；
+ * 名字带时间的（…-HHMM.json）是存档时特意留下的，里面有别的备份没有的记录，都要。
+ * 听力录音只是给人听的，不导入；题库的录音在 题库/录音/
+ */
 export const pickFromFolder = (files: File[]): File[] => {
-  const daily = files.filter((f) => /(^|\/)备份\/[^/]+\.json$/.test(pathOf(f))).sort((a, b) => (a.name < b.name ? 1 : -1));
+  const backups = files.filter((f) => /(^|\/)备份\/[^/]+\.json$/.test(pathOf(f)));
+  const kept = backups.filter((f) => /-\d{4}-\d{2}-\d{2}-\d{4}(?:-\d+)?\.json$/.test(f.name));
+  const daily = backups.filter((f) => !kept.includes(f)).sort((a, b) => (a.name < b.name ? 1 : -1));
   return files.filter((f) => {
     const path = pathOf(f);
     if (!path) return true;
-    if (/(^|\/)\./.test(path) || !/\.(json|gz|js|txt|csv|ogg|wav)$/i.test(path)) return false;
+    if (/(^|\/)\./.test(path) || /(^|\/)听力录音\//.test(path) || !/\.(json|gz|js|txt|csv|ogg|wav)$/i.test(path)) return false;
     if (daily.includes(f)) return f === daily[0];
-    return !(daily.length && f.name === '设置.json');
+    return !(backups.length && f.name === '设置.json');
   });
 };
 
@@ -170,9 +182,12 @@ export const importFiles = async (all: File[], library: ImportLibrary): Promise<
         });
       continue;
     }
-    // 词典和变形表是一套，放在一起存
+    // 词典和变形表是一套，放在一起存。各只能有一份：同一种选了两份，用后一份
     if (kind === 'dict' && mine.length) {
-      await run(names(mine), kind, async () => void add(names(mine), kind, await importDictFiles(mine.map((x) => x.file))));
+      const isDict = (x: (typeof mine)[number]) => obj(x.s.json) && obj(x.s.json.d);
+      const use = [mine.filter(isDict).pop(), mine.filter((x) => !isDict(x)).pop()].filter((x) => !!x);
+      for (const x of mine) if (!use.includes(x)) add(x.file.name, kind, `未导入（同时选了两份${isDict(x) ? '词典' : '变形表'}，用的是${use.find((y) => isDict(y) === isDict(x))!.file.name}）`, [], 'bad');
+      await run(names(use), kind, async () => void add(names(use), kind, await importDictFiles(use.map((x) => x.file))));
       continue;
     }
     for (const x of mine)

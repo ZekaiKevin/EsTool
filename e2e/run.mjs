@@ -1523,7 +1523,7 @@ const run = async () => {
     await page.getByRole('button', { name: /开始 4 句/ }).first().click();
     await page.waitForSelector('text=第 1 课 · 第 1 句');
     await page.fill('#trans-answer', 'Ayer no vino.');
-    await page.getByRole('button', { name: '对照', exact: true }).click();
+    await page.getByRole('button', { name: /^对照/ }).click();
     await page.waitForSelector('section[aria-label="对照课本"]');
     assert(await page.locator('section[aria-label="对照课本"] ins').count() > 0, '对照课本应标出课本多出来的部分');
     await page.waitForTimeout(400);
@@ -1531,7 +1531,7 @@ const run = async () => {
     // 判完直接到下一句
     await page.keyboard.press('2');
     await page.waitForSelector('text=第 1 课 · 第 2 句');
-    await page.getByRole('button', { name: '对照', exact: true }).click();
+    await page.getByRole('button', { name: /^对照/ }).click();
     await page.waitForSelector('section[aria-label="对照课本"] >> text=没写');
     await page.keyboard.press('1');
     await page.waitForSelector('text=第 2 课 · 第 1 句');

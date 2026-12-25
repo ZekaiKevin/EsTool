@@ -26,6 +26,7 @@ export const FILE_FORMATS: FileFormat[] = [
       '`verb` 指向 `verbs` 里的动词。命令式 5 个形式（tú、usted、nosotros、vosotros、ustedes），其余 6 个；不存在的写 null',
       '没写的将来时、副动词、过去分词、复合时态按规则推出；不规则的和 `forms` 并列写 `gerund`、`participle`',
       '例句可以写在词的 `ex` 里，写法同“例句”',
+      '以前的 .js、.txt 词库也能导入',
     ],
     sample: `{
   "format": "xiyu-library",

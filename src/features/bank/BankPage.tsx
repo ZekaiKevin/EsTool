@@ -37,9 +37,9 @@ import { Para, paragraphs } from '../read/parts';
 import { startReplay } from '../grammar/run';
 import { mayReplace } from '../ResumeStrip';
 import { startExamFromPassages } from '../grammar/exam';
-import { answeredCount, getListen, listenConfigError, startListen } from '../listen/run';
-import { getRead, readAnswered, startRead } from '../read/run';
-import { startTranslate, transConfigError, transNow } from '../translate/run';
+import { listenConfigError, startListen } from '../listen/run';
+import { startRead } from '../read/run';
+import { startTranslate, transConfigError } from '../translate/run';
 import { useBank } from './SourceCard';
 
 type Tab = 'grammar' | 'listen' | 'read' | 'trans';
@@ -182,7 +182,7 @@ const Box = ({ state }: { state: 'on' | 'some' | 'off' }) => (
 const Select = ({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) => (
   <label className={cx('relative flex min-h-11 cursor-pointer items-center gap-2 rounded-[11px] border bg-surface pr-8 pl-3', value !== 'all' ? 'border-accent' : 'border-line')}>
     <span className="text-[13px] text-ink-3">{label}</span>
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[190px] cursor-pointer truncate appearance-none border-none bg-transparent text-[13px] font-semibold text-ink outline-none">
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[190px] cursor-pointer truncate appearance-none border-none bg-transparent text-[13px] font-semibold text-ink outline-none">
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -583,6 +583,7 @@ export const BankPage = () => {
       const ps = list as PassageEntry[];
       const p = ps[0].paper;
       const same = ps.filter((e) => e.paper === p);
+      if (!(await mayReplace('exam'))) return;
       if (!startExamFromPassages(p, same.map((e) => ({ section: e.section, passage: e.passage })))) return toast('这几篇无法组卷', 'bad');
       if (same.length < ps.length) toast(`只练${p === 8 ? '专八' : '专四'}的 ${same.length} 篇`);
       return navigate('/grammar/exam');
@@ -596,8 +597,7 @@ export const BankPage = () => {
         const err = listenConfigError();
         if (err) return toast(`部分录音需要重新合成：${err}`, 'bad');
       }
-      const r = getListen();
-      if (r && answeredCount(r) && !(await confirmDialog({ title: `放弃未完成的 ${r.level} 听力？`, confirmText: '放弃' }))) return;
+      if (!(await mayReplace('listen'))) return;
       startListen({ level, mode: 'practice', accent: 'mix', entries: pick });
       if (pick.length < ls.length) toast('同一部分只练第一套');
       return navigate('/listen/prep');
@@ -607,8 +607,7 @@ export const BankPage = () => {
       const p = rs[0].paper;
       const seen = new Set<string>();
       const pick = rs.filter((e) => e.paper === p && !seen.has(e.task) && !!seen.add(e.task));
-      const r = getRead();
-      if (r && readAnswered(r) && !(await confirmDialog({ title: '放弃未完成的阅读？', confirmText: '放弃' }))) return;
+      if (!(await mayReplace('read'))) return;
       startRead({ paper: p, mode: 'practice', entries: pick });
       if (pick.length < rs.length) toast('同一部分只练第一套');
       return navigate('/read/prep');
@@ -616,8 +615,7 @@ export const BankPage = () => {
     const ts = list as TransEntry[];
     const err = transConfigError();
     if (err) return toast(`AI 批改不可用：${err}`, 'bad');
-    const t = transNow();
-    if (t && t.items.some((x) => x.state === 'graded') && !(await confirmDialog({ title: '放弃这组翻译？', confirmText: '放弃' }))) return;
+    if (!(await mayReplace('trans'))) return;
     const dirs = new Set<TransDir>(ts.map((e) => e.s.dir));
     startTranslate({ dir: dirs.size === 1 ? [...dirs][0] : 'mix', level: ts[0].s.level, topics: [], count: ts.length }, ts.map((e) => e.s), { fromBank: true });
     navigate('/translate/quiz');
