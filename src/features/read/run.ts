@@ -44,7 +44,8 @@ const KEY = 'read-current';
 export const rSpec = (r: Pick<ReadRun, 'paper'>, id: string): ReadTaskSpec => PAPERS[r.paper].tasks.find((t) => t.id === id)!;
 
 let run: ReadRun | null = null;
-let loaded = false;
+/** 只读一次；同时来问的等同一次读完 */
+let loading: Promise<void> | null = null;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
@@ -271,14 +272,15 @@ export const startRead = (opts: { paper: ReadPaper; mode: ReadMode; only?: strin
 };
 
 export const loadRead = async () => {
-  if (loaded) return run;
-  loaded = true;
-  const saved = await idbGet<ReadRun>('runs', KEY);
-  if (saved && !run) {
-    run = saved;
-    emit();
-    resume();
-  }
+  loading ??= (async () => {
+    const saved = await idbGet<ReadRun>('runs', KEY);
+    if (saved && !run) {
+      run = saved;
+      emit();
+      resume();
+    }
+  })().catch(() => {});
+  await loading;
   return run;
 };
 

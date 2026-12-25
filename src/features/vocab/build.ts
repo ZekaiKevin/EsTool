@@ -99,10 +99,10 @@ export const buildVocabSession = (prefs: VocabPrefs, libs: LibRange[]): ActiveSe
 };
 
 /** 成绩页“重练”：只练这一组没做对的词，方向和原来一样。一个都找不到（词库删了）返回 null */
-/** 这一组是默写还是选择：今日复习总是默写，按课次的写在 compareKey 里，看不出来的照现在的设置 */
+/** 这一组是默写还是选择：写在 compareKey 里，看不出来的照现在的设置 */
 const modeOf = (s: Session): VocabMode => {
   const key = s.compareKey;
-  if (key.startsWith('review')) return 'type';
+  if (key.startsWith('review:')) return readReviewKey(key).mode;
   if (/:choice$/.test(key)) return 'choice';
   if (/^vocab:(?!mistakes).*:(cn_to_es|es_to_cn|mixed)$/.test(key)) return 'type';
   const orig = key.startsWith('retry:') ? store.sessions.find((x) => x.id === key.slice(6)) : undefined;
@@ -127,6 +127,13 @@ export const buildVocabRetry = (s: Session): ActiveSession | null => {
   return { id: newId(), kind: 'vocab', title: '单词默写 · 错题重练', subtitle: `${questions.length} 题`, compareKey: `retry:${s.id}`, questions: shuffle(questions), fromMistakes: true, home: '/vocab' };
 };
 
+/** 默认（中 → 西、默写）只写词库，和以前的记录接得上 */
+const reviewKey = (ids: string[], dir: VocabPrefs['direction'], mode: VocabMode) => `review:${ids.join('+')}${dir === 'cn_to_es' && mode === 'type' ? '' : `|${dir}|${mode}`}`;
+export const readReviewKey = (key: string) => {
+  const [ids, dir = 'cn_to_es', mode = 'type'] = key.replace(/^review:/, '').split('|');
+  return { ids: ids.split('+'), dir: dir as VocabPrefs['direction'], mode: mode as VocabMode };
+};
+
 /** 多本词库一起复习：各本的到期词合在一起，新词总数仍按每天新词上限 */
 export const buildMultiReviewSession = (entries: { queue: TodayQueue; p: ParsedLibrary }[], dir: VocabPrefs['direction'] = 'cn_to_es', max = REVIEW_MAX, mode: VocabMode = 'type'): ActiveSession | string => {
   if (entries.length === 1) return buildReviewSession(entries[0].queue, entries[0].p, dir, max, mode);
@@ -140,7 +147,7 @@ export const buildMultiReviewSession = (entries: { queue: TodayQueue; p: ParsedL
     kind: 'vocab',
     title: '今日复习',
     subtitle: `${entries.map((e) => e.p.lib.name).join(' + ')} · 到期 ${due.length} · 新词 ${fresh.length}`,
-    compareKey: `review:${entries.map((e) => e.p.lib.id).join('+')}`,
+    compareKey: reviewKey(entries.map((e) => e.p.lib.id), dir, mode),
     questions,
     fromMistakes: false,
     home: '/vocab',
@@ -165,7 +172,7 @@ export const buildReviewSession = (queue: TodayQueue, p: ParsedLibrary, dir: Voc
     kind: 'vocab',
     title: '今日复习',
     subtitle: `${p.lib.name} · 到期 ${due.length} · 新词 ${fresh.length}`,
-    compareKey: `review:${p.lib.id}`,
+    compareKey: reviewKey([p.lib.id], dir, mode),
     questions,
     fromMistakes: false,
     home: '/',

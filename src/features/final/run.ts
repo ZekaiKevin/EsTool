@@ -38,7 +38,8 @@ export interface FinalRun {
 
 const KEY = 'final';
 let run: FinalRun | null = null;
-let loaded = false;
+/** 只读一次；同时来问的等同一次读完 */
+let loading: Promise<void> | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const save = () => {
@@ -59,15 +60,16 @@ export const useFinal = () =>
   );
 
 export const loadFinal = async () => {
-  if (loaded) return run;
-  loaded = true;
-  const saved = await idbGet<FinalRun>('runs', KEY).catch(() => undefined);
-  if (saved && !run) {
-    run = saved;
-    emit();
-  }
-  await bank.load();
-  if (run) void prepare();
+  loading ??= (async () => {
+    const saved = await idbGet<FinalRun>('runs', KEY).catch(() => undefined);
+    if (saved && !run) {
+      run = saved;
+      emit();
+    }
+    await bank.load();
+    if (run) void prepare();
+  })().catch(() => {});
+  await loading;
   return run;
 };
 
@@ -96,7 +98,7 @@ export const startFinal = (o: { entryId: string; mode: FinalMode; parts: FinalPa
   const clips: Record<string, ClipStatus> = {};
   for (const p of parts) for (const id of clipsOf(e.content, p)) clips[id] = id in e.audio ? 'done' : 'pending';
   run = { id: newId(), entryId: e.id, set: e.set, mode: o.mode, parts, startedAt: Date.now(), part: 0, answers: { mc: {}, ty: {}, dc: '' }, played: [], clips, note: '' };
-  loaded = true;
+  loading ??= Promise.resolve();
   emit();
   save();
   void prepare();

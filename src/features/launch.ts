@@ -19,7 +19,7 @@ import { POS_LABELS } from '../lib/spanish/vocab';
 import { startGrammarRun, startReplay } from './grammar/run';
 import { mayReplace } from './ResumeStrip';
 import { AXIS_KEY, buildAxisSession, buildVerbSession } from './verb/build';
-import { buildMultiReviewSession, buildReviewSession, buildVocabSession, type LibRange } from './vocab/build';
+import { buildMultiReviewSession, buildVocabSession, readReviewKey, type LibRange } from './vocab/build';
 
 /** 重练一组最多几题 */
 export const REDO_MAX = 20;
@@ -61,11 +61,12 @@ const drillTense = (id: TenseId, lib = store.currentLibrary) =>
 
 /** 今日复习的下一组：剩下几个词、怎么开始。没有剩的返回 null */
 export const nextReview = (key: string): { left: number; build: () => ActiveSession | string } | null => {
-  const libs = key.replace(/^review:/, '').split('+').flatMap((id) => store.libraries.find((l) => l.id === id) ?? []);
+  const { ids, dir, mode } = readReviewKey(key);
+  const libs = ids.flatMap((id) => store.libraries.find((l) => l.id === id) ?? []);
   const entries = libs.map((l) => ({ p: store.parsedLibrary(l), queue: todayQueue(store, store.parsedLibrary(l)) }));
   const left = entries.reduce((n, x) => n + x.queue.due.length + x.queue.fresh.length, 0);
   if (!left) return null;
-  return { left, build: () => (entries.length === 1 ? buildReviewSession(entries[0].queue, entries[0].p) : buildMultiReviewSession(entries)) };
+  return { left, build: () => buildMultiReviewSession(entries, dir, undefined, mode) };
 };
 
 /** 和这一组一样的条件再来一组；条件找不回来（词库删了）返回 null */
@@ -103,7 +104,7 @@ export const againOf = (s: Session): { label: string; start: () => void } | null
   }
   if (key === 'ai:mistakes') return store.aiMistakes.size ? { label: '再来一组', start: () => void redoGrammar() } : null;
   const skills = /^ai:skills:(4|8):([^:]*):([^:]*)$/.exec(key);
-  if (skills) return { label: '再来一组', start: () => void openSkills(skills[2].split(','), { level: Number(skills[1]) as Level, formats: skills[3].split(',') as Format[], count: s.total || grammarPrefs().count }) };
+  if (skills) return { label: '再来一组', start: () => void openSkills(skills[2].split(','), { level: Number(skills[1]) as Level, formats: skills[3].split(',') as Format[], count: s.asked || s.total || grammarPrefs().count }) };
   return null;
 };
 

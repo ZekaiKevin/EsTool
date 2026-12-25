@@ -891,7 +891,7 @@ const run = async () => {
   await page.waitForSelector('dialog[open]');
   await page.locator('dialog[open] input').fill('导回来的第二册');
   await page.getByRole('button', { name: '导入', exact: true }).click();
-  await page.locator('main span.truncate', { hasText: '导回来的第二册' }).waitFor();
+  await page.getByRole('radio', { name: '使用 导回来的第二册' }).waitFor();
   // 例句文件：按词 id 自动挂到对应的词库（这里和内置词库 id 一样，按文件里写的词库名区分）
   const exPath = path.join(shots, 'examples.json');
   fs.writeFileSync(exPath, JSON.stringify({ format: 'xiyu-examples', version: 1, library: '导回来的第二册', items: { '1-atareado': [{ es: 'Hoy estoy muy atareado.', cn: '我今天很忙。', w: 'atareado', sense: 0 }], '1-noviembre': [{ es: 'Mi cumpleaños es en noviembre.', cn: '我的生日在十一月。', w: 'noviembre' }] } }));
@@ -919,7 +919,7 @@ const run = async () => {
   await page.getByRole('button', { name: '导入', exact: true }).click();
   await page.waitForSelector('dialog[open] input');
   await page.getByRole('button', { name: '导入', exact: true }).click();
-  await page.locator('main span.truncate', { hasText: 'old-lib' }).waitFor();
+  await page.getByRole('radio', { name: '使用 old-lib' }).waitFor();
   const oldLib = await S(() => { const l = window.__xiyu.store.libraries.find((x) => x.name === 'old-lib'); return l && { data: !!l.data, words: window.__xiyu.store.parsedLibrary(l).words.map((w) => w.acceptedEs) }; });
   assert(oldLib?.data && JSON.stringify(oldLib.words[1].sort()) === '["buena","bueno"]', `旧格式没转好：${JSON.stringify(oldLib)}`);
   await page.getByRole('radio', { name: '使用 导回来的第二册' }).click();

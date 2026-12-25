@@ -41,7 +41,8 @@ export interface TransRun {
 
 const KEY = 'trans-current';
 let run: TransRun | null = null;
-let loaded = false;
+/** 只读一次；同时来问的等同一次读完 */
+let loading: Promise<void> | null = null;
 let controller: AbortController | null = null;
 const subs = new Set<() => void>();
 const emit = () => {
@@ -67,15 +68,16 @@ export const useTrans = () => useSyncExternalStore((f) => (subs.add(f), () => su
 export const transNow = () => run;
 
 export const loadTrans = async () => {
-  if (loaded) return run;
-  loaded = true;
-  const saved = await idbGet<TransRun>('runs', KEY);
-  if (saved && !run) {
-    // 刷新时正在批改 / 出题的，改回可重试的状态
-    run = { ...saved, gen: saved.gen === 'generating' ? (saved.items.length ? 'done' : 'error') : saved.gen, items: saved.items.map((x) => (x.state === 'grading' ? { ...x, state: x.grade ? 'graded' : 'todo' } : x)) };
-    if (run.gen === 'error' && !run.note) run.note = '生成中断';
-    emit();
-  }
+  loading ??= (async () => {
+    const saved = await idbGet<TransRun>('runs', KEY);
+    if (saved && !run) {
+      // 刷新时正在批改 / 出题的，改回可重试的状态
+      run = { ...saved, gen: saved.gen === 'generating' ? (saved.items.length ? 'done' : 'error') : saved.gen, items: saved.items.map((x) => (x.state === 'grading' ? { ...x, state: x.grade ? 'graded' : 'todo' } : x)) };
+      if (run.gen === 'error' && !run.note) run.note = '生成中断';
+      emit();
+    }
+  })().catch(() => {});
+  await loading;
   return run;
 };
 

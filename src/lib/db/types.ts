@@ -351,6 +351,8 @@ export interface Session {
   items: SessionItem[];
   /** 同类上一组对比用的键，如 "vocab:default:L1-1" */
   compareKey: string;
+  /** 语法：原来要出几题（没出够时比 total 多），“再来一组”用 */
+  asked?: number;
   /** AI 练习：本组出题时作废的题数，按原因 */
   rejected?: Partial<Record<RejectCode, number>>;
   /** 模拟考试：分部分、分考点的成绩和每道题 */

@@ -66,7 +66,8 @@ export const taskSpec = specOf;
 // ------------------------------------------------------------------ 状态
 
 let run: ListenRun | null = null;
-let loaded = false;
+/** 只读一次；同时来问的等同一次读完 */
+let loading: Promise<void> | null = null;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
@@ -353,14 +354,15 @@ export const startListen = (opts: { level: ListenLevel; mode: ListenMode; accent
 
 /** 打开听力页时调用一次：读回做到一半的卷子，没出完的接着出 */
 export const loadListen = async () => {
-  if (loaded) return run;
-  loaded = true;
-  const saved = await idbGet<ListenRun>('runs', 'current');
-  if (saved && !run) {
-    run = saved;
-    emit();
-    resume();
-  }
+  loading ??= (async () => {
+    const saved = await idbGet<ListenRun>('runs', 'current');
+    if (saved && !run) {
+      run = saved;
+      emit();
+      resume();
+    }
+  })().catch(() => {});
+  await loading;
   return run;
 };
 

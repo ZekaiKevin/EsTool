@@ -271,7 +271,10 @@ export const GrammarQuiz = () => {
       compareKey: run.compareKey,
     };
     if (Object.values(run.rejected || {}).some((n) => (n || 0) > 0)) rec.rejected = { ...run.rejected };
-    if (run.plan) rec.brainstorm = !!run.brainstorm;
+    if (run.plan) {
+      rec.brainstorm = !!run.brainstorm;
+      rec.asked = run.total;
+    }
     if (judge === 'end') rec.late = true;
     if (rec.total) store.addSession(rec);
     sfx.done();

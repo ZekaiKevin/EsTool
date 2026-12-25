@@ -16,7 +16,7 @@ import { MAX_SESSIONS, store } from './store';
 import { writingStopped } from './health';
 import { joinRecords, mergeRecords, splitRecords } from './records';
 import type { Session } from './types';
-import { tenseById } from '../spanish/verbs';
+import { tenseById, tenseTag } from '../spanish/verbs';
 import type { VerbCardMeta, VocabCardMeta } from './types';
 import { loadClip } from '../listen/storage';
 import { TASKS } from '../listen/model';
@@ -110,7 +110,7 @@ const sessionMd = (s: Session) => {
   if (wrong.length) {
     lines.push(`做错 ${wrong.length} 题：`, '');
     for (const it of wrong) {
-      const tag = it.tag ? `【${one(it.tag)}】` : '';
+      const tag = it.tag ? `【${one(s.kind === 'verb' ? tenseTag(it.tag) : it.tag)}】` : '';
       const note = it.note ? `（${one(it.note)}）` : '';
       lines.push(`- ${tag}${one(it.prompt)}：作答 ${one(it.user) || '（未答）'}，正确 **${one(it.answer)}**${it.verdict === 'accent' ? '（只差重音）' : ''}${note}`);
     }
