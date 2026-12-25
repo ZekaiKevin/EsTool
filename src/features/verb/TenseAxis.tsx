@@ -11,6 +11,10 @@ const at = (c: number, r: number, n = 1) => ({ '--c': c, '--r': r, '--n': n }) a
 
 const Form = ({ v, t, p, pct }: { v: VerbObj; t: TenseId; p: number; pct: number | null | undefined }) => {
   const second = alternatives(formAt(v, t, p))[1];
+  const form = axisForm(v, t, p) || '—';
+  // 手机上一格不到一百像素宽：长的词缩小一点，不从中间断开
+  const long = Math.max(...form.split(' ').map((w) => w.length));
+  const size = long > 12 ? 'text-[12px]' : long > 10 ? 'text-[13px]' : 'text-[15px]';
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       <span className="flex flex-wrap items-baseline justify-between gap-x-1.5 text-[11.5px] text-ink-3 sm:text-xs">
@@ -21,11 +25,11 @@ const Form = ({ v, t, p, pct }: { v: VerbObj; t: TenseId; p: number; pct: number
           </span>
         )}
       </span>
-      <span lang="es" className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere] sm:text-[17px]">
-        {axisForm(v, t, p) || '—'}
+      <span lang="es" className={cx('font-display leading-snug font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere] sm:text-[17px]', size)}>
+        {form}
       </span>
       {second && (
-        <span lang="es" className="font-display text-[13px] leading-snug text-ink-3 [overflow-wrap:anywhere]">
+        <span lang="es" className={cx('font-display leading-snug text-ink-3 [overflow-wrap:anywhere] sm:text-[13px]', long > 10 ? 'text-[11.5px]' : 'text-[13px]')}>
           {second}
         </span>
       )}
@@ -73,7 +77,7 @@ export const TenseAxis = ({
           {also && <Form v={verb} t={also} p={p} pct={acc?.[also]} />}
         </>
       );
-      const cls = cx('flex min-w-0 flex-col gap-2 rounded-xl border-[1.5px] px-2 py-2 text-left sm:px-3 sm:py-2.5', on ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface');
+      const cls = cx('flex min-w-0 flex-col gap-2 rounded-xl border-[1.5px] px-1.5 py-2 text-left sm:px-3 sm:py-2.5', on ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface');
       return onStop ? (
         // 点格子等于点它上面的时间；并起来的格子已经包含当前位置就不动
         <button key={`${m}${g.from}`} type="button" tabIndex={-1} onClick={() => !on && onStop(stops[g.from].id)} style={at(g.from + 2, row, g.span)} className={cx('press cursor-pointer', cls, !on && 'hover:border-line-strong')}>
@@ -99,7 +103,7 @@ export const TenseAxis = ({
           <Fragment>
             <span data-dot aria-hidden className={cx('size-[18px] shrink-0 rounded-full border-2 bg-surface', s.rel === 'same' ? 'border-ink-3' : 'border-line-strong')} />
             <span className="flex min-w-0 flex-col sm:items-center">
-              <span className={cx('flex flex-wrap items-center gap-x-1.5 text-sm', on ? 'font-bold text-ink' : 'font-medium text-ink-2')}>
+              <span className={cx('flex items-start gap-x-1.5 text-sm max-sm:flex-col sm:items-center', on ? 'font-bold text-ink' : 'font-medium text-ink-2')}>
                 {s.label}
                 {s.rel === 'same' && <span className="rounded-md bg-surface-2 px-1.5 text-[11px] font-semibold text-ink-3">主句</span>}
               </span>

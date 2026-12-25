@@ -183,7 +183,7 @@ export const PracticeSetup = () => {
 
           <section aria-labelledby="weak-h" className="intro flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-accent-soft px-5 py-4">
             <h3 id="weak-h" className="text-[15px] font-bold text-accent-strong">
-              最薄弱
+              最薄弱<span className="ml-2 text-[13px] font-normal text-ink-3">近 30 天</span>
             </h3>
             <div className="flex flex-wrap gap-2">
               {weakest.map(({ sk, pct }) => (

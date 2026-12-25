@@ -106,7 +106,7 @@ export const AxisSetup = () => {
               </IconButton>
               <span className="min-w-0 truncate text-sm text-ink-3">{missing ? '没有这个动词' : verb.meaning}</span>
             </div>
-            <Segmented size="sm" label="人称" value={p} onChange={(v) => set({ p: v })} options={PERSON_OPTS} />
+            <Segmented size="sm" label="人称" value={p} onChange={(v) => set({ p: v })} options={PERSON_OPTS} className="max-sm:w-full max-sm:justify-between max-sm:[&>button]:px-1.5" />
           </div>
           <Segmented
             label="主句的时间"

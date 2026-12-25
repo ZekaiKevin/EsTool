@@ -90,8 +90,8 @@ export const TranslateStart = () => {
                 { value: '8', label: '专八' },
               ]}
             />
-            <span className="ml-auto flex items-center gap-3">
-              <span className="text-[15px] font-bold">题量</span>
+            <span className="flex items-center gap-x-5 max-sm:basis-full sm:ml-auto sm:gap-3">
+              <span className="shrink-0 text-[15px] font-bold max-sm:w-16">题量</span>
               <Pills
                 label="题量"
                 value={String(p.count) as '5' | '10' | '15'}

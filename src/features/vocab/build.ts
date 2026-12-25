@@ -32,7 +32,7 @@ const toQ = (w: Word, p: ParsedLibrary, dir: VocabQ['dir'], mode: VocabMode = 't
 };
 
 const DIR_LABEL = { cn_to_es: '中 → 西', es_to_cn: '西 → 中', mixed: '混合' };
-export const vocabTitle = (prefs: Pick<VocabPrefs, 'direction' | 'mode'>) => `单词默写 · ${prefs.mode === 'choice' ? '选择 · ' : ''}${DIR_LABEL[prefs.direction]}`;
+export const vocabTitle = (prefs: Pick<VocabPrefs, 'direction' | 'mode'>) => `${prefs.mode === 'choice' ? '单词选择' : '单词默写'} · ${DIR_LABEL[prefs.direction]}`;
 
 export const lessonRangeLabel = (from: number, to: number) => (from === to ? `第 ${from} 课` : `第 ${Math.min(from, to)}–${Math.max(from, to)} 课`);
 

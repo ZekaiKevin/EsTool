@@ -100,7 +100,7 @@ export const QuizFrame = ({
   const { wrap, head } = useHeaderHeight();
   return (
     <div ref={wrap} className="flex min-h-dvh flex-col">
-      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 short:py-2 backdrop-blur-md sm:px-8">
+      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 tiny:gap-y-2 tiny:py-2.5 short:py-2 backdrop-blur-md sm:gap-x-6 sm:px-8">
         <button
           type="button"
           aria-label="退出练习"
@@ -123,7 +123,7 @@ export const QuizFrame = ({
       {stage ? (
         <main className="mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-4 pb-16 sm:px-8">{children}</main>
       ) : (
-        <main className={cx('mx-auto flex w-full flex-1 flex-col gap-8 px-4 pt-10 pb-12 sm:pt-12 short:gap-5 short:pt-4', wide ? 'max-w-[1240px] sm:px-8' : 'max-w-[780px]')}>{children}</main>
+        <main className={cx('mx-auto flex w-full flex-1 flex-col gap-8 px-4 pt-10 pb-12 sm:pt-12 tiny:gap-5 tiny:pt-5 short:gap-5 short:pt-4', wide ? 'max-w-[1240px] sm:px-8' : 'max-w-[780px]')}>{children}</main>
       )}
       {hints && (
         <footer className="hidden flex-wrap justify-center gap-x-6 gap-y-2 border-t border-line px-4 py-3.5 text-[13px] text-ink-3 sm:flex">{hints}</footer>
@@ -133,7 +133,7 @@ export const QuizFrame = ({
 };
 
 /** 舞台上半部分：高度算到答题线为止，题目贴着底边（离线 36px） */
-export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9 low:pt-3 low:pb-5 short:pt-3 short:pb-3">{children}</div>;
+export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9 low:pt-3 low:pb-5 tiny:pt-4 tiny:pb-5 short:pt-3 short:pb-3">{children}</div>;
 
 /** 判定后的一行：下一题 + 朗读、改判、移出。小笔记本上并成一行，下一题固定在右边 */
 export const JudgedActions = ({ next, children }: { next: ReactNode; children: ReactNode }) => (

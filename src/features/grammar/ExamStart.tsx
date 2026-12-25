@@ -211,7 +211,7 @@ export const ExamStart = () => {
         {needConfig && <ConfigNotice error={configErr} />}
       </div>
 
-      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
+      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink max-lg:basis-full lg:sticky lg:top-8">
         <div className="flex flex-col gap-1">
           <span className="text-[13px] text-hero-ink-2">往次成绩</span>
           {best != null ? (

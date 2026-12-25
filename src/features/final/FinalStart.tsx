@@ -118,7 +118,7 @@ export const FinalStart = () => {
                   </span>
                   <span lang="es" className={cx('flex flex-col gap-0.5 font-display text-[15px] leading-snug', on ? 'text-hero-ink-2' : 'text-ink-3')}>
                     {e.content.mc.segments.map((sg, i) => (
-                      <span key={sg.id} className="truncate">
+                      <span key={sg.id} className="line-clamp-2">
                         {e.content.titles?.[i] || `Audio ${i + 1}`}
                       </span>
                     ))}

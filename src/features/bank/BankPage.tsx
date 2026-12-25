@@ -2,6 +2,7 @@
 // 点一题看详情和每次作答；勾选几题直接练（不调 AI 出题）或删除。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate, withTransition } from '../../app/router';
+import { useMediaQuery } from '../../app/hooks';
 import { bank } from '../../lib/bank/store';
 import {
   DAY,
@@ -27,7 +28,7 @@ import { PAPERS as EXAM_PAPERS } from '../../lib/ai/exam';
 import { TASKS, plainText } from '../../lib/listen/model';
 import { PAPERS as READ_PAPERS, plainBody } from '../../lib/read/model';
 import { DIR_LABEL, type TransDir } from '../../lib/translate/model';
-import { Button, Card, confirmDialog, cx, toast, Segmented } from '../../components/ui';
+import { Button, Card, confirmDialog, cx, toast, Segmented, Sheet } from '../../components/ui';
 import { IconChevronDown, IconPause, IconPlay, IconSearch, IconTrash } from '../../components/icons';
 import { Reveal } from '../../components/motion';
 import { PageHeader } from '../common';
@@ -544,12 +545,10 @@ export const BankPage = () => {
     return { m, n: list.length, pct: pctOf(list) };
   });
 
-  const asideRef = useRef<HTMLElement>(null);
-  /** 窄屏上详情在列表下面：点一题后滚过去 */
-  const open = (id: string | null) => {
-    setCur(id);
-    if (id && window.innerWidth < 1024) setTimeout(() => asideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  };
+  /** 宽屏上详情在右边；窄屏从底部弹出，关掉还在原来的位置 */
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const shownRef = useRef<BankEntry | null>(null);
+  if (current) shownRef.current = current;
 
   const toggle = (id: string) =>
     setSel((s) => {
@@ -746,7 +745,7 @@ export const BankPage = () => {
                   <button type="button" role="checkbox" aria-checked={on} aria-label="选择" onClick={() => toggle(e.id)} className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-[10px]">
                     <Box state={on ? 'on' : 'off'} />
                   </button>
-                  <button type="button" aria-pressed={active} onClick={() => open(active ? null : e.id)} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-2 py-1.5 text-left">
+                  <button type="button" aria-pressed={active} onClick={() => setCur(active ? null : e.id)} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-2 py-1.5 text-left">
                     <span lang={e.kind === 'trans' && e.s.dir === 'zh-es' ? 'zh' : 'es'} className={cx('block truncate font-display text-[16.5px] leading-snug', muted ? 'text-ink-3' : 'text-ink')}>
                       {stemOf(e)}
                     </span>
@@ -782,11 +781,23 @@ export const BankPage = () => {
           </Card>
         </div>
 
-        <aside ref={asideRef} aria-label="题目详情" className={cx(!current && 'max-lg:hidden', 'intro min-w-0 scroll-mt-20 flex-[1_1_340px] overflow-hidden rounded-[20px] border border-line bg-surface lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto')}>
-          {current ? <Preview key={current.id} e={current} onRemove={() => void remove([current.id])} /> : <p className="px-6 py-14 text-center text-[15px] text-ink-3">选一题查看</p>}
-        </aside>
+        {wide && (
+          <aside aria-label="题目详情" className="intro sticky top-8 max-h-[calc(100dvh-4rem)] min-w-0 flex-[1_1_340px] overflow-hidden overflow-y-auto rounded-[20px] border border-line bg-surface">
+            {current ? <Preview key={current.id} e={current} onRemove={() => void remove([current.id])} /> : <p className="px-6 py-14 text-center text-[15px] text-ink-3">选一题查看</p>}
+          </aside>
+        )}
       </div>
       </div>
+
+      {!wide && (
+        <Sheet open={!!current} onClose={() => setCur(null)} title="题目详情">
+          {shownRef.current && (
+            <div className="-mx-5 -mb-5">
+              <Preview key={shownRef.current.id} e={shownRef.current} onRemove={() => void remove([shownRef.current!.id])} />
+            </div>
+          )}
+        </Sheet>
+      )}
 
       {selected.length > 0 && (
         <div className="animate-rise fixed inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-[760px] items-center gap-2 rounded-2xl bg-hero py-2.5 pr-2.5 pl-5 text-hero-ink shadow-[0_10px_28px_rgb(21_23_28/0.18)] lg:bottom-6">

@@ -63,7 +63,7 @@ const GROUPS: { name: string; items: { id: TenseId; name: string; ex: string }[]
 ];
 
 const PRESETS: { name: string; ids: TenseId[] }[] = [
-  { name: '简过 vs 过未完', ids: ['preterite', 'imperfect'] },
+  { name: '两种过去时', ids: ['preterite', 'imperfect'] },
   { name: '虚拟式', ids: ['subjunctive', 'subjImperfect', 'subjPerfect', 'subjPluperfect'] },
   { name: '复合时态', ids: ['perfect', 'pluperfect', 'futurePerfect', 'conditionalPerfect', 'subjPerfect', 'subjPluperfect'] },
   { name: '专四常考', ids: ['indicative', 'preterite', 'imperfect', 'futureImperfect', 'conditional', 'subjunctive', 'subjImperfect', 'perfect', 'pluperfect', 'imperative'] },

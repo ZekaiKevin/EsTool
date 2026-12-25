@@ -103,12 +103,22 @@ const Toggle = ({ open, onClick, children }: { open: boolean; onClick: () => voi
   </button>
 );
 
+/** 这一类没有错题时去哪里练 */
+const GO: Record<Tab, { to: string; label: string }> = {
+  vocab: { to: '/vocab', label: '去单词默写' },
+  verb: { to: '/verb', label: '去变位特训' },
+  ai: { to: '/grammar', label: '去语法练习' },
+  read: { to: '/read', label: '去阅读' },
+  listen: { to: '/listen', label: '去听力' },
+  trans: { to: '/translate', label: '去翻译' },
+};
+
 /** 你选 / 正确（只是收藏、当时做对的题只显示一个绿色的“你选”） */
 const Answers = ({ user, answer, right, toggle }: { user: string | null; answer: string; right: boolean; toggle?: ReactNode }) => (
   <div className="flex flex-wrap items-center gap-2 text-sm">
     {right ? (
       <span className="flex items-baseline gap-2 rounded-lg bg-ok-soft px-2.5 py-1.5">
-        <span className="text-xs font-bold text-ok">你选</span>
+        <span className="shrink-0 text-xs font-bold text-ok">你选</span>
         <span lang="es" className="font-display">
           {answer}
         </span>
@@ -116,13 +126,13 @@ const Answers = ({ user, answer, right, toggle }: { user: string | null; answer:
     ) : (
       <>
         <span className="flex items-baseline gap-2 rounded-lg bg-bad-soft px-2.5 py-1.5">
-          <span className="text-xs font-bold text-bad">你选</span>
+          <span className="shrink-0 text-xs font-bold text-bad">你选</span>
           <span lang="es" className={cx('font-display', user && 'line-through decoration-bad/60')}>
             {user ?? '未答'}
           </span>
         </span>
         <span className="flex items-baseline gap-2 rounded-lg bg-ok-soft px-2.5 py-1.5">
-          <span className="text-xs font-bold text-ok">正确</span>
+          <span className="shrink-0 text-xs font-bold text-ok">正确</span>
           <span lang="es" className="font-display">
             {answer}
           </span>
@@ -450,7 +460,10 @@ export const MistakeBook = () => {
 
       <Card key={`${tab}-${filter}`} className="intro overflow-hidden">
         {n === 0 ? (
-          <p className="px-6 py-14 text-center text-[15px] text-ink-3">{filter === 'star' && filterable ? '没有收藏' : '没有错题'}</p>
+          <div className="flex flex-col items-center gap-4 px-6 py-12">
+            <p className="text-[15px] text-ink-3">{filter === 'star' && filterable ? '没有收藏' : '没有错题'}</p>
+            <Button onClick={() => navigate(GO[tab].to)}>{GO[tab].label}</Button>
+          </div>
         ) : (
           <ul className="divide-y divide-surface-2">
             {tab === 'vocab' &&

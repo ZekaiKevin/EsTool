@@ -4,9 +4,9 @@ import { cx } from '../../components/ui';
 const COLS: { id: TenseId; label: string }[] = [
   { id: 'indicative', label: '现在时' },
   { id: 'preterite', label: '简单过去时' },
-  { id: 'imperfect', label: '过去未完成' },
+  { id: 'imperfect', label: '过去未完成时' },
   { id: 'futureImperfect', label: '将来时' },
-  { id: 'subjunctive', label: '虚拟现在时' },
+  { id: 'subjunctive', label: '虚拟式现在时' },
   { id: 'imperative', label: '命令式' },
 ];
 

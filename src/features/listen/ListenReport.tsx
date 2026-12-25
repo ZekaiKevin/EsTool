@@ -12,7 +12,7 @@ import { byVariety, scoreOf, type ListenQResult, type ListenResult, type ListenT
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconChevronLeft, IconSpeaker } from '../../components/icons';
-import { fmtDuration, RollNumber } from '../common';
+import { fmtDuration, RollNumber, wrongLabel } from '../common';
 import { clipUrl, listenConfigError, listenSessions, startListen } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { listenSavedId, makeSavedListen } from '../mistakes/saved';
@@ -201,7 +201,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
               <h2 id="lrev-h" className="text-base font-bold">
                 逐题复盘
               </h2>
-              <span className="text-[13px] text-ink-3">{wrong.length ? `做错 ${wrong.length} 题` : '全部答对'}</span>
+              <span className="text-[13px] text-ink-3">{wrongLabel(wrong)}</span>
             </div>
             {listed.map((q) => {
               const t = taskOf(q);

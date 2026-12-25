@@ -70,10 +70,10 @@ const Libraries = () => {
               >
                 <RadioDot on={active} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-base font-bold">
+                  <span className="flex flex-wrap items-baseline gap-x-2 text-base font-bold">
                     {x.lib.name}
-                    {x.lib.builtin && <span className="ml-2 text-xs font-medium text-ink-3">内置</span>}
-                    {active && <span className="ml-2 text-xs font-semibold text-accent">当前</span>}
+                    {x.lib.builtin && <span className="text-xs font-medium text-ink-3">内置</span>}
+                    {active && <span className="text-xs font-semibold text-accent">当前</span>}
                   </span>
                   <span className="tabular text-[13px] leading-relaxed text-ink-3">
                     {x.lessons.length} 课、{x.words.length.toLocaleString()} 词、{x.verbs.length} 个动词

@@ -3,6 +3,7 @@ import { navigate } from '../../app/router';
 import { useDerived } from '../../app/hooks';
 import { confetti } from '../../app/feedback';
 import { store } from '../../lib/db/store';
+import { tenseTag } from '../../lib/spanish/verbs';
 import type { Session, Verdict } from '../../lib/db/types';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { Button, Card, cx } from '../../components/ui';
@@ -83,10 +84,11 @@ export const Result = ({ id }: { id: string }) => {
   const misses = s.items.filter((it) => it.verdict === 'wrong' || it.verdict === 'accent');
   const groups = new Map<string, { n: number; ok: number }>();
   for (const it of s.items) {
-    const g = groups.get(it.tag) || { n: 0, ok: 0 };
+    const tag = s.kind === 'verb' ? tenseTag(it.tag) : it.tag;
+    const g = groups.get(tag) || { n: 0, ok: 0 };
     g.n++;
     if (it.verdict === 'right' || it.verdict === 'override') g.ok++;
-    groups.set(it.tag, g);
+    groups.set(tag, g);
   }
   const back = s.kind === 'vocab' ? (s.compareKey.startsWith('review') ? '/' : '/vocab') : s.kind === 'verb' ? '/verb' : '/grammar';
   const delta = prev ? s.right - prev.right : null;

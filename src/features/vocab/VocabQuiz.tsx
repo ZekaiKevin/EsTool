@@ -311,7 +311,7 @@ export const VocabQuiz = () => {
       </StageTop>
 
       {choice ? (
-        <div role="radiogroup" aria-label="选项" className="grid w-full max-w-[680px] grid-cols-1 gap-3 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="选项" className="grid w-full max-w-[680px] grid-cols-1 gap-3 sm:grid-cols-2 tiny:gap-2">
           {choice.options.map((o, k) => {
             const isAns = k === choice.answer;
             const mine = answered ? answered.picked === k : sel === k;
@@ -326,7 +326,7 @@ export const VocabQuiz = () => {
                 onClick={() => tap(k)}
                 onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: sel === k, pick: () => tap(k), confirm })}
                 className={cx(
-                  'press flex min-h-[72px] items-center gap-4 rounded-2xl border-[1.5px] px-5 py-3 text-left',
+                  'press flex min-h-[72px] items-center gap-4 rounded-2xl border-[1.5px] px-5 py-3 text-left tiny:min-h-14 tiny:py-2',
                   tone === 'idle' && 'cursor-pointer border-line bg-surface hover:border-line-strong',
                   tone === 'sel' && 'cursor-pointer border-accent bg-accent-soft',
                   tone === 'right' && 'border-ok bg-ok-soft text-ok',
@@ -387,7 +387,7 @@ export const VocabQuiz = () => {
       )}
 
       {answered && v && (
-        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full max-w-[680px] flex-col items-center gap-5 pt-5 low:gap-4 low:pt-3">
+        <div style={{ viewTransitionName: 'fb' }} className="fade-up flex w-full max-w-[680px] flex-col items-center gap-5 pt-5 low:gap-4 low:pt-3 tiny:gap-3 tiny:pt-3">
           {choice && (
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <Tag tone={v === 'right' ? 'ok' : 'bad'}>{v === 'right' ? (q.isNew ? '正确 · 新词' : '正确') : '错误'}</Tag>

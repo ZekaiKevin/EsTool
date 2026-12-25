@@ -58,7 +58,9 @@ const Page = ({ route }: { route: string }) => {
   if (route === '/mistakes/redo') return <RedoPage />;
   if (route === '/library') return <LibraryPage />;
   if (route === '/settings' || route.startsWith('/settings/')) return <SettingsPage />;
-  return <Home />;
+  // 不认识的子路径：显示它所在的那一栏
+  const top = `/${route.split('/')[1]}`;
+  return top === route ? <Home /> : <Page route={top} />;
 };
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {

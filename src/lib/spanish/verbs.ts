@@ -59,28 +59,32 @@ export interface Tense {
   nonFinite?: boolean;
 }
 
+/** 以前的成绩记录里存的是缩写（陈述现、虚拟过……），显示时换成现在的名字 */
+const OLD_LABELS: Record<string, TenseId> = { 陈述现: 'indicative', 简过: 'preterite', 过未完: 'imperfect', 将来未完: 'futureImperfect', 虚拟现: 'subjunctive', 条件: 'conditional', 虚拟过: 'subjImperfect', 虚拟将来: 'subjFuture', 现在完成: 'perfect', 过去完成: 'pluperfect', 将来完成: 'futurePerfect', 条件完成: 'conditionalPerfect', 先过去: 'pastAnterior', 虚拟现完: 'subjPerfect', 虚拟过完: 'subjPluperfect', 否定命令: 'imperativeNeg' };
+export const tenseTag = (tag: string): string => (OLD_LABELS[tag] ? tenseById(OLD_LABELS[tag])!.label : tag);
+
 const P6 = ['Yo', 'Tú', 'Él/Ella/Usted', 'Nosotros', 'Vosotros', 'Ellos/Ustedes'];
 
 export const TENSES: Tense[] = [
-  { id: 'indicative', label: '陈述现', fullLabel: '陈述式现在时', pronouns: P6 },
-  { id: 'preterite', label: '简过', fullLabel: '简单过去时', pronouns: P6 },
-  { id: 'imperfect', label: '过未完', fullLabel: '过去未完成时', pronouns: P6 },
-  { id: 'futureImperfect', label: '将来未完', fullLabel: '陈述式将来未完成时', pronouns: P6 },
+  { id: 'indicative', label: '现在时', fullLabel: '陈述式现在时', pronouns: P6 },
+  { id: 'preterite', label: '简单过去时', fullLabel: '简单过去时', pronouns: P6 },
+  { id: 'imperfect', label: '过去未完成时', fullLabel: '过去未完成时', pronouns: P6 },
+  { id: 'futureImperfect', label: '将来时', fullLabel: '陈述式将来未完成时', pronouns: P6 },
   { id: 'imperative', label: '命令式', fullLabel: '命令式', pronouns: ['Tú', 'Usted', 'Nosotros', 'Vosotros', 'Ustedes'] },
-  { id: 'subjunctive', label: '虚拟现', fullLabel: '虚拟式现在时', pronouns: P6 },
+  { id: 'subjunctive', label: '虚拟式现在时', fullLabel: '虚拟式现在时', pronouns: P6 },
   { id: 'gerund', label: '副动词', fullLabel: '副动词 Gerundio', pronouns: ['非谓语'], nonFinite: true },
   { id: 'participle', label: '过去分词', fullLabel: '过去分词 Participio', pronouns: ['非谓语'], nonFinite: true },
-  { id: 'conditional', label: '条件', fullLabel: '简单条件式', pronouns: P6 },
-  { id: 'subjImperfect', label: '虚拟过', fullLabel: '虚拟式过去时', pronouns: P6 },
-  { id: 'subjFuture', label: '虚拟将来', fullLabel: '虚拟式将来时', pronouns: P6 },
-  { id: 'perfect', label: '现在完成', fullLabel: '陈述式现在完成时', pronouns: P6 },
-  { id: 'pluperfect', label: '过去完成', fullLabel: '陈述式过去完成时', pronouns: P6 },
-  { id: 'futurePerfect', label: '将来完成', fullLabel: '陈述式将来完成时', pronouns: P6 },
-  { id: 'conditionalPerfect', label: '条件完成', fullLabel: '复合条件式', pronouns: P6 },
-  { id: 'pastAnterior', label: '先过去', fullLabel: '先过去时', pronouns: P6 },
-  { id: 'subjPerfect', label: '虚拟现完', fullLabel: '虚拟式现在完成时', pronouns: P6 },
-  { id: 'subjPluperfect', label: '虚拟过完', fullLabel: '虚拟式过去完成时', pronouns: P6 },
-  { id: 'imperativeNeg', label: '否定命令', fullLabel: '否定命令式', pronouns: ['Tú', 'Usted', 'Nosotros', 'Vosotros', 'Ustedes'] },
+  { id: 'conditional', label: '条件式', fullLabel: '简单条件式', pronouns: P6 },
+  { id: 'subjImperfect', label: '虚拟式过去时', fullLabel: '虚拟式过去时', pronouns: P6 },
+  { id: 'subjFuture', label: '虚拟式将来时', fullLabel: '虚拟式将来时', pronouns: P6 },
+  { id: 'perfect', label: '现在完成时', fullLabel: '陈述式现在完成时', pronouns: P6 },
+  { id: 'pluperfect', label: '过去完成时', fullLabel: '陈述式过去完成时', pronouns: P6 },
+  { id: 'futurePerfect', label: '将来完成时', fullLabel: '陈述式将来完成时', pronouns: P6 },
+  { id: 'conditionalPerfect', label: '复合条件式', fullLabel: '复合条件式', pronouns: P6 },
+  { id: 'pastAnterior', label: '先过去时', fullLabel: '先过去时', pronouns: P6 },
+  { id: 'subjPerfect', label: '虚拟式现在完成时', fullLabel: '虚拟式现在完成时', pronouns: P6 },
+  { id: 'subjPluperfect', label: '虚拟式过去完成时', fullLabel: '虚拟式过去完成时', pronouns: P6 },
+  { id: 'imperativeNeg', label: '否定命令式', fullLabel: '否定命令式', pronouns: ['Tú', 'Usted', 'Nosotros', 'Vosotros', 'Ustedes'] },
 ];
 
 /** 一格里有两种写法（虚拟式过去时 -ra / -se）用 " / " 隔开 */

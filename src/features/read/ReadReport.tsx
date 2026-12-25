@@ -10,7 +10,7 @@ import { KEYS, LETTERS, PAPERS, QTYPE_LABEL, plainBody } from '../../lib/read/mo
 import { byType, readScore, type ReadQResult, type ReadResult, type ReadTaskResult } from '../../lib/read/grade';
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, RollNumber } from '../common';
+import { fmtDuration, RollNumber, wrongLabel } from '../common';
 import { score3 } from '../../lib/score';
 import { Para, SourceLine, paragraphs } from './parts';
 import { readConfigError, readSessions, startRead } from './run';
@@ -157,7 +157,7 @@ export const ReadReport = ({ s }: { s: Session }) => {
               <h2 id="rrev-h" className="text-base font-bold">
                 逐题复盘
               </h2>
-              <span className="text-[13px] text-ink-3">{wrong.length ? `做错 ${wrong.length} 题` : '全部答对'}</span>
+              <span className="text-[13px] text-ink-3">{wrongLabel(wrong)}</span>
             </div>
             {listed.map((q) => {
               const t = r.tasks.find((x) => x.id === q.taskId)!;

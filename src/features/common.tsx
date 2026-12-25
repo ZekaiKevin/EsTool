@@ -98,6 +98,12 @@ const briefOf = (s: Session) =>
         .join('、');
 const DIRS = /中 → 西|西 → 中|混合/;
 
+/** “做错 3 题 · 未答 2 题”：没答的不进错题本，分开写 */
+export const wrongLabel = (wrong: { user: number | null }[]) => {
+  const blank = wrong.filter((q) => q.user == null).length;
+  return [wrong.length > blank && `做错 ${wrong.length - blank} 题`, blank && `未答 ${blank} 题`].filter(Boolean).join(' · ') || '全部答对';
+};
+
 /** match：只列这一类（compareKey 相同）；except：不列这一类 */
 export const RecentSessions = ({ kind, match, except }: { kind: Session['kind']; match?: string; except?: string }) => {
   const list = useDerived(() => store.sessions.filter((s) => s.kind === kind && !s.exam && (!match || s.compareKey === match) && (!except || s.compareKey !== except)).slice(0, 5), [kind, match, except]);

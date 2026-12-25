@@ -127,9 +127,9 @@ export const ListenPrep = () => {
                   </span>
                 ))}
               </span>
-              <span className="flex w-28 shrink-0 justify-end">
+              <span className="flex shrink-0 justify-end max-sm:w-full sm:w-28">
                 {ready && (
-                  <button type="button" onClick={() => go(i)} className="animate-rise press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90">
+                  <button type="button" onClick={() => go(i)} className="animate-rise press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90 max-sm:w-full">
                     开始
                   </button>
                 )}

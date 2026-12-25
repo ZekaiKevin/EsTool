@@ -289,7 +289,7 @@ export const Home = () => {
                 <IconArrowRight className="hidden shrink-0 text-ink-3 sm:block" />
               </div>
               <span className="text-[15px] font-bold sm:text-[17px]">{c.name}</span>
-              <span className="tabular truncate border-t border-surface-2 pt-2 text-[12px] text-ink-3 sm:pt-3 sm:text-[13px] sm:whitespace-normal">{c.foot}</span>
+              <span className="tabular border-t border-surface-2 pt-2 text-[12px] leading-snug text-ink-3 sm:pt-3 sm:text-[13px]">{c.foot}</span>
             </a>
           ))}
         </div>

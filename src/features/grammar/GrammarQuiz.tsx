@@ -634,7 +634,7 @@ export const GrammarQuiz = () => {
                     onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: choice === opt, pick: () => tap(opt), confirm: submitCurrent })}
                     style={{ '--opt': `opt-${i}` } as CSSProperties}
                     className={cx(
-                      'opt press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left disabled:cursor-default',
+                      'opt press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left disabled:cursor-default tiny:min-h-[52px] tiny:py-2',
                       !answered && (isSel ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent'),
                       isAnswer && 'border-ok bg-ok-soft',
                       isPicked && !isAnswer && 'border-bad bg-bad-soft',
