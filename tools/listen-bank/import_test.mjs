@@ -36,9 +36,9 @@ await page.evaluate(() => window.__xiyu.store.updateSettings({
   ai: { baseUrl: 'https://mock.test/v1', protocol: 'openai', model: 'mock-model', apiKey: 'sk-test', rememberKey: false },
   tts: { via: 'own', apiKey: 'AIza-test', baseUrl: 'https://mock.test', model: 'gemini-3.8-flash-lite-tts', rememberKey: false, format: 'gemini', detected: 'gemini' },
 }));
-await page.goto(`${url}#/settings`);
+await page.goto(`${url}#/library`);
 await page.waitForSelector('#bank-section');
-await page.locator('[data-testid=bank-file]').setInputFiles({ name: bankFile.split('/').pop(), mimeType: 'application/json', buffer: fs.readFileSync(bankFile) });
+await page.locator('[data-testid=import-file]').setInputFiles({ name: bankFile.split('/').pop(), mimeType: 'application/json', buffer: fs.readFileSync(bankFile) });
 page.on('console', (m) => console.log('console:', m.type(), m.text().slice(0, 200)));
 for (let i = 0; i < 8; i++) { await page.waitForTimeout(500); const t = await page.locator('[role=status], [role=alert], .toast').allInnerTexts().catch(() => []); if (t.length) { console.log('toast:', t); break; } }
 console.log('bank text:', (await page.locator('#bank-section').innerText()).replace(/\s+/g,' ').slice(0,400));

@@ -106,9 +106,6 @@ export const IconInfo = (p: P) => (
 export const IconAlert = (p: P) => (
   <svg {...base(p)}><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4M12 17h.01" /></svg>
 );
-export const IconKey = (p: P) => (
-  <svg {...base(p)}><circle cx="7.5" cy="15.5" r="5.5" /><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3" /></svg>
-);
 export const IconBulb = (p: P) => (
   <svg {...base(p)}><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z" /></svg>
 );
@@ -117,9 +114,6 @@ export const IconSparkle = (p: P) => (
 );
 export const IconStop = (p: P) => (
   <svg {...base(p)}><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
-);
-export const IconTarget = (p: P) => (
-  <svg {...base(p)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></svg>
 );
 export const IconStar = ({ filled, ...p }: P & { filled?: boolean }) => (
   <svg {...base(p)} fill={filled ? 'currentColor' : 'none'}><path d="M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z" /></svg>

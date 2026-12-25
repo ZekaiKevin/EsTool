@@ -40,19 +40,6 @@ export const useHeaderHeight = () => {
   return { wrap, head };
 };
 
-export const Field = ({ label, hint, tip, children }: { label: string; hint?: ReactNode; tip?: ReactNode; children: ReactNode }) => (
-  <div className="flex flex-col gap-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="flex items-center gap-1.5 text-[15px] font-bold">
-        {label}
-        {tip && <InfoTip label={`${label}：说明`}>{tip}</InfoTip>}
-      </span>
-      {hint && <span className="text-[13px] text-ink-3">{hint}</span>}
-    </div>
-    {children}
-  </div>
-);
-
 const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
 
 export const SelectBox = ({

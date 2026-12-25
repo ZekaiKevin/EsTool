@@ -359,10 +359,6 @@ export const SectionTitle = ({ children, aside, id }: { children: ReactNode; asi
   </div>
 );
 
-export const ToneDot = ({ tone }: { tone: 'good' | 'ok' | 'weak' | 'none' }) => (
-  <span aria-hidden className={cx('inline-block size-2.5 rounded-[3px]', { good: 'bg-ok', ok: 'bg-accent', weak: 'bg-bad', none: 'bg-line-strong' }[tone])} />
-);
-
 export const toneText = (tone: 'good' | 'ok' | 'weak' | 'none') => ({ good: 'text-ok', ok: 'text-accent', weak: 'text-bad', none: 'text-ink-3' })[tone];
 export const toneBg = (tone: 'good' | 'ok' | 'weak' | 'none') => ({ good: 'bg-ok', ok: 'bg-accent', weak: 'bg-bad', none: 'bg-line-strong' })[tone];
 

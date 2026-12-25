@@ -37,7 +37,6 @@ export const stepsOf = (c: FinalContent, part: FinalPart, mode: FinalMode): Step
   }
   return out;
 };
-export const unitsOf = (c: FinalContent, part: FinalPart) => (part === 'mc' ? c.mc.segments.length : part === 'ty' ? c.ty.length : c.dc.chunks.length + 2);
 export { clipsOf };
 
 interface St {

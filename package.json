@@ -9,7 +9,7 @@
     "dev": "node scripts/build.mjs --watch",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "react": "19.2.0",

@@ -1,8 +1,8 @@
 // 把旧词库（window.VocabRawData / VerbRawData 的 .js）转成新格式 JSON，并列出需要确认的地方。
-//   node --import tsx scripts/convert-library.ts 输入.js 输出目录 名称
+//   node --import tsx tools/library/convert-library.ts 输入.js 输出目录 名称
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { parseLibraryFile } from '../src/lib/spanish/libraryFile';
+import { parseLibraryFile } from '../../src/lib/spanish/libraryFile';
 
 const [input, outDir, name] = process.argv.slice(2);
 const r = parseLibraryFile(readFileSync(input, 'utf8'), path.basename(input));

@@ -91,18 +91,6 @@ export const markUsed = async (ids: string[]) => {
   emit();
 };
 
-/** 从句库取句：方向、等级相符；有考点时只取这些考点；没做过的优先，其次做得少的 */
-export const pickFromBank = (dir: TransDir, level: TransLevel, topics: string[], n: number, exclude: Set<string>, rand = Math.random): TransSentence[] => {
-  const c = cache;
-  if (!c) return [];
-  const pool = c.sentences.filter((s) => s.dir === dir && s.level === level && !exclude.has(s.id) && (!topics.length || topics.includes(s.topic)));
-  return pool
-    .map((s) => ({ s, k: (c.used[s.id] || 0) + rand() * 0.5 }))
-    .sort((a, b) => a.k - b.k)
-    .slice(0, n)
-    .map((x) => x.s);
-};
-
 /** 西译中：从阅读语料库里挑真实原句（长度合适、完整的陈述句） */
 export const pickCorpusSentences = async (level: TransLevel, n: number, exclude: Set<string>, rand = Math.random): Promise<{ text: string; article: Article }[]> => {
   const c = corpusNow() || (await loadCorpus().catch(() => null));

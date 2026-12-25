@@ -57,9 +57,6 @@ export const DEFAULT_TOPIC_CONFIG: Record<string, TopicConfig> = {
   动词语境变位: { enabled: false, count: 2, type: 'fill' },
 };
 
-export const MAX_TOTAL = 30;
-export const MAX_PER_TOPIC = 15;
-
 export interface ExamLevel {
   id: 'EEE4' | 'EEE8';
   name: string;
@@ -454,20 +451,6 @@ export type GrammarPlan =
   | { mode: 'exam'; examLevel: 'EEE4' | 'EEE8'; count: number; type: QType }
   | { mode: 'custom'; topicConfigs: Record<string, TopicConfig>; difficulty: string }
   | { mode: 'verbDrill'; count: number; difficulty: '标准' | '挑战' };
-
-export const planTotal = (plan: GrammarPlan): number => {
-  if (plan.mode === 'exam' || plan.mode === 'verbDrill') return plan.count;
-  return Object.values(plan.topicConfigs)
-    .filter((c) => c.enabled)
-    .reduce((s, c) => s + c.count, 0);
-};
-
-export const planFallbackTopic = (plan: GrammarPlan): string => {
-  if (plan.mode === 'verbDrill') return VERB_CONTEXT_TOPIC;
-  if (plan.mode === 'exam') return (EXAM_LEVELS.find((l) => l.id === plan.examLevel) || EXAM_LEVELS[0]).topics[0];
-  const enabled = Object.entries(plan.topicConfigs).filter(([, c]) => c.enabled);
-  return enabled.length === 1 ? enabled[0][0] : DEFAULT_AI_TOPIC;
-};
 
 const pick = (list: string[], n: number) => shuffle([...list]).slice(0, n);
 

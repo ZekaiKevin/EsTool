@@ -5,7 +5,7 @@ import { diffTokens } from '../src/lib/translate/diff';
 import { parseBankFile } from '../src/lib/translate/bank';
 import { avgOf } from '../src/lib/translate/model';
 // @ts-expect-error 纯 JS 的模拟脚本
-import { mockTransGen, mockTransGrade } from '../scripts/translate-mock.mjs';
+import { mockTransGen, mockTransGrade } from '../e2e/translate-mock.mjs';
 
 test('翻译：出题提示词 + 解析（长度、要点、真实句子）', () => {
   const p = buildGenPrompt({ dir: 'zh-es', level: 4, n: 3, topics: ['条件句'], avoid: ['旧句子'] });

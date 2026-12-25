@@ -2,7 +2,7 @@
 // 开始页和题库页按条件挑题、计数。第一次打开时把旧的余量回收题库和以前的成绩补进来。
 import { store } from '../db/store';
 import type { Format, Item, Level, Passage } from '../ai/model';
-import { SKILLS, skillById } from '../ai/skills';
+import { skillById } from '../ai/skills';
 import { fingerprintOf } from '../ai/model';
 import { gapToItem } from '../ai/item';
 import { allocate } from '../ai/scheduler';
@@ -543,6 +543,3 @@ class BankStore {
 }
 
 export const bank = new BankStore();
-
-/** 考试卷别 → 能出的考点（显示用） */
-export const examSkillIds = (level: Level) => SKILLS.filter((s) => s.weight[level] > 0 && s.formats.includes('choice')).map((s) => s.id);

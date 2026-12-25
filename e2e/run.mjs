@@ -1,5 +1,5 @@
 // 端到端测试：在真实浏览器（Chromium）里打开构建好的单文件，走一遍主要流程。
-//   node scripts/e2e.mjs [截图目录]
+//   node e2e/run.mjs [截图目录]
 // AI 接口用本地模拟（拦截 https://mock.test），不需要真实 Key。
 import path from 'node:path';
 import fs from 'node:fs';

@@ -518,20 +518,6 @@ export const answerSummary = (item: Pick<Item, 'format' | 'gaps'>): string => {
   return item.gaps.map((g) => showAnswer(g.answer)).join(' / ');
 };
 
-/** 填好答案（或改好错误）的完整句子 */
-export const filledText = (item: Pick<Item, 'format' | 'text' | 'gaps'>): string => {
-  if (item.format === 'fix') return replaceFragment(item.text, item.gaps[0]?.wrong ?? '', item.gaps[0]?.answer ?? '');
-  let i = 0;
-  return item.text
-    .replace(/___(?:\s*\(([^)]*)\))?/g, () => {
-      const a = item.gaps[i++]?.answer ?? '';
-      return a === '-' ? '' : a;
-    })
-    .replace(/\s+([,.;:!?])/g, '$1')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-};
-
 /** 用户作答的简短写法（答疑、结果页、错题本 lastInput 用） */
 export const answerText = (item: Pick<Item, 'format'>, answer: Answer): string =>
   item.format === 'fix' ? `${normField(answer[0])} → ${normField(answer[1])}` : answer.map((a) => normField(a) || '（空）').join(' / ');

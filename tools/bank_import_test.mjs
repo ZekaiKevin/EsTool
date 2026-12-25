@@ -35,9 +35,9 @@ for (const f of files) {
     if (e.kind === 'read' && e.paper === 'EEE4') snippets.read.push(e.content.texts[0].body.replace(/⟦[^⟧]*⟧/g, ' ').split(/\s+/).slice(0, 6).join(' '));
     if (e.kind === 'trans' && e.s.dir === 'zh-es' && e.s.level === 4) snippets.trans.push(e.s.src);
   }
-  await page.goto(`${url}#/settings`);
+  await page.goto(`${url}#/library`);
   await page.waitForSelector('#bank-section');
-  await page.locator('[data-testid=bank-file]').setInputFiles({ name: path.basename(f), mimeType: 'application/json', buffer: fs.readFileSync(f) });
+  await page.locator('[data-testid=import-file]').setInputFiles({ name: path.basename(f), mimeType: 'application/json', buffer: fs.readFileSync(f) });
   await page.waitForTimeout(800);
 }
 const count = () => page.evaluate(() => { const n = {}; for (const e of window.__xiyu.bank.entries.values()) n[e.kind] = (n[e.kind] || 0) + 1; return n; });

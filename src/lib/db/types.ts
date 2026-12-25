@@ -276,7 +276,6 @@ export interface SavedTrans extends SavedBase {
   grade: TransGrade | null;
 }
 export type SavedItem = SavedRead | SavedListen | SavedTrans;
-export type SavedKind = SavedItem['kind'];
 
 /** 旧版语法错题（旧版 localStorage 迁移、旧备份导入时出现，读入后转换成 AiMistake） */
 export interface LegacyAiMistake {

@@ -439,18 +439,6 @@ export const verdictStyle = (v: Verdict) =>
     wrong: { bg: 'bg-bad-soft', fg: 'text-bad', line: 'border-bad-line', icon: '×', tone: 'bad' as const },
   })[v];
 
-export const VerdictBadge = ({ v, children }: { v: Verdict; children: ReactNode }) => {
-  const s = verdictStyle(v);
-  return (
-    <span className={cx('flex items-center gap-2 text-[15px] font-bold', s.fg)}>
-      <span aria-hidden className={cx('grid size-[22px] place-items-center rounded-full text-[13px] text-surface', s.tone === 'ok' ? 'bg-ok' : s.tone === 'warn' ? 'bg-warn' : 'bg-bad')}>
-        {s.icon}
-      </span>
-      {children}
-    </span>
-  );
-};
-
 /** 答错后留一小会儿看答案：这期间连按 Enter、连点按钮不算“下一题” */
 export const useLookPause = () => {
   const until = useRef(0);

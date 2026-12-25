@@ -118,9 +118,6 @@ export const axisSentence = (o: { base: AxisBase; stop: AxisStop; trigger: AxisT
   return { pre, post, zh: space(`${trigger.cn[base]}${who.cn}${stop.cn}${vp}。`) };
 };
 
-/** “主句在现在，从句的事在后 → 虚拟式现在时”里的前半句 */
-export const REL_LABEL: Record<AxisStop['rel'], string> = { before: '更早', same: '同时', after: '更晚' };
-
 // ---------------------------------------------------------------- 练习
 
 /** 题目里带的位置信息；存进没做完的那一组，改字段要兼容旧的 */

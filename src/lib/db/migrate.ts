@@ -4,7 +4,6 @@ import { parseVocabData, type Word } from '../spanish/vocab';
 import { toVocab } from '../spanish/library';
 import { TENSES, type TenseId } from '../spanish/verbs';
 import { normalizeAiTopic, normalizeAiQuestion, aiQuestionId, aiMistakeTopic, DEFAULT_TOPIC_CONFIG, TOPICS, type AiQuestion, type TopicConfig } from '../ai/questions';
-import { normalizeAnswer } from '../spanish/text';
 import { CardState, type SrsState } from '../srs/fsrs';
 import type { Card, LegacyAiMistake, LegacyGrammarPrefs, Library, Settings } from './types';
 
@@ -316,5 +315,3 @@ export const migrateLegacy = (source: Dict, builtin: Library, existingLibraries:
 /** 旧版“错题存档 JSON”：{ schemaVersion, mistakeStorage: {...} } */
 export const isLegacyArchive = (data: unknown): data is { mistakeStorage: Dict } =>
   !!data && typeof data === 'object' && !!(data as Dict).mistakeStorage && typeof (data as Dict).mistakeStorage === 'object';
-
-export const legacyWordKey = (es: string) => normalizeAnswer(es);

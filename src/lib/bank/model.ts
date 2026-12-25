@@ -163,8 +163,6 @@ export const coolUntil = (e: BankEntry) => {
   const last = lastAttempt(e);
   return last && passed(last) ? last.t + COOLDOWN_DAYS * DAY : 0;
 };
-
-export type DoneState = 'none' | 'wrong' | 'right';
 export const everWrong = (e: BankEntry) => e.attempts.some((a) => !passed(a));
 export const everRight = (e: BankEntry) => e.attempts.some(passed);
 
@@ -262,10 +260,6 @@ export const spread = <T extends BankEntry>(list: T[], groupOf: (e: T) => string
 // ------------------------------------------------------------------ 显示
 
 export const SOURCE_LABEL: Record<BankSource, string> = { ai: 'AI 生成', article: '真实文章', book: '课本原句', import: '导入' };
-export const REVIEW_LABEL: Record<BankReview, string> = { pass: '复核通过', none: '未复核', split: '有分歧' };
 export const modelLabel = (m: string) => m || '未记录';
-
-export const reviewOfItem = (it: { verified?: boolean }, verifyOn: boolean): BankReview => (verifyOn && it.verified ? 'pass' : 'none');
 export const reviewOfQs = (qs: { alt?: number; unsure?: boolean }[], unverified: boolean, verifyOn: boolean): BankReview =>
   !verifyOn || unverified ? 'none' : qs.some((q) => q.alt != null || q.unsure) ? 'split' : 'pass';
-export const reviewOfPassage = (p: Passage): BankReview => (!p.verified ? 'none' : p.gaps.some((g) => g.disputed || g.unsure) ? 'split' : 'pass');

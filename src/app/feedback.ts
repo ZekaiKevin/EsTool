@@ -1,7 +1,7 @@
 // 音效（Web Audio 现场合成，无外部文件）、西语朗读、撒花。
 import { store } from '../lib/db/store';
 import { toast } from '../components/ui';
-import { isSpanish, pickSpanishVoice, rankSpanishVoices, speechText } from '../lib/spanish/speech';
+import { pickSpanishVoice, rankSpanishVoices, speechText } from '../lib/spanish/speech';
 
 let ctx: AudioContext | null = null;
 const audio = () => {
@@ -92,7 +92,6 @@ export const subscribeVoices = (fn: () => void) => {
   return () => void voiceListeners.delete(fn);
 };
 export const getSpanishVoices = () => rankSpanishVoices(voices);
-export const hasSpanishVoice = () => voices.some(isSpanish);
 export const voiceCount = () => voices.length;
 
 let warned = false;

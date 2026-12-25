@@ -7,7 +7,6 @@
 import { TENSES, deriveFutureImperfect, deriveGerund, deriveParticiple, type TenseId, type VerbObj } from '../spanish/verbs';
 import type { Word } from '../spanish/vocab';
 import { getVocabCategory } from '../spanish/vocab';
-import { stripAccents } from '../spanish/text';
 
 // ------------------------------------------------------------------ 数据结构
 
@@ -641,6 +640,3 @@ export const lookup = (raw: string, src: LookupSources): LookupResult | null => 
   }
   return { query, candidates: [...cands.values()] };
 };
-
-/** 给测试和界面用：查询词的去重音形式 */
-export const _internal = { deaccent, stripAccents };

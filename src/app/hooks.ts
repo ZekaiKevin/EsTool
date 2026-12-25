@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { withTransition } from './router';
 import { store, type ParsedLibrary } from '../lib/db/store';
 import type { Settings } from '../lib/db/types';
@@ -51,18 +51,4 @@ export const useApplyTheme = (pref: Settings['theme']) => {
       /* ignore */
     }
   }, [pref, systemDark]);
-};
-
-/** 计时器：返回从挂载起经过的毫秒数的 ref。 */
-export const useStartedAt = () => useRef(Date.now());
-
-/** 自动聚焦（切题时的短延迟，等动画开始后再聚焦，避免滚动跳动）。 */
-export const useAutoFocus = <T extends HTMLElement>(deps: unknown[], delay = 60) => {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const t = setTimeout(() => ref.current?.focus({ preventScroll: true }), delay);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return ref;
 };

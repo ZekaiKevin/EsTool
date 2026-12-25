@@ -215,9 +215,6 @@ export const skillAccuracy = (store: AppStore, now = Date.now()) => accuracyBy(s
 /** 每个时态近 30 天的正确率；少于 3 题是 null */
 export const tenseAccuracy = (store: AppStore, now = Date.now()) => accuracyBy(store, 'verb', (g) => g, now);
 
-/** @deprecated 用 skillAccuracy（键已改为 skill id） */
-export const topicAccuracy = skillAccuracy;
-
 export const mistakeCounts = (store: AppStore) => {
   let vocab = 0;
   let verb = 0;

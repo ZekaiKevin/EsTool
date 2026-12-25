@@ -7,7 +7,7 @@ import { normalizeRead, readObject, copiesEvidence, ReadInvalid } from '../src/l
 import { parseCorpusFile, excerpt, difficulty } from '../src/lib/read/corpus';
 import { gradeRead, readScore, rKey } from '../src/lib/read/grade';
 // @ts-expect-error 纯 JS 的模拟脚本
-import { mockReadTask, mockReadVerify, mockReadBlind } from '../scripts/read-mock.mjs';
+import { mockReadTask, mockReadVerify, mockReadBlind } from '../e2e/read-mock.mjs';
 
 const corpus = parseCorpusFile(JSON.parse(readFileSync(new URL('./fixtures/corpus.sample.json', import.meta.url), 'utf8')));
 

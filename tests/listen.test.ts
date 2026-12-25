@@ -6,7 +6,7 @@ import { buildListenPrompt, buildListenVerifyPrompt, parseListenVerify, LISTEN_M
 import { planTask, ttsRequestFor, voiceCaster } from '../src/lib/listen/plan';
 import { gradeListen, qKey } from '../src/lib/listen/grade';
 // @ts-expect-error 纯 JS 的模拟脚本
-import { mockListenTask, mockListenVerify } from '../scripts/listen-mock.mjs';
+import { mockListenTask, mockListenVerify } from '../e2e/listen-mock.mjs';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
