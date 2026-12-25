@@ -1,7 +1,7 @@
 // 23 个考点：按《塞万提斯学院课程大纲》“词 → 短语 → 句子”的顺序分成四大类，标出专四 / 专八范围。
 // 每个考点自带出题要点（guide）、典型错误（traps）、适合的题型、考试特训的出题比例（weight）和示范题；
 // 以及考点指纹的最细一层——触发结构（triggers，附审题用的规则卡）、干扰项配方（recipes）和“不要这样出”（avoid）。
-// 提示词只会带上本次选中考点的这些内容。设计说明见 docs/grammar-v2.md。
+// 提示词只会带上本次选中考点的这些内容。设计说明见 docs/grammar.md。
 import { type Format, type Level, type Recipe, type Skill, type SkillGroup, type Trigger } from './model';
 
 export const GROUPS: SkillGroup[] = [

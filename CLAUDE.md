@@ -14,9 +14,9 @@
 ```
 npm install
 npm run build        # → dist/index.html
-npm test             # node:test + tsx，tests/*.test.ts
+npm test             # node:test + tsx，tests/<领域>/*.test.ts
 npm run typecheck    # 先 npm install；要求 0 错误
-npm run e2e -- <截图目录>   # Playwright 端到端（e2e/run.mjs），页面地址带 ?e2e 时才暴露 window.__xiyu
+npm run e2e -- <截图目录>   # Playwright 端到端（tests/e2e/run.mjs），页面地址带 ?e2e 时才暴露 window.__xiyu
 ```
 第一次跑 e2e 前装浏览器：`npx playwright install chromium`。
 
@@ -37,9 +37,9 @@ npm run e2e -- <截图目录>   # Playwright 端到端（e2e/run.mjs），页面
 | 任何代码 | `docs/architecture.md` 里对应的那一节 |
 | 界面文字 | `docs/copy.md` |
 | 动画 | `docs/motion.md` |
-| 语法出题、审题 | `docs/grammar-v2.md` |
+| 语法出题、审题 | `docs/grammar.md` |
 | DELE 听力 | `docs/listening.md` |
-| 题库文件、任务包 | `tools/<哪一种>/README.md` |
+| 题库文件、任务包 | `tools/banks/<哪一种>/README.md` |
 
 最容易踩的几条（细节在 `docs/architecture.md`）：
 - `DB_VERSION` 保持 4，要存新东西放进 `kv` 或现有的表。
@@ -50,9 +50,7 @@ npm run e2e -- <截图目录>   # Playwright 端到端（e2e/run.mjs），页面
 
 ## 题库数据与工具
 - `data/`：题库导入文件，在资料库页导入。阅读、翻译第 1 批由 gemini-neon 出题，没做复核；阅读选择题正确项偏长的 441 题已用修改包改过（最长项是答案的比例降到 27–37%）。期末听力第 1–3 套含虚拟过去完成时，标备用；期末语法第 6–15 套经过两人盲审。
-- `tools/listen-bank/`、`tools/read-bank/`、`tools/trans-bank/`、`tools/confuse-bank/`：任务包流水线（Antigravity 里的模型按派单表出题 → 检查脚本 → 复核 → 转成导入文件）。转换用软件自己的校验函数（`tools/ts-load.cjs` 加载 src/lib）。任务包生成在 `tools/packs/`，不进仓库。
-- `tools/final-listen/`、`tools/final-grammar/`：期末卷的转换脚本。
-- `tools/course-bank/`：课内翻译的整理要求（给 Antigravity）。
-- `tools/library/`：词库转换、内置词库重做、从 kaikki.org 数据导出动词变位。
-- `tools/bank_import_test.mjs`：在真实页面里导入阅读、翻译题库并从题库开练。
+- `tools/banks/listen`、`read`、`trans`、`confuse`：任务包流水线（Antigravity 里的模型按派单表出题 → 检查脚本 → 复核 → 转成导入文件）。转换用软件自己的校验函数（`tools/banks/ts-load.cjs` 加载 src/lib）。任务包生成在 `tools/banks/packs/`，不进仓库。
+- `tools/banks/final-listen`、`final-grammar`：期末卷的转换脚本；`course`：课内翻译的整理要求（给 Antigravity）；`import_test.mjs`：在真实页面里导入题库文件并从题库开练。
+- `tools/library/`：词库转换、自带词库重做（源数据 `textbook3.ts`）、从 kaikki.org 数据导出动词变位。
 - 语法题库当时的转换脚本没有保留，需要时按 `normalizeItem` 和过滤器重写。

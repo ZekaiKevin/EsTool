@@ -6,10 +6,10 @@ import { activeDays, lessonMastery, streakDays, todayQueue, tone, weakPoints, we
 import { Button, Card, Notice, SectionTitle, cx, toneBg, toneText } from '../../components/ui';
 import { IconArrowRight, IconChevronRight, IconFlame } from '../../components/icons';
 import { REVIEW_MAX, buildMultiReviewSession, buildReviewSession } from '../vocab/build';
-import { ResumeStrip, useReviewLeft } from '../ResumeStrip';
-import { openSession, openWeak } from '../launch';
+import { ResumeStrip, useReviewLeft } from '../shared/ResumeStrip';
+import { openSession, openWeak } from '../shared/launch';
 import { openMistakes } from '../mistakes/MistakeBook';
-import { useEnterToStart } from '../setupParts';
+import { useEnterToStart } from '../shared/setupParts';
 import { TENSES } from '../../lib/spanish/verbs';
 import { corpusNow, corpusStore } from '../../lib/read/corpus';
 import { bank } from '../../lib/bank/store';

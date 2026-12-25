@@ -1,7 +1,7 @@
 // 模拟考试的卷面结构与判分（纯函数，不碰存储和网络）。
 //   专四卷：一、单项选择 10 × 1 分；二、冠词与介词（短文，每空四选一）16 × 0.5 分；三、动词变位（短文填空）30 × 0.5 分
 //   专八卷：一、单项选择（专八难度）20 题；二、完形填空（约 400 词，每空四选一）10 空。专八不设分值，按题数算
-// 见 docs/grammar-v2.md §9。
+// 见 docs/grammar.md §9。
 import type { Item, Level, Passage, PassageGap } from './model';
 import { checkGap, gapToItem, textParts } from './item';
 

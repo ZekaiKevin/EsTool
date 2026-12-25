@@ -13,9 +13,9 @@ import { normalizeAnswer, stripAccents } from '../../lib/spanish/text';
 import type { AxisPrefs } from '../../lib/db/types';
 import { Card, IconButton, Segmented, toast } from '../../components/ui';
 import { IconRefresh, IconSpeaker } from '../../components/icons';
-import { RecentSessions } from '../common';
-import { mayReplace } from '../ResumeStrip';
-import { HeroChip, SummaryPanel, useEnterToStart } from '../setupParts';
+import { RecentSessions } from '../shared/common';
+import { mayReplace } from '../shared/ResumeStrip';
+import { HeroChip, SummaryPanel, useEnterToStart } from '../shared/setupParts';
 import { buildAxisSession } from './build';
 import { TenseAxis } from './TenseAxis';
 

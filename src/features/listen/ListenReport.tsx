@@ -12,11 +12,11 @@ import { byVariety, scoreOf, type ListenQResult, type ListenResult, type ListenT
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconChevronLeft, IconSpeaker } from '../../components/icons';
-import { fmtDuration, RollNumber, wrongLabel } from '../common';
+import { fmtDuration, RollNumber, wrongLabel } from '../shared/common';
 import { clipUrl, listenConfigError, listenSessions, startListen } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { listenSavedId, makeSavedListen } from '../mistakes/saved';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 
 const ACCENT_NAME = { es: '西班牙', mix: '拉美混合' };

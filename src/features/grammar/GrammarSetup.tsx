@@ -11,11 +11,11 @@ import { DEFAULT_GRAMMAR_PREFS, FORMATS, FORMAT_LABEL, type Format, type Grammar
 import { Button, Card, Segmented, cx, toast, toneBg, toneText } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconChevronRight, IconRefresh } from '../../components/icons';
-import { RecentSessions } from '../common';
-import { HeroChip, SummaryPanel, useEnterToStart } from '../setupParts';
+import { RecentSessions } from '../shared/common';
+import { HeroChip, SummaryPanel, useEnterToStart } from '../shared/setupParts';
 import { startGrammarRun } from './run';
-import { mayReplace } from '../ResumeStrip';
-import { openSkills, redoGrammar } from '../launch';
+import { mayReplace } from '../shared/ResumeStrip';
+import { openSkills, redoGrammar } from '../shared/launch';
 import { pickRedo } from '../../lib/db/mistakes';
 import { sourceOf, type SourcePref } from '../../lib/bank/model';
 import { bank } from '../../lib/bank/store';

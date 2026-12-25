@@ -2,14 +2,14 @@
   "name": "xiyu-assistant",
   "version": "31.13.0",
   "private": true,
-  "description": "西语助手：单词默写、变位特训、AI 语法练习（EEE4 / EEE8）。单文件离线可用。",
+  "description": "西语助手：单词、变位、语法、听力、阅读、翻译练习（专四 / 专八 / DELE），一个 HTML 文件，离线可用。",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs --watch",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --watch",
+    "test": "node --import tsx --test tests/*/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node tests/e2e/run.mjs"
   },
   "dependencies": {
     "react": "19.2.0",

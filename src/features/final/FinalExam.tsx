@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/router';
 import { sfx } from '../../app/feedback';
 import { Notice, confirmDialog, cx } from '../../components/ui';
-import { useHeaderHeight } from '../common';
+import { useHeaderHeight } from '../shared/common';
 import { IconX } from '../../components/icons';
 import { MC_KEYS } from '../../lib/listen/model';
 import { clipsOf, dcNo, partSpec, pointsOf, type FinalPart } from '../../lib/final/model';

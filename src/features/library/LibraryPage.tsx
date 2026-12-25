@@ -14,7 +14,7 @@ import { clearCorpus, corpusNow, corpusStats, corpusStore, loadCorpus } from '..
 import { Button, Card, RadioDot, Segmented, confirmDialog, cx, promptDialog, toast } from '../../components/ui';
 import { Reveal, SmoothHeight } from '../../components/motion';
 import { IconChevronDown, IconChevronRight, IconDownload, IconEdit, IconOpenBook, IconSearch, IconStack, IconTranslate, IconTrash } from '../../components/icons';
-import { PageHeader } from '../common';
+import { PageHeader } from '../shared/common';
 import { useBank } from '../bank/SourceCard';
 import { ImportCard, copyText, nameTaken } from './importer';
 

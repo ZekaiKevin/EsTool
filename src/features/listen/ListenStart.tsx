@@ -7,12 +7,12 @@ import { LEVELS, TASKS, totalQuestions, type ListenLevel } from '../../lib/liste
 import { Card, Kbd, confirmDialog, cx, Segmented, RadioDot } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconChevronRight } from '../../components/icons';
-import { ConfigNotice, useEnterToStart } from '../setupParts';
-import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
+import { ConfigNotice, useEnterToStart } from '../shared/setupParts';
+import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../shared/PartsCard';
 import { answeredCount, discardListen, listenConfigError, listenSessions, loadListen, planListen, startListen, useListen } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);

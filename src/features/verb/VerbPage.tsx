@@ -3,8 +3,8 @@ import { withTransition } from '../../app/router';
 import { useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Segmented } from '../../components/ui';
-import { PageHeader } from '../common';
-import { ResumeStrip } from '../ResumeStrip';
+import { PageHeader } from '../shared/common';
+import { ResumeStrip } from '../shared/ResumeStrip';
 import { AxisSetup } from './AxisSetup';
 import { VerbSetup } from './VerbSetup';
 

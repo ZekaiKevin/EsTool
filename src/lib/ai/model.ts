@@ -348,7 +348,7 @@ export interface VerifyResult {
  *   export const SKILLS: Skill[]                     // 与 SKILL_IDS 一一对应、同顺序
  *   export const skillById: (id: string) => Skill | undefined
  *   export const skillName: (id: string) => string   // 未知 id 原样返回
- *   export const planSlots: (plan: Plan, history?: SlotHistory) => Slot[]   // 见 docs/grammar-v2.md「指纹调度」：每个 slot 带 trigger / recipe / scene / anchor   // exam 按 weight 分配；skills 按考点 × 题型轮流平均分配（跳过考点不支持的题型）；variants 每道原题一个 slot（ref = 原题）
+ *   export const planSlots: (plan: Plan, history?: SlotHistory) => Slot[]   // 见 docs/grammar.md「指纹调度」：每个 slot 带 trigger / recipe / scene / anchor   // exam 按 weight 分配；skills 按考点 × 题型轮流平均分配（跳过考点不支持的题型）；variants 每道原题一个 slot（ref = 原题）
  *
  * item.ts
  *   export const itemId: (format: Format, text: string) => string

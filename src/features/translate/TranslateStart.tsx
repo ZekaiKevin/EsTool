@@ -5,10 +5,10 @@ import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Card, Kbd } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { ConfigNotice, CheckChip, useEnterToStart } from '../setupParts';
+import { ConfigNotice, CheckChip, useEnterToStart } from '../shared/setupParts';
 import { Pills } from '../listen/ListenStart';
 import { Spark } from '../read/ReadStart';
-import { MobileStartBar } from '../PartsCard';
+import { MobileStartBar } from '../shared/PartsCard';
 import { TOPICS, type TransLevel } from '../../lib/translate/model';
 import { loadBank } from '../../lib/translate/bank';
 import { loadCorpus } from '../../lib/read/corpus';
@@ -17,7 +17,7 @@ import { sourceOf } from '../../lib/bank/model';
 import type { TransDir } from '../../lib/translate/model';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);

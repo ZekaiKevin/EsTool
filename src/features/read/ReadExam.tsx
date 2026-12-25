@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { navigate, withTransition } from '../../app/router';
 import { sfx } from '../../app/feedback';
 import { Button, Notice, Segmented, confirmDialog, cx } from '../../components/ui';
-import { useHeaderHeight } from '../common';
+import { useHeaderHeight } from '../shared/common';
 import { IconX } from '../../components/icons';
 import { KEYS, LETTERS, PAPERS, type ReadQ } from '../../lib/read/model';
 import { setLookupBlocked } from '../dict/LookupLayer';

@@ -7,14 +7,14 @@ import { store } from '../../lib/db/store';
 import { PAPERS, ROMAN, paperTotals } from '../../lib/ai/exam';
 import { Button, Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
-import { MobileStartBar } from '../PartsCard';
+import { useEnterToStart } from '../shared/setupParts';
+import { MobileStartBar } from '../shared/PartsCard';
 import { prefsOf } from './GrammarSetup';
 import { Spark, fmtDate, fmtScore } from './ExamStart';
 import { examHistory, finalGrammarEntries, startFinal, useExam } from './exam';
 import { useBank } from '../bank/SourceCard';
 import { setLabel, startSetLabel } from '../../lib/bank/model';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 export const FinalGrammarStart = () => {
   const s = useSettings();

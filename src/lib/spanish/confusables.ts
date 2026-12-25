@@ -1,4 +1,4 @@
-// 易混词文件（tools/confuse-bank 生成）：和例句文件一样单独导入，按词 id 挂到对应的词库。选择题优先拿它出干扰项。
+// 易混词文件（tools/banks/confuse 生成）：和例句文件一样单独导入，按词 id 挂到对应的词库。选择题优先拿它出干扰项。
 export const CONFUSE_FORMAT = 'xiyu-confuse';
 
 /** confuse：容易混的词（词 id）；avoid：意思太近、不能当错误选项的词 */

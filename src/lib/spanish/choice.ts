@@ -1,7 +1,7 @@
 // 单词默写“选择”模式：给一个词挑三个干扰项。
 // 硬规则：不和答案意思重叠（两个都能当答案）、不是同一个西语词、词性一致。
 // 来源按优先级：自己混过的 → 易混词数据 → 拼写像的 → 同课或相邻课 → 同词性 → 其他。
-// 规则和 tools/confuse-bank/check_confuse.py 的 overlap 一致。
+// 规则和 tools/banks/confuse/check_confuse.py 的 overlap 一致。
 import { getVocabCategory, type Word } from './vocab';
 
 export type ChoiceDir = 'cn_to_es' | 'es_to_cn';

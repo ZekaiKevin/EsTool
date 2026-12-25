@@ -32,17 +32,7 @@
 
 “资料库”页认得出的文件：词库、例句、易混词、题库、词典、文章、备份。不用管文件名，软件按内容认；格式不对会说明哪一处、为什么，可以整段复制给整理文件的 AI 去改。各种文件的写法在同一页的“文件格式”里。
 
-`data/` 里的现成文件：
-
-| 文件 | 内容 |
-| --- | --- |
-| `语法题库-3511题.json` | 专四、专八语法 |
-| `听力题库-270份.json` | DELE A2 / B1 听力（录音第一次练时合成） |
-| `阅读题库-420份.json` | DELE A2 / B1、专四、专八阅读 |
-| `翻译题库-960句.json` | 专四、专八中西互译 |
-| `期末语法-15套.json` | 期末语法单选，每套 40 题 |
-| `期末听力-6套.json`、`期末听力-第7-12套.json` | 期末听力 12 套 |
-| `易混词-第二册-1100词.json` | 自带词库的易混词，单词选择题用 |
+现成的题在 [`data/`](data)：专四、专八语法 3,511 题，DELE 听力 270 份，阅读 420 份，翻译 960 句，期末语法 15 套，期末听力 12 套，自带词库的易混词。每个文件里是什么、用在哪一栏，见 [data/README.md](data/README.md)。
 
 题目由 AI 出，经过程序检查；阅读和翻译没有逐题复核。碰到错题，在答题页点“报告问题”，以后不再出。
 
@@ -68,20 +58,18 @@ npm run e2e        # 在真实的 Chromium 里走一遍主要流程（第一次�
 ```
 
 ```
-dist/       构建好的成品
-data/       可以导入的题库
-src/        源码
-docs/       说明文档
-tests/      单元测试
-e2e/        端到端测试和模拟的 AI 接口
-scripts/    构建
-tools/      做题库、词库用的工具，一个目录一种
+dist/     构建好的成品
+data/     可以导入的题库
+src/      源码
+docs/     说明文档
+tests/    单元测试（按领域分目录），e2e/ 是端到端测试和模拟的 AI 接口
+tools/    构建脚本，做题库、词库的工具
 ```
 
 - [docs/architecture.md](docs/architecture.md)：代码怎么分的，改哪一块要注意什么
 - [docs/copy.md](docs/copy.md)：界面文字怎么写
 - [docs/motion.md](docs/motion.md)：动画的规则
-- [docs/grammar-v2.md](docs/grammar-v2.md)：语法出题的设计
+- [docs/grammar.md](docs/grammar.md)：语法出题的设计
 - [docs/listening.md](docs/listening.md)：DELE 听力的设计
 - [CHANGELOG.md](CHANGELOG.md)：每个版本改了什么
 

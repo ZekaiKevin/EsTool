@@ -7,12 +7,12 @@ import { DIR_LABEL, PASS, avgOf, passes, toggleOverride, type TransItem } from '
 import { Card, cx, toast } from '../../components/ui';
 import { Reveal } from '../../components/motion';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, RollNumber } from '../common';
+import { fmtDuration, RollNumber } from '../shared/common';
 import { Feedback, scoreTone } from './TranslateQuiz';
 import { amendTrans, discardTrans, redoPool, startCourse, startTranslate, transConfigError } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedTrans, transSavedId } from '../mistakes/saved';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 export const TranslateReport = ({ s }: { s: Session }) => {
   const r = s.translate!;

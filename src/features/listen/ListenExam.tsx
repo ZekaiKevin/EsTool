@@ -6,7 +6,7 @@ import { navigate, withTransition } from '../../app/router';
 import { sfx } from '../../app/feedback';
 import { Button, Notice, Sheet, confirmDialog, cx } from '../../components/ui';
 import { reducedMotion } from '../../components/motion';
-import { useHeaderHeight } from '../common';
+import { useHeaderHeight } from '../shared/common';
 import { IconX } from '../../components/icons';
 import { LETTERS, MC_KEYS, type ListenQ } from '../../lib/listen/model';
 import { setLookupBlocked } from '../dict/LookupLayer';

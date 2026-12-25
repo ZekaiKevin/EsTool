@@ -1,13 +1,13 @@
 # 结构要点
 
-改哪一块就读哪一节。界面文字看 [copy.md](copy.md)，动画看 [motion.md](motion.md)，语法出题的设计看 [grammar-v2.md](grammar-v2.md)，DELE 听力看 [listening.md](listening.md)。
+改哪一块就读哪一节。界面文字看 [copy.md](copy.md)，动画看 [motion.md](motion.md)，语法出题的设计看 [grammar.md](grammar.md)，DELE 听力看 [listening.md](listening.md)。
 
 ```
 src/
   main.tsx            入口：先读回没做完的练习，再打开数据库
   app/                外壳、路由（hash + View Transitions）、标签页锁、音效和朗读
   components/         基础组件（ui.tsx）、动效部件（motion.tsx）、图标
-  features/           各页面，一个目录一块；launch.ts 直接开一组，ResumeStrip.tsx 没做完的练习
+  features/           各页面，一个目录一块；shared/ 是几块共用的：launch.ts 直接开一组，ResumeStrip.tsx 没做完的练习，setupParts.tsx 开始页的部件
   lib/                不碰界面的逻辑：spanish 判分和变位，srs 间隔复习，ai 出题，listen / read / translate / final 各类卷子，bank 题库，db 存取，import 导入，tts 语音，dict 词典
   data/               内置词库、常用动词表
 ```
@@ -73,18 +73,18 @@ src/
 
 ## 页面
 
-- 路由在 `app/router.ts`。设置的分页写在地址里（`/settings/ai`、`/settings/voice`、`/settings/data`），“去设置”直接跳到要改的那一页；开始页缺接口时用 `setupParts.tsx` 的 `ConfigNotice`。
-- 直接开一组（成绩页“再来一组”、错题本“重练”、首页薄弱点、考试成绩单）都走 `features/launch.ts`，不改开始页的选择。“再来一组”从 `Session.compareKey` 找回条件（`againOf`），加了新的开法要给它一个自己的 key。语法、阅读、听力、翻译的重练抽题用 `lib/db/mistakes.ts` 的 `pickRedo`，单词和变位用 `pickMistakes`。
-- 单词和变位共用一个位置，语法、模拟卷、听力、期末听力、阅读、翻译各占一个。开新的会顶掉没做完的那份，所以每个开始的地方都先 `await mayReplace(哪一种)`（`features/ResumeStrip.tsx`）。没做完的今日复习不用问：剩下的词还在队列里。
+- 路由在 `app/router.ts`。设置的分页写在地址里（`/settings/ai`、`/settings/voice`、`/settings/data`），“去设置”直接跳到要改的那一页；开始页缺接口时用 `features/shared/setupParts.tsx` 的 `ConfigNotice`。
+- 直接开一组（成绩页“再来一组”、错题本“重练”、首页薄弱点、考试成绩单）都走 `features/shared/launch.ts`，不改开始页的选择。“再来一组”从 `Session.compareKey` 找回条件（`againOf`），加了新的开法要给它一个自己的 key。语法、阅读、听力、翻译的重练抽题用 `lib/db/mistakes.ts` 的 `pickRedo`，单词和变位用 `pickMistakes`。
+- 单词和变位共用一个位置，语法、模拟卷、听力、期末听力、阅读、翻译各占一个。开新的会顶掉没做完的那份，所以每个开始的地方都先 `await mayReplace(哪一种)`（`features/shared/ResumeStrip.tsx`）。没做完的今日复习不用问：剩下的词还在队列里。
 - 选择题判定（`settings.choiceJudge`：pick 立即 / confirm 确认后 / end 做完后）管单词选择模式和语法单选。end 时逐题照常记录，但不给对错、不出声，进度条用中性的 `done` 段，结果页错题带解析（`Session.late`）。
 - 键盘：“算我对”是 Ctrl / ⌘ + Enter，可以撤销；Tab 留给浏览器。答错后 400 毫秒内不进下一题（`useLookPause`），按住 Enter 不连跳。整卷里 1–4 / A–D 选当前这题。翻译里 Enter 提交，Shift + Enter 换行。
-- 成绩页“重练”靠 `SessionItem.ref`（卡片 id 或题目 id）找回刚错的题。大数字用 `RollNumber`（`features/common.tsx`，拆分规则在 `lib/score.ts`）：逐位滚动，分数固定三位。
+- 成绩页“重练”靠 `SessionItem.ref`（卡片 id 或题目 id）找回刚错的题。大数字用 `RollNumber`（`features/shared/common.tsx`，拆分规则在 `lib/score.ts`）：逐位滚动，分数固定三位。
 - 西语字母键（`quiz/parts.tsx` 的 `AccentKeys`）插到正在写的 `lang="es"` 输入框里，哪里要用直接放一个。
 - 屏幕档位：`low:` 是小笔记本（高 501–760），`tiny:` 是小屏手机（360×640、375×667），`short:` 是横过来的手机（高 500 以下）。答题页改完要在 1366×625、390×844、360×640 上各看一遍：题目、选项、下一题要在一屏里。
 - 时态的名字：`TENSES` 的 `fullLabel` 写在题目里，`label` 是短名字；以前的成绩里存的是缩写，显示时过一遍 `tenseTag`。`fullLabel` 不能改，旧记录按它找回是哪个时态。
 
 ## 测试
 
-- `npm test`：`tests/*.test.ts`，纯逻辑。和旧版对拍的几个要旧版源码 `raw_bundle.jsx`（环境变量 `LEGACY_BUNDLE` 指路径），没有就跳过。
-- `npm run e2e`：`e2e/run.mjs` 在真实的 Chromium 里走主要流程，AI 和语音接口用 `e2e/*-mock.mjs` 模拟；读题、停顿的秒数在 `?e2e` 下缩短到 2%。失败时看截图目录里的 `FAIL.png`。
+- `npm test`：`tests/<领域>/*.test.ts`，纯逻辑。`spanish/` 判分、变位、间隔复习，`ai/` 出题，`papers/` 听力、阅读、翻译、期末卷和语音，`data/` 存取、导入、题库、错题。样例数据在 `fixtures/`。和旧版对拍的几个要旧版源码 `raw_bundle.jsx`（环境变量 `LEGACY_BUNDLE` 指路径），没有就跳过。
+- `npm run e2e`：`tests/e2e/run.mjs` 在真实的 Chromium 里走主要流程，AI 和语音接口用 `tests/e2e/*-mock.mjs` 模拟；读题、停顿的秒数在 `?e2e` 下缩短到 2%。失败时看截图目录里的 `FAIL.png`。
 - 以前 v9–v13 的数据迁移在 `src/lib/db/migrate.ts`，同一个浏览器里第一次打开时自动搬。

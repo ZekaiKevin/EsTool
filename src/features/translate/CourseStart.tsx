@@ -6,17 +6,17 @@ import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Button, Card, Kbd, cx } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { ConfigNotice, CheckChip, LessonStrip, SectionHead, useEnterToStart } from '../setupParts';
+import { ConfigNotice, CheckChip, LessonStrip, SectionHead, useEnterToStart } from '../shared/setupParts';
 import { lessonRangeLabel } from '../vocab/build';
 import { Pills } from '../listen/ListenStart';
-import { MobileStartBar } from '../PartsCard';
+import { MobileStartBar } from '../shared/PartsCard';
 import { bank } from '../../lib/bank/store';
 import { useBank } from '../bank/SourceCard';
 import { booksOf, courseStats, pickCourse, type CourseSel } from '../../lib/translate/course';
 import type { CourseEntry } from '../../lib/bank/model';
 import type { CoursePrefs } from '../../lib/db/types';
 import { courseSessions, discardTrans, loadTrans, startCourse, transConfigError, useTrans } from './run';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const DEFAULT: CoursePrefs = { books: [], multi: false, ranges: {}, scope: 'todo', order: 'book', grade: 'ai', count: 10 };
 

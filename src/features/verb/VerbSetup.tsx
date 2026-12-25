@@ -9,9 +9,9 @@ import { normalizeAnswer, stripAccents } from '../../lib/spanish/text';
 import type { VerbPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { Reveal, SmoothHeight } from '../../components/motion';
-import { RecentSessions } from '../common';
-import { mayReplace } from '../ResumeStrip';
-import { CheckChip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
+import { RecentSessions } from '../shared/common';
+import { mayReplace } from '../shared/ResumeStrip';
+import { CheckChip, RadioCards, SummaryPanel, useEnterToStart } from '../shared/setupParts';
 import { buildVerbSession, trainableVerbs } from './build';
 import { ConjugationTable } from './ConjugationTable';
 

@@ -1,6 +1,6 @@
 // 出题 / 审题 / 答疑提示词。
 // 出题：程序先决定每个出题位的考点、细项和题型，提示词只带上这些考点的要点和典型错误，模型只负责写题。
-// 审题：只给裸题和该题触发结构的规则卡，模型盲做 + 为其他选项辩护 + 查选项泄露 + 打地道分（docs/grammar-v2.md §7）。
+// 审题：只给裸题和该题触发结构的规则卡，模型盲做 + 为其他选项辩护 + 查选项泄露 + 打地道分（docs/grammar.md §7）。
 // e2e 的模拟接口靠两个标记区分请求：出题提示词含 “【出题位】”，审题提示词含 “【审题】”。
 import { FORMAT_LABEL, type Answer, type Format, type Item, type Level, type Passage, type RawItem, type Recipe, type Skill, type Slot, type Trigger, type VerifyResult } from './model';
 import { answerSummary, answerText, checkGap, checkItem, guessFormat, normField } from './item';
@@ -117,7 +117,7 @@ const slotLine = (level?: Level) => (slot: Slot, i: number): string => {
 };
 
 /**
- * 出题提示词（docs/grammar-v2.md §5）。slots 的顺序就是输出顺序；每行 JSON 带 "slot"（从 1 开始）。
+ * 出题提示词（docs/grammar.md §5）。slots 的顺序就是输出顺序；每行 JSON 带 "slot"（从 1 开始）。
  * 只带本组涉及考点的 guide / traps / avoid 和每考点 1 道示范题；avoid：本组已出过的题干（只防本组撞句）。
  */
 export const buildGenPrompt = (slots: Slot[], level: Level, avoid: string[], opts: { brainstorm?: boolean } = {}): string => {

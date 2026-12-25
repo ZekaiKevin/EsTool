@@ -1,7 +1,7 @@
-// 从旧格式的内置词库（src/data/textbook3.ts）生成 v2 JSON 和旧编号对照表。只在内置词库要重做时跑一次：
+// 从旧格式的内置词库（tools/library/textbook3.ts）生成 v2 JSON 和旧编号对照表。只在内置词库要重做时跑一次：
 //   node --import tsx tools/library/build-builtin-library.ts
 import { writeFileSync } from 'node:fs';
-import { TEXTBOOK3_VERBS, TEXTBOOK3_VOCAB } from '../../src/data/textbook3';
+import { TEXTBOOK3_VERBS, TEXTBOOK3_VOCAB } from './textbook3';
 import { fromLegacy } from '../../src/lib/spanish/libraryV2';
 
 const r = fromLegacy(TEXTBOOK3_VOCAB, TEXTBOOK3_VERBS, { name: '默认词库（第二册）' });

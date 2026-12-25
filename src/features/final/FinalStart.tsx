@@ -6,14 +6,14 @@ import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Button, Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { MobileStartBar, PartsCard, type Scope } from '../PartsCard';
-import { ConfigNotice, useEnterToStart } from '../setupParts';
+import { MobileStartBar, PartsCard, type Scope } from '../shared/PartsCard';
+import { ConfigNotice, useEnterToStart } from '../shared/setupParts';
 import { Pills } from '../listen/ListenStart';
 import { useBank } from '../bank/SourceCard';
 import { PARTS, formOf, pointsOf, type FinalMode, type FinalPart } from '../../lib/final/model';
 import { fmtScore } from '../../lib/final/grade';
 import { answeredOf, discardFinal, finalEntries, finalSessions, loadFinal, missingClips, resynthSet, startFinal, ttsConfigError, useFinal } from './run';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);

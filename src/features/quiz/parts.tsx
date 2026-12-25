@@ -4,7 +4,7 @@ import { AccentInput, SPECIAL_CHARS } from '../../lib/spanish/accent';
 import { diffChars } from '../../lib/spanish/text';
 import { store } from '../../lib/db/store';
 import { cx, Kbd, confirmDialog } from '../../components/ui';
-import { useHeaderHeight } from '../common';
+import { useHeaderHeight } from '../shared/common';
 import { IconX, IconSpeaker, IconSpeakerOff } from '../../components/icons';
 import { navigate, withTransition } from '../../app/router';
 import { useSettings } from '../../app/hooks';

@@ -8,9 +8,9 @@ import { getVocabCategory, POS_LABELS, type PosCategory, type Word } from '../..
 import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
 import { SmoothHeight } from '../../components/motion';
-import { PageHeader, RecentSessions } from '../common';
-import { ResumeStrip, mayReplace } from '../ResumeStrip';
-import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../setupParts';
+import { PageHeader, RecentSessions } from '../shared/common';
+import { ResumeStrip, mayReplace } from '../shared/ResumeStrip';
+import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../shared/setupParts';
 import { REVIEW_MAX, buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
 import { Pills } from '../listen/ListenStart';
 import type { ParsedLibrary } from '../../lib/db/store';

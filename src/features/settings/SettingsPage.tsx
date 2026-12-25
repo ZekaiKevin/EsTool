@@ -12,7 +12,7 @@ import { resetEverything } from '../../lib/db/reset';
 import { backupFile } from '../../app/Guard';
 import { Button, Card, InfoTip, Notice, Segmented, Stepper, Switch, confirmDialog, toast } from '../../components/ui';
 import { IconDownload, IconUpload } from '../../components/icons';
-import { PageHeader, SelectBox } from '../common';
+import { PageHeader, SelectBox } from '../shared/common';
 import { runImport } from '../library/importer';
 import { AiSettingsForm } from './AiSettingsForm';
 import { AutoArchive } from './AutoArchive';

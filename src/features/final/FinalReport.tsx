@@ -3,7 +3,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { navigate } from '../../app/router';
 import { cx } from '../../components/ui';
 import { Reveal } from '../../components/motion';
-import { RollNumber } from '../common';
+import { RollNumber } from '../shared/common';
 import { score3 } from '../../lib/score';
 import { IconChevronLeft } from '../../components/icons';
 import type { Session } from '../../lib/db/types';
@@ -14,7 +14,7 @@ import { fmtScore, tyPending, tyScore, type FinalResult } from '../../lib/final/
 import { LOST_LABEL, spaceBefore, type DcMark } from '../../lib/final/dictado';
 import { playOne, stopAudio, unlockAudio } from '../listen/player';
 import { goListen } from '../listen/ListenPage';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 import { canAiGrade, finalClipUrl, gradeError, gradeTy, isGrading, selfGradeTy, startFinal, useTyGrading } from './run';
 
 const fmtDur = (ms: number) => {

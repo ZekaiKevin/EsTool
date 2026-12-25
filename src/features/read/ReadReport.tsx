@@ -10,13 +10,13 @@ import { KEYS, LETTERS, PAPERS, QTYPE_LABEL, plainBody } from '../../lib/read/mo
 import { byType, readScore, type ReadQResult, type ReadResult, type ReadTaskResult } from '../../lib/read/grade';
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, RollNumber, wrongLabel } from '../common';
+import { fmtDuration, RollNumber, wrongLabel } from '../shared/common';
 import { score3 } from '../../lib/score';
 import { Para, SourceLine, paragraphs } from './parts';
 import { readConfigError, readSessions, startRead } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedRead, readSavedId } from '../mistakes/saved';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 

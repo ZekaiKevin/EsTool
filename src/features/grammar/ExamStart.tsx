@@ -10,13 +10,13 @@ import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
 import { Card, Kbd, confirmDialog, cx, toast, RadioDot } from '../../components/ui';
 import { SmoothHeight } from '../../components/motion';
 import { IconChevronRight } from '../../components/icons';
-import { ConfigNotice, useEnterToStart } from '../setupParts';
-import { MobileStartBar } from '../PartsCard';
+import { ConfigNotice, useEnterToStart } from '../shared/setupParts';
+import { MobileStartBar } from '../shared/PartsCard';
 import { prefsOf } from './GrammarSetup';
 import { clearExam, examHistory, startExam, useExam } from './exam';
 import { Pills } from '../listen/ListenStart';
 import { corpusNow, corpusStore, loadCorpus } from '../../lib/read/corpus';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const ES: Record<PaperId, string> = { 4: 'EEE4 · Gramática y léxico', 8: 'EEE8 · Gramática y léxico', final: 'Examen final · Gramática' };
 

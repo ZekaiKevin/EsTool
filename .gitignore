@@ -1,8 +1,12 @@
 node_modules/
-e2e-shots/
 .DS_Store
 __pycache__/
-tools/packs/
-tools/listen-bank/spec_all.json
-tools/read-bank/spec.json
-tools/trans-bank/spec.json
+
+# 端到端测试的截图
+e2e-shots/
+
+# 任务包和导出的规格，用 tools/banks/ 里的脚本随时能重新生成
+packs/
+tools/banks/listen/spec_all.json
+tools/banks/read/spec.json
+tools/banks/trans/spec.json

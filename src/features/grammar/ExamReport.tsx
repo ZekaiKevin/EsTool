@@ -12,15 +12,15 @@ import { skillById, skillName } from '../../lib/ai/skills';
 import type { Session } from '../../lib/db/types';
 import { Card, Kbd, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, RollNumber } from '../common';
+import { fmtDuration, RollNumber } from '../shared/common';
 import { score3 } from '../../lib/score';
 import { prefsOf } from './GrammarSetup';
 import { FlagItem } from './GrammarQuiz';
 import { finalGrammarEntries, restartExam, startFinal } from './exam';
 import { useBank } from '../bank/SourceCard';
-import { openReplay, openSkills } from '../launch';
-import { mayReplace } from '../ResumeStrip';
-import { useEnterToStart } from '../setupParts';
+import { openReplay, openSkills } from '../shared/launch';
+import { mayReplace } from '../shared/ResumeStrip';
+import { useEnterToStart } from '../shared/setupParts';
 
 const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 

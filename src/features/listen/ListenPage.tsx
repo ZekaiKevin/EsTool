@@ -3,7 +3,7 @@ import { navigate, withTransition, type NavKind } from '../../app/router';
 import { useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { Segmented } from '../../components/ui';
-import { PageHeader } from '../common';
+import { PageHeader } from '../shared/common';
 import { ListenStart } from './ListenStart';
 import { FinalStart } from '../final/FinalStart';
 

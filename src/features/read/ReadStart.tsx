@@ -8,14 +8,14 @@ import { corpusNow, corpusStats, corpusStore, loadCorpus } from '../../lib/read/
 import { readScore } from '../../lib/read/grade';
 import { Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { ConfigNotice, useEnterToStart } from '../setupParts';
-import { PageHeader } from '../common';
+import { ConfigNotice, useEnterToStart } from '../shared/setupParts';
+import { PageHeader } from '../shared/common';
 import { Pills } from '../listen/ListenStart';
-import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
+import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../shared/PartsCard';
 import { discardRead, loadRead, planRead, readAnswered, readConfigError, readSessions, startRead, useRead } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
-import { mayReplace } from '../ResumeStrip';
+import { mayReplace } from '../shared/ResumeStrip';
 
 const ORDER: ReadPaper[] = ['A2', 'B1', 'EEE4', 'EEE8'];
 const MODE_NOTE = { exam: '不可查词', practice: '可查词' };
