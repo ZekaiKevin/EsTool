@@ -115,3 +115,37 @@ export const muxOggOpus = (
   }
   return out;
 };
+
+/** Ogg 拆包：返回各个包（第一个是 OpusHead，第二个是 OpusTags）和最后一页的 granule */
+export const demuxOgg = (b: Uint8Array): { packets: Uint8Array[]; lastGranule: number } => {
+  const packets: Uint8Array[] = [];
+  let cur: Uint8Array[] = [];
+  let lastGranule = 0;
+  let o = 0;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  while (o + 27 <= b.length) {
+    if (b[o] !== 0x4f || b[o + 1] !== 0x67 || b[o + 2] !== 0x67 || b[o + 3] !== 0x53) break; // OggS
+    const gran = Number(v.getBigInt64(o + 6, true));
+    if (gran > 0) lastGranule = gran;
+    const n = b[o + 26];
+    let at = o + 27 + n;
+    for (let i = 0; i < n; i++) {
+      const len = b[o + 27 + i];
+      cur.push(b.subarray(at, at + len));
+      at += len;
+      if (len < 255) {
+        const size = cur.reduce((k, x) => k + x.length, 0);
+        const p = new Uint8Array(size);
+        let w = 0;
+        for (const x of cur) {
+          p.set(x, w);
+          w += x.length;
+        }
+        packets.push(p);
+        cur = [];
+      }
+    }
+    o = at;
+  }
+  return { packets, lastGranule };
+};

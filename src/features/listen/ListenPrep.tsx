@@ -73,7 +73,7 @@ export const ListenPrep = () => {
                 const p = taskProgress(r, t);
                 return (
                   <span key={t.id} className="h-2 flex-1 overflow-hidden rounded bg-hero-track">
-                    <span className={cx('block h-2 rounded transition-[width] duration-500 ease-(--spring-glide)', t.status === 'ready' ? 'bg-ok' : t.status === 'error' ? 'bg-bad' : 'bg-hero-accent')} style={{ width: `${Math.round(p.all * 100)}%` }} />
+                    <span className={cx('block h-2 rounded transition-[width] duration-(--dur-glide) ease-(--ease-out)', t.status === 'ready' ? 'bg-ok' : t.status === 'error' ? 'bg-bad' : 'bg-hero-accent')} style={{ width: `${Math.round(p.all * 100)}%` }} />
                   </span>
                 );
               })}
@@ -99,10 +99,10 @@ export const ListenPrep = () => {
           return (
             <section
               key={t.id}
-              className={cx('intro flex flex-wrap items-center gap-x-5 gap-y-3.5 rounded-[18px] border-[1.5px] bg-surface px-5 py-5 transition-colors duration-300', ready ? 'border-ink' : t.status === 'error' ? 'border-bad-line' : 'border-line')}
-              style={{ animationDelay: `${60 + i * 60}ms` }}
+              className={cx('intro flex flex-wrap items-center gap-x-5 gap-y-3.5 rounded-[18px] border-[1.5px] bg-surface px-5 py-5 transition-colors duration-(--dur-tap)', ready ? 'border-ink' : t.status === 'error' ? 'border-bad-line' : 'border-line')}
+             
             >
-              <span lang="es" className={cx('font-display grid h-10 w-11 shrink-0 place-items-center rounded-[11px] text-[15px] font-bold transition-colors duration-300', ready ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
+              <span lang="es" className={cx('font-display grid h-10 w-11 shrink-0 place-items-center rounded-[11px] text-[15px] font-bold transition-colors duration-(--dur-tap)', ready ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
                 {spec.no}
               </span>
               <span className="flex min-w-0 flex-[1_1_160px] flex-col gap-0.5">
@@ -119,7 +119,7 @@ export const ListenPrep = () => {
                   <span key={label} className="flex items-center gap-2.5">
                     <span className="w-8 shrink-0 text-xs text-ink-3">{label}</span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                      <span className={cx('block h-full rounded-full transition-[width] duration-500 ease-(--spring-glide)', color)} style={{ width: `${Math.round((x / n) * 100)}%` }} />
+                      <span className={cx('block h-full rounded-full transition-[width] duration-(--dur-glide) ease-(--ease-out)', color)} style={{ width: `${Math.round((x / n) * 100)}%` }} />
                     </span>
                     <span className="tabular w-11 shrink-0 text-right font-mono text-xs font-semibold text-ink-2">
                       {x}/{n}
@@ -127,9 +127,9 @@ export const ListenPrep = () => {
                   </span>
                 ))}
               </span>
-              <span className="flex w-28 shrink-0 justify-end">
+              <span className="flex shrink-0 justify-end max-sm:w-full sm:w-28">
                 {ready && (
-                  <button type="button" onClick={() => go(i)} className="tap-pop press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90">
+                  <button type="button" onClick={() => go(i)} className="animate-rise press min-h-11 cursor-pointer rounded-xl bg-ink px-4 text-sm font-bold text-bg hover:opacity-90 max-sm:w-full">
                     开始
                   </button>
                 )}

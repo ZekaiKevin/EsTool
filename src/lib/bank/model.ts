@@ -1,12 +1,14 @@
-// 题库：出过的所有题（语法单题、语法短文、听力、阅读、翻译）都存一份，标上出题时间、出题模型、复核状态和每次作答。
+// 题库：出过的所有题（语法单题、语法短文、听力、阅读、翻译）和导入的期末听力、期末语法都存一份，标上出题时间、出题模型、复核状态和每次作答。
 // 以后出题可以从这里挑现成的（防背答案：做对的题 7 天内不再出；做错的优先）。
 // 听力、阅读按“部分”存（一段录音 / 一组文章和它的几道小题算一条），语法单题、翻译按单题存。
 import type { Item, Passage } from '../ai/model';
 import type { Accent, ListenLevel, TaskContent } from '../listen/model';
 import type { ReadContent, ReadPaper } from '../read/model';
-import type { TransSentence } from '../translate/model';
+import type { CourseRefFrom, TransSentence } from '../translate/model';
+import type { FinalContent } from '../final/model';
+import { shuffle } from '../spanish/text';
 
-export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans';
+export type BankKind = 'grammar' | 'passage' | 'listen' | 'read' | 'trans' | 'final' | 'fgram' | 'course';
 /** ai = AI 生成；article = 真实文章（挖空 / 取句）；book = 课本原句；import = 导入的句库 */
 export type BankSource = 'ai' | 'article' | 'book' | 'import';
 /** pass = 复核通过；none = 没复核（关了复核或复核请求出错）；split = 复核有分歧（两个答案都给分或标了存疑） */
@@ -47,6 +49,8 @@ interface BaseEntry {
   flagReason?: string;
   /** 从以前的记录补进来的 */
   old?: boolean;
+  /** 题目内容的版本：导入的文件比这个新，就换成文件里的内容 */
+  rev?: number;
 }
 
 export interface GrammarEntry extends BaseEntry {
@@ -84,7 +88,58 @@ export interface TransEntry extends BaseEntry {
   kind: 'trans';
   s: TransSentence;
 }
-export type BankEntry = GrammarEntry | PassageEntry | ListenEntry | ReadEntry | TransEntry;
+/** 期末模拟听力（一套 = 听力理解 + 听译 + 听写），只从导入文件来 */
+export interface FinalEntry extends BaseEntry {
+  kind: 'final';
+  /** 第几套 */
+  set: number;
+  /** 课程，如 Español III */
+  course: string;
+  /** 难度 1–3 */
+  level: number;
+  /** 备用：有超出学习范围的内容 */
+  spare?: boolean;
+  note?: string;
+  content: FinalContent;
+  /** 存了录音的段：段 id → 秒数 */
+  audio: Record<string, number>;
+}
+/** 期末语法单选（一套 = 介词 + 综合；真题卷有三选一，也可以只有一部分），只从导入文件来 */
+export interface FinalGrammarEntry extends BaseEntry {
+  kind: 'fgram';
+  /** 第几套；真题卷填年份 */
+  set: number;
+  /** 课程，如 Español III */
+  course: string;
+  note?: string;
+  content: FinalGrammarContent;
+}
+/** 一套期末语法的叫法：真题卷按年份 */
+export const setLabel = (set: number) => (set >= 1900 ? `${set} 年` : `第 ${set} 套`);
+export const startSetLabel = (set: number) => `开始${set >= 1900 ? ' ' : ''}${setLabel(set)}`;
+
+export interface FinalGrammarContent {
+  /** 介词 */
+  prep: Item[];
+  /** 综合：常用语、变位、选动词、选名词、语法 */
+  mix: Item[];
+}
+/** 课内翻译：课本课后的中译西，一句一条，只从导入文件来 */
+export interface CourseEntry extends BaseEntry {
+  kind: 'course';
+  book: string;
+  lesson: number;
+  /** 这一课课后第几句 */
+  no: number;
+  zh: string;
+  es: string;
+  alt?: string[];
+  /** 参考译文来源 */
+  ref: CourseRefFrom;
+  /** 考的要点 */
+  note?: string;
+}
+export type BankEntry = GrammarEntry | PassageEntry | ListenEntry | ReadEntry | TransEntry | FinalEntry | FinalGrammarEntry | CourseEntry;
 
 export const DAY = 86_400_000;
 /** 做对后多久才会再被挑中 */
@@ -108,8 +163,6 @@ export const coolUntil = (e: BankEntry) => {
   const last = lastAttempt(e);
   return last && passed(last) ? last.t + COOLDOWN_DAYS * DAY : 0;
 };
-
-export type DoneState = 'none' | 'wrong' | 'right';
 export const everWrong = (e: BankEntry) => e.attempts.some((a) => !passed(a));
 export const everRight = (e: BankEntry) => e.attempts.some(passed);
 
@@ -181,9 +234,12 @@ export const byPriority = (a: BankEntry, b: BankEntry) => {
   return x - y || s - t;
 };
 
+/** 按优先级排好。同一档、同时入库的（整份导入的题库）随机排，不按编号 */
+export const ranked = <T extends BankEntry>(list: T[]): T[] => shuffle([...list]).sort(byPriority);
+
 /** 按优先级排好，再在同一档里轮着取不同的“组”（语法：考点|触发结构），免得一组题全是同一个考点 */
 export const spread = <T extends BankEntry>(list: T[], groupOf: (e: T) => string, n: number): T[] => {
-  const sorted = [...list].sort(byPriority);
+  const sorted = ranked(list);
   const out: T[] = [];
   const used = new Set<T>();
   while (out.length < n && used.size < sorted.length) {
@@ -204,10 +260,6 @@ export const spread = <T extends BankEntry>(list: T[], groupOf: (e: T) => string
 // ------------------------------------------------------------------ 显示
 
 export const SOURCE_LABEL: Record<BankSource, string> = { ai: 'AI 生成', article: '真实文章', book: '课本原句', import: '导入' };
-export const REVIEW_LABEL: Record<BankReview, string> = { pass: '复核通过', none: '未复核', split: '有分歧' };
 export const modelLabel = (m: string) => m || '未记录';
-
-export const reviewOfItem = (it: { verified?: boolean }, verifyOn: boolean): BankReview => (verifyOn && it.verified ? 'pass' : 'none');
 export const reviewOfQs = (qs: { alt?: number; unsure?: boolean }[], unverified: boolean, verifyOn: boolean): BankReview =>
   !verifyOn || unverified ? 'none' : qs.some((q) => q.alt != null || q.unsure) ? 'split' : 'pass';
-export const reviewOfPassage = (p: Passage): BankReview => (!p.verified ? 'none' : p.gaps.some((g) => g.disputed || g.unsure) ? 'split' : 'pass');

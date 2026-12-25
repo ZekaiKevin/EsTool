@@ -8,7 +8,9 @@ import { TENSES, classifyVerbRegularity, type TenseId, type VerbObj } from '../.
 import { normalizeAnswer, stripAccents } from '../../lib/spanish/text';
 import type { VerbPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
-import { PageHeader, RecentSessions } from '../common';
+import { Reveal, SmoothHeight } from '../../components/motion';
+import { RecentSessions } from '../common';
+import { mayReplace } from '../ResumeStrip';
 import { CheckChip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
 import { buildVerbSession, trainableVerbs } from './build';
 import { ConjugationTable } from './ConjugationTable';
@@ -61,7 +63,7 @@ const GROUPS: { name: string; items: { id: TenseId; name: string; ex: string }[]
 ];
 
 const PRESETS: { name: string; ids: TenseId[] }[] = [
-  { name: '简过 vs 过未完', ids: ['preterite', 'imperfect'] },
+  { name: '两种过去时', ids: ['preterite', 'imperfect'] },
   { name: '虚拟式', ids: ['subjunctive', 'subjImperfect', 'subjPerfect', 'subjPluperfect'] },
   { name: '复合时态', ids: ['perfect', 'pluperfect', 'futurePerfect', 'conditionalPerfect', 'subjPerfect', 'subjPluperfect'] },
   { name: '专四常考', ids: ['indicative', 'preterite', 'imperfect', 'futureImperfect', 'conditional', 'subjunctive', 'subjImperfect', 'perfect', 'pluperfect', 'imperative'] },
@@ -102,7 +104,7 @@ const VerbLookup = () => {
   const key = stripAccents(normalizeAnswer(q));
   const hit = key ? all.find((v) => stripAccents(normalizeAnswer(v.verb)) === key) || all.find((v) => stripAccents(v.verb).startsWith(key)) : null;
   return (
-    <Card className="intro flex flex-col gap-4 p-6 [animation-delay:90ms]">
+    <Card className="intro flex flex-col gap-4 p-6">
       <label htmlFor="verb-lookup" className="text-[13px] text-ink-3">
         查变位
       </label>
@@ -121,19 +123,21 @@ const VerbLookup = () => {
           <option key={v.verb} value={v.verb} />
         ))}
       </datalist>
-      {hit && (
-        <div className="animate-rise flex flex-col gap-3">
-          <div className="flex items-baseline gap-2">
-            <span lang="es" className="font-display text-2xl font-bold">
-              {hit.verb}
-            </span>
-            <span className="text-sm text-ink-3">{hit.meaning}</span>
+      <Reveal open={!!hit}>
+        {hit && (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-baseline gap-2">
+              <span lang="es" className="font-display text-2xl font-bold">
+                {hit.verb}
+              </span>
+              <span className="text-sm text-ink-3">{hit.meaning}</span>
+            </div>
+            <div className="-mx-2">
+              <ConjugationTable verbObj={hit} />
+            </div>
           </div>
-          <div className="-mx-2">
-            <ConjugationTable verbObj={hit} />
-          </div>
-        </div>
-      )}
+        )}
+      </Reveal>
       {q && !hit && <span className="text-sm text-ink-3">词库中没有该动词</span>}
     </Card>
   );
@@ -183,14 +187,15 @@ export const VerbSetup = () => {
   const setTenses = (ids: TenseId[]) => set({ tenses: Object.fromEntries(TENSES.map((t) => [t.id, ids.includes(t.id)])) as Record<TenseId, boolean> });
   const toggleTense = (id: TenseId) => set({ tenses: { ...p.tenses, [id]: !p.tenses[id] } });
 
-  const start = () => {
+  const start = async () => {
     if (disabledReason) return toast(disabledReason);
     const sess = buildVerbSession(p, selected);
     if (typeof sess === 'string') return toast(sess);
+    if (!(await mayReplace('verb'))) return;
     setActiveSession(sess);
     navigate('/verb/quiz');
   };
-  useEnterToStart(start, !disabledReason);
+  useEnterToStart(() => void start(), !disabledReason);
 
   const samples = (onTenses.length ? onTenses : (['indicative'] as TenseId[])).slice(0, 3).map((id) => ({ id, ...SAMPLES[id] }));
   const tenseSummary =
@@ -199,8 +204,6 @@ export const VerbSetup = () => {
   const countOpts = [10, 20, 30, 50].map((n, i) => ({ value: n as VerbPrefs['count'], label: <span className={cx('tabular font-mono', isMistakes && i > 0 && n > counts.verb && 'opacity-35')}>{n}</span> }));
 
   return (
-    <div className="flex flex-col gap-7">
-      <PageHeader title="变位特训" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-5">
           <section aria-label="范围" className="intro flex flex-col gap-3">
@@ -217,14 +220,15 @@ export const VerbSetup = () => {
             />
           </section>
 
-          <Card className="intro flex flex-col gap-7 p-5 [animation-delay:40ms] sm:p-6">
+          <Card className="intro flex flex-col gap-7 p-5 sm:p-6">
+            <SmoothHeight>
             {isMistakes ? (
               <div key="mistakes" className="animate-rise flex items-baseline gap-3 rounded-[14px] bg-bad-soft px-5 py-4">
                 <span className="tabular font-display text-[32px] leading-none font-bold text-bad">{counts.verb}</span>
                 <span className="text-sm font-semibold">道错题</span>
               </div>
             ) : (
-              <>
+              <div key="tenses" className="animate-rise flex flex-col gap-7">
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
                     <h2 className="text-[15px] font-bold">时态</h2>
@@ -311,8 +315,9 @@ export const VerbSetup = () => {
                     })}
                   </div>
                 </div>
-              </>
+              </div>
             )}
+            </SmoothHeight>
 
             <div className="flex flex-wrap gap-x-10 gap-y-6 border-t border-surface-2 pt-6">
               <div className="flex flex-col gap-3">
@@ -375,9 +380,8 @@ export const VerbSetup = () => {
             )}
           </SummaryPanel>
           <VerbLookup />
-          <RecentSessions kind="verb" />
+          <RecentSessions kind="verb" except="verb:axis" />
         </aside>
       </div>
-    </div>
   );
 };

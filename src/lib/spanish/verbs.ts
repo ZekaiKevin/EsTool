@@ -1,5 +1,5 @@
 // 动词变位：解析、规则推导、规则性分类、答错诊断。
-// 推导规则从旧版原样迁移（含 bendecir / desleír 等边界处理），tests/parity.test.ts 对拍保证一致。
+// 推导规则含 bendecir / desleír 等边界处理，用公开的变位资料核对过（6,700 多个动词）；tests/derive.test.ts 抽查。
 import { normalizeAnswer, stripSpanishAccents, type CheckResult } from './text';
 
 export interface VerbObj {
@@ -14,6 +14,8 @@ export interface VerbObj {
   gerund: string[];
   participle: string[];
   isVerbPhrase: boolean;
+  /** 动词表里没有、只补了现在时：note = 课本注的，rule = 按规则变的 */
+  derived?: 'note' | 'rule';
   /** 以下由 withDerivedTenses 从上面几列推出（课本表不用多写列） */
   conditional?: string[];
   subjImperfect?: string[];
@@ -57,28 +59,32 @@ export interface Tense {
   nonFinite?: boolean;
 }
 
+/** 以前的成绩记录里存的是缩写（陈述现、虚拟过……），显示时换成现在的名字 */
+const OLD_LABELS: Record<string, TenseId> = { 陈述现: 'indicative', 简过: 'preterite', 过未完: 'imperfect', 将来未完: 'futureImperfect', 虚拟现: 'subjunctive', 条件: 'conditional', 虚拟过: 'subjImperfect', 虚拟将来: 'subjFuture', 现在完成: 'perfect', 过去完成: 'pluperfect', 将来完成: 'futurePerfect', 条件完成: 'conditionalPerfect', 先过去: 'pastAnterior', 虚拟现完: 'subjPerfect', 虚拟过完: 'subjPluperfect', 否定命令: 'imperativeNeg' };
+export const tenseTag = (tag: string): string => (OLD_LABELS[tag] ? tenseById(OLD_LABELS[tag])!.label : tag);
+
 const P6 = ['Yo', 'Tú', 'Él/Ella/Usted', 'Nosotros', 'Vosotros', 'Ellos/Ustedes'];
 
 export const TENSES: Tense[] = [
-  { id: 'indicative', label: '陈述现', fullLabel: '陈述式现在时', pronouns: P6 },
-  { id: 'preterite', label: '简过', fullLabel: '简单过去时', pronouns: P6 },
-  { id: 'imperfect', label: '过未完', fullLabel: '过去未完成时', pronouns: P6 },
-  { id: 'futureImperfect', label: '将来未完', fullLabel: '陈述式将来未完成时', pronouns: P6 },
+  { id: 'indicative', label: '现在时', fullLabel: '陈述式现在时', pronouns: P6 },
+  { id: 'preterite', label: '简单过去时', fullLabel: '简单过去时', pronouns: P6 },
+  { id: 'imperfect', label: '过去未完成时', fullLabel: '过去未完成时', pronouns: P6 },
+  { id: 'futureImperfect', label: '将来时', fullLabel: '陈述式将来未完成时', pronouns: P6 },
   { id: 'imperative', label: '命令式', fullLabel: '命令式', pronouns: ['Tú', 'Usted', 'Nosotros', 'Vosotros', 'Ustedes'] },
-  { id: 'subjunctive', label: '虚拟现', fullLabel: '虚拟式现在时', pronouns: P6 },
+  { id: 'subjunctive', label: '虚拟式现在时', fullLabel: '虚拟式现在时', pronouns: P6 },
   { id: 'gerund', label: '副动词', fullLabel: '副动词 Gerundio', pronouns: ['非谓语'], nonFinite: true },
   { id: 'participle', label: '过去分词', fullLabel: '过去分词 Participio', pronouns: ['非谓语'], nonFinite: true },
-  { id: 'conditional', label: '条件', fullLabel: '简单条件式', pronouns: P6 },
-  { id: 'subjImperfect', label: '虚拟过', fullLabel: '虚拟式过去时', pronouns: P6 },
-  { id: 'subjFuture', label: '虚拟将来', fullLabel: '虚拟式将来时', pronouns: P6 },
-  { id: 'perfect', label: '现在完成', fullLabel: '陈述式现在完成时', pronouns: P6 },
-  { id: 'pluperfect', label: '过去完成', fullLabel: '陈述式过去完成时', pronouns: P6 },
-  { id: 'futurePerfect', label: '将来完成', fullLabel: '陈述式将来完成时', pronouns: P6 },
-  { id: 'conditionalPerfect', label: '条件完成', fullLabel: '复合条件式', pronouns: P6 },
-  { id: 'pastAnterior', label: '先过去', fullLabel: '先过去时', pronouns: P6 },
-  { id: 'subjPerfect', label: '虚拟现完', fullLabel: '虚拟式现在完成时', pronouns: P6 },
-  { id: 'subjPluperfect', label: '虚拟过完', fullLabel: '虚拟式过去完成时', pronouns: P6 },
-  { id: 'imperativeNeg', label: '否定命令', fullLabel: '否定命令式', pronouns: ['Tú', 'Usted', 'Nosotros', 'Vosotros', 'Ustedes'] },
+  { id: 'conditional', label: '条件式', fullLabel: '简单条件式', pronouns: P6 },
+  { id: 'subjImperfect', label: '虚拟式过去时', fullLabel: '虚拟式过去时', pronouns: P6 },
+  { id: 'subjFuture', label: '虚拟式将来时', fullLabel: '虚拟式将来时', pronouns: P6 },
+  { id: 'perfect', label: '现在完成时', fullLabel: '陈述式现在完成时', pronouns: P6 },
+  { id: 'pluperfect', label: '过去完成时', fullLabel: '陈述式过去完成时', pronouns: P6 },
+  { id: 'futurePerfect', label: '将来完成时', fullLabel: '陈述式将来完成时', pronouns: P6 },
+  { id: 'conditionalPerfect', label: '复合条件式', fullLabel: '复合条件式', pronouns: P6 },
+  { id: 'pastAnterior', label: '先过去时', fullLabel: '先过去时', pronouns: P6 },
+  { id: 'subjPerfect', label: '虚拟式现在完成时', fullLabel: '虚拟式现在完成时', pronouns: P6 },
+  { id: 'subjPluperfect', label: '虚拟式过去完成时', fullLabel: '虚拟式过去完成时', pronouns: P6 },
+  { id: 'imperativeNeg', label: '否定命令式', fullLabel: '否定命令式', pronouns: ['Tú', 'Usted', 'Nosotros', 'Vosotros', 'Ustedes'] },
 ];
 
 /** 一格里有两种写法（虚拟式过去时 -ra / -se）用 " / " 隔开 */
@@ -163,16 +169,15 @@ const SE = ['se', 'ses', 'se', 'semos', 'seis', 'sen'];
 const RE = ['re', 'res', 're', 'remos', 'reis', 'ren'];
 
 const deriveCompound = (v: VerbObj, tense: CompoundTense): string[] => {
-  const part = alternatives(v.participle?.[0] || '')[0];
+  const parts = alternatives(v.participle?.[0] || '');
   const base = v.indicative || [];
-  if (!part) return [];
+  if (!parts.length) return [];
   const third = fixedThird(base);
   return personsOf(base).map((p0, k) => {
     const p = third ? 2 : p0;
     const pre = splitLast(base[k])[0];
-    const forms = [`${pre}${HABER[tense][p]} ${part}`];
-    if (tense === 'subjPluperfect') forms.push(`${pre}${HUBIESE[p]} ${part}`);
-    return forms.join(ALT_SEP);
+    const aux = tense === 'subjPluperfect' ? [HABER[tense][p], HUBIESE[p]] : [HABER[tense][p]];
+    return aux.flatMap((h) => parts.map((part) => `${pre}${h} ${part}`)).join(ALT_SEP);
   });
 };
 
@@ -219,6 +224,7 @@ const FUTURE_REGULAR_OVERRIDES = new Set(['bendecir', 'maldecir']);
 const FUTURE_COMPOUND_STEMS: [string, string][] = [
   ['decir', 'dir'],
   ['hacer', 'har'],
+  ['facer', 'far'],
   ['poner', 'pondr'],
   ['tener', 'tendr'],
   ['venir', 'vendr'],
@@ -273,11 +279,10 @@ const NONFINITE_IRREGULAR_GERUNDS: Record<string, string> = {
   freir: 'friendo',
   freír: 'friendo',
 };
+/** 按词尾认。不变的不在里面：agredir → agrediendo、sumergir → sumergiendo */
 const NONFINITE_GERUND_E_TO_I = [
-  'pedir', 'servir', 'sentir', 'preferir', 'advertir', 'divertir',
-  'despedir', 'impedir', 'referir', 'vestir', 'repetir', 'seguir',
-  'conseguir', 'elegir', 'corregir', 'medir', 'competir', 'venir',
-  'herir', 'mentir', 'requerir',
+  'pedir', 'medir', 'ervir', 'entir', 'ertir', 'erir', 'estir', 'etir', 'eguir', 'erguir',
+  'elegir', 'colegir', 'regir', 'rendir', 'gemir', 'concebir', 'eñir', 'venir',
 ];
 const NONFINITE_GERUND_O_TO_U = ['dormir', 'morir'];
 
@@ -295,21 +300,32 @@ const isEIStemVerb = (info: NonFiniteInfo | null): boolean =>
   !!info && /ír$/i.test(info.base || '') && /e$/i.test(info.plainStem || '');
 const deriveEIStemGerund = (info: NonFiniteInfo): string => `${(info.plainStem || '').replace(/e$/i, '')}iendo`;
 
+/** 按词尾匹配，长的优先：inscribir 走 scribir，corromper 走它自己 */
 const NONFINITE_IRREGULAR_PARTICIPLES: Record<string, string> = {
   abrir: 'abierto',
   cubrir: 'cubierto',
   decir: 'dicho',
-  escribir: 'escrito',
+  bendecir: 'bendecido',
+  maldecir: 'maldecido',
+  scribir: 'scrito',
   hacer: 'hecho',
+  facer: 'fecho',
   morir: 'muerto',
   poner: 'puesto',
+  pudrir: 'podrido',
   resolver: 'resuelto',
   solver: 'suelto',
   romper: 'roto',
+  corromper: 'corrompido',
   ver: 'visto',
   volver: 'vuelto',
-  freir: 'frito',
-  freír: 'frito',
+};
+/** 规则和不规则两种都对（DLE） */
+const NONFINITE_DOUBLE_PARTICIPLES: Record<string, string> = {
+  freir: 'frito / freído',
+  sofreir: 'sofrito / sofreído',
+  imprimir: 'impreso / imprimido',
+  proveer: 'provisto / proveído',
 };
 
 const getNonFiniteInfo = (lemma: string): NonFiniteInfo | null => {
@@ -349,22 +365,35 @@ const deriveRegularGerund = (lemma: string): string[] => {
   return [addReflexiveToGerund(form, info.reflexive)];
 };
 
-export const deriveGerund = (lemma: string): string[] => {
+/** 简单过去时第三人称单数和副动词是同一个变音：convirtió → convirtiendo，leyó → leyendo，riñó → riñendo */
+const gerundFromPreterite = (third: string): string => {
+  const p = splitLast(third || '')[1];
+  if (/yó$/.test(p)) return `${p.slice(0, -2)}yendo`;
+  if (/(ñ|ll)ó$/.test(p)) return `${p.slice(0, -1)}endo`;
+  if (/ió$/.test(p)) return `${p.slice(0, -2)}iendo`;
+  return '';
+};
+
+/** 副动词。preterite：简单过去时（词库里有就给），比只看原形可靠 */
+export const deriveGerund = (lemma: string, preterite: string[] = []): string[] => {
   const info = getNonFiniteInfo(lemma);
   if (!info) return [];
-  let form = getSuffixReplacement(info.plainBase, NONFINITE_IRREGULAR_GERUNDS);
+  let form: string | null = info.type === 'ar' || isEIStemVerb(info) ? null : gerundFromPreterite(preterite.length === 1 ? preterite[0] : preterite[2] || '') || null;
+  form ??= getSuffixReplacement(info.plainBase, NONFINITE_IRREGULAR_GERUNDS);
   if (!form && info.type !== 'ar') {
     if (isEIStemVerb(info)) {
       form = deriveEIStemGerund(info);
-    } else if (NONFINITE_GERUND_E_TO_I.some((ending) => info.plainBase === ending || info.plainBase.endsWith(ending))) {
-      form = `${info.plainStem.replace(/e([^e]*)$/, 'i$1')}iendo`;
+    } else if (NONFINITE_GERUND_E_TO_I.some((ending) => info.base.endsWith(ending))) {
+      form = `${info.stem.replace(/e([^e]*)$/, 'i$1')}iendo`;
     } else if (NONFINITE_GERUND_O_TO_U.some((ending) => info.plainBase === ending || info.plainBase.endsWith(ending))) {
       form = `${info.plainStem.replace(/o([^o]*)$/, 'u$1')}iendo`;
-    } else if (/[aeiou]$/i.test(stripSpanishAccents(info.stem))) {
-      form = `${info.stem}yendo`;
+    } else if (/([aeo]|[^gq]u|ü)$/i.test(info.stem.normalize('NFC').replace(/[áéó]$/i, stripSpanishAccents))) {
+      // distinguir、delinquir 的 u 不发音：照规则加 -iendo；argüir → arguyendo
+      form = `${info.stem.replace(/ü$/, 'u')}yendo`;
     }
   }
   if (!form) form = info.type === 'ar' ? `${info.stem}ando` : `${info.stem}iendo`;
+  form = form.replace(/(ñ|ll)iendo$/, '$1endo');
   return [addReflexiveToGerund(form, info.reflexive)];
 };
 
@@ -380,9 +409,10 @@ const deriveRegularParticiple = (lemma: string): string[] => {
 export const deriveParticiple = (lemma: string): string[] => {
   const info = getNonFiniteInfo(lemma);
   if (!info) return [];
+  if (NONFINITE_DOUBLE_PARTICIPLES[info.plainBase]) return [NONFINITE_DOUBLE_PARTICIPLES[info.plainBase]];
   const irregular = getSuffixReplacement(info.plainBase, NONFINITE_IRREGULAR_PARTICIPLES);
   // -ver 结尾只有 ver 一族是 visto；atrever / llover / mover / remover 都是规则的
-  if (irregular && !(irregular.endsWith('visto') && !/^(ver|prever|rever|entrever)$/.test(info.plainBase))) return [irregular];
+  if (irregular && !(irregular.endsWith('visto') && !/^(ver|prever|rever|entrever|antever)$/.test(info.plainBase))) return [irregular];
   return deriveRegularParticiple(lemma);
 };
 
@@ -404,15 +434,17 @@ export const parseVerbData = (raw: string): VerbObj[] => {
       };
       const indicative = parseConj(parts[2]);
       const futureImperfect = parts[7] ? parseConj(parts[7]) : deriveFutureImperfect(parts[0], indicative);
-      const gerund = parts[8] ? parseConj(parts[8]) : deriveGerund(parts[0]);
-      const participle = parts[9] ? parseConj(parts[9]) : deriveParticiple(parts[0]);
+      const preterite = parseConj(parts[5]);
+      const written = (x: string | undefined) => (x && x !== '-' ? [parseConj(x).filter(Boolean).join(ALT_SEP)] : null);
+      const gerund = written(parts[8]) || deriveGerund(parts[0], preterite);
+      const participle = written(parts[9]) || deriveParticiple(parts[0]);
       return {
         verb: parts[0],
         meaning: parts[1],
         indicative,
         imperative: parseConj(parts[3]),
         subjunctive: parseConj(parts[4]),
-        preterite: parseConj(parts[5]),
+        preterite,
         imperfect: parseConj(parts[6]),
         futureImperfect,
         gerund,
@@ -490,50 +522,26 @@ export const classifyVerbRegularity = (verbObj: VerbObj | null) => {
   return { isIrregular: irregularTenses.length > 0, irregularTenses };
 };
 
-/** 在词库动词表里找该词的完整变位；找不到时按规则与课本给出的现在时注释自动构建。 */
-export const findOrBuildVerbObject = (
-  lemma: string,
-  meaning: string,
-  conjugationNote: string,
-  verbLists: VerbObj[][] = [],
-): VerbObj | null => {
+/**
+ * 单词页用：在各词库的动词表里找这个词的变位。先按原样找（fijarse 有自己的一条，不拿 fijar 的顶），再去掉 se 找。
+ * 都没有时只给现在时：课本注了就用课本的（derived: note），没注按规则变（derived: rule）；其他时态推不准，不给。
+ */
+export const findOrBuildVerbObject = (lemma: string, meaning: string, conjugationNote: string, verbLists: VerbObj[][] = []): VerbObj | null => {
   const rawLemma = (lemma || '').trim();
   if (!rawLemma) return null;
-  const norm = (s: string) => (s || '').toLowerCase().replace(/\(se\)$/i, '').replace(/se$/i, '').trim();
-  const target = norm(rawLemma);
-  for (const list of verbLists) {
-    const found = list.find((v) => v && norm(v.verb) === target);
-    if (found) return found;
+  const plain = (s: string) => (s || '').toLowerCase().replace(/\(se\)$/i, '').trim();
+  const bare = (s: string) => plain(s).replace(/se$/, '');
+  const find = (key: (s: string) => string) => verbLists.map((list) => list.find((v) => v && key(v.verb) === key(rawLemma))).find(Boolean) || null;
+  const exact = find(plain);
+  if (exact) return exact;
+  const note = (conjugationNote || '').replace(/[()]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (note.length < 6) {
+    const same = find(bare);
+    if (same) return same;
   }
-  const info = getRegularVerbInfo(rawLemma);
-  const parseConj = (str: string): string[] => {
-    if (!str || str === '-' || str === '""' || str === '—') return [];
-    return str.replace(/[()]/g, '').split(',').map((s) => s.trim()).filter(Boolean);
-  };
-  const noteForms = conjugationNote ? parseConj(conjugationNote) : [];
-  const indicative = noteForms.length >= 6 ? noteForms : info ? buildRegularForms(rawLemma, 'indicative') : [];
-  if (!indicative || indicative.length === 0) return null;
-  const preterite = info ? buildRegularForms(rawLemma, 'preterite') : [];
-  const imperfect = info ? buildRegularForms(rawLemma, 'imperfect') : [];
-  const futureImperfect = deriveFutureImperfect(rawLemma, indicative) || (info ? buildRegularForms(rawLemma, 'futureImperfect') : []);
-  const subjunctive = info ? buildRegularForms(rawLemma, 'subjunctive') : [];
-  const imperative =
-    indicative.length >= 6 && subjunctive.length >= 6 && info
-      ? [indicative[2] || '', subjunctive[2] || '', subjunctive[3] || '', info.base.slice(0, -1) + 'd', subjunctive[5] || '']
-      : [];
-  return withDerivedTenses({
-    verb: rawLemma,
-    meaning: meaning || '',
-    indicative,
-    preterite,
-    imperfect,
-    futureImperfect,
-    imperative,
-    subjunctive,
-    gerund: deriveGerund(rawLemma) || [],
-    participle: deriveParticiple(rawLemma) || [],
-    isVerbPhrase: isVerbPhrase(rawLemma),
-  });
+  const indicative = note.length >= 6 ? note : buildRegularForms(rawLemma, 'indicative');
+  if (!indicative.length) return null;
+  return { verb: rawLemma, meaning: meaning || '', indicative, preterite: [], imperfect: [], futureImperfect: [], imperative: [], subjunctive: [], gerund: [], participle: [], isVerbPhrase: isVerbPhrase(rawLemma), derived: note.length >= 6 ? 'note' : 'rule' };
 };
 
 /** 某个时态某个人称的变位；只有一个形式的（如无人称动词）放在第三人称位置。 */
@@ -555,7 +563,7 @@ export interface VerbQuestionLike {
 }
 
 export interface Diagnosis extends CheckResult {
-  kind?: 'accent' | 'stem' | 'person' | 'tense';
+  kind?: 'accent' | 'stem' | 'person' | 'tense' | 'regular' | 'pronoun';
   /** 词根变音类型，如 “e → ie” */
   stemChange?: string;
 }
@@ -573,66 +581,80 @@ const STEM_CHANGES: { from: string; to: string; label: string }[] = [
 /**
  * 找出“用户只是没做某个词根变音”的情况。
  * 旧版用 replace(/i/g,'e') 把所有 i 都换掉，像 pidiendo 这种多个 i 的词就认不出来；
- * 这里逐个位置尝试，只还原一处变音。
+ * 这里逐个位置尝试，只还原一处变音；stemEnd 之后是词尾，不算（admitemos 是词尾写错）。
  */
-const findStemChange = (correctPlain: string, userPlain: string): string | null => {
+const findStemChange = (correctPlain: string, userPlain: string, stemEnd: number): string | null => {
   for (const change of STEM_CHANGES) {
     let at = correctPlain.indexOf(change.to);
     while (at !== -1) {
       const reverted = correctPlain.slice(0, at) + change.from + correctPlain.slice(at + change.to.length);
-      if (reverted === userPlain) return change.label;
+      // y 顶替的是词尾的 i（leyó），紧跟在词干后面
+      if (reverted === userPlain && at < stemEnd + (change.to === 'y' ? 1 : 0)) return change.label;
       at = correctPlain.indexOf(change.to, at + 1);
     }
   }
   return null;
 };
 
+/** 写的是这个动词的另一个形式：先在同一时态里找（人称弄混），再找别的时态。same：两个写法算不算一样 */
+const otherForm = (q: VerbQuestionLike, same: (form: string) => boolean): Diagnosis | null => {
+  if (!q.verbObj) return null;
+  // advierta 既是虚拟式也是命令式：同时态的解释更贴切
+  const ordered = [...TENSES].sort((a, b) => Number(b.id === q.typeId) - Number(a.id === q.typeId));
+  for (const t of ordered) {
+    const forms = q.verbObj[t.id] || [];
+    for (let i = 0; i < forms.length; i++) {
+      if ((t.id === q.typeId && i === q.pIndex) || !alternatives(forms[i]).some(same)) continue;
+      if (t.id === q.typeId) return { isCorrect: false, kind: 'person', msg: `写成了 ${t.pronouns?.[i] || `第 ${i + 1} 人称`} 的形式` };
+      const form = `${t.fullLabel}${t.nonFinite ? '' : ` ${t.pronouns?.[forms.length === 1 ? 2 : i] || ''}`}`.trimEnd();
+      return { isCorrect: false, kind: 'tense', msg: `写成了${form}${/[A-Za-z]$/.test(form) ? ' ' : ''}的形式` };
+    }
+  }
+  return null;
+};
+
+/** 按规则动词变的话该是什么（hice → hací，he hecho → he hacido） */
+const regularized = (q: VerbQuestionLike): string => {
+  const lemma = q.verbObj?.verb || '';
+  if ((HABER as Record<string, string[]>)[q.typeId]) return q.correct.replace(/\S+$/, buildRegularForms(lemma, 'participle')[0] || '');
+  const forms = buildRegularForms(lemma, q.typeId);
+  return forms[forms.length > 1 && (q.verbObj?.[q.typeId] || []).length === 1 ? 2 : q.pIndex] || '';
+};
+
 export const diagnoseVerbAnswer = (user: string, q: VerbQuestionLike): Diagnosis => {
   const u = normalizeAnswer(user);
   if (!u) return { isCorrect: false };
+  const plain = (s: string) => normalizeAnswer(s, { keepAccents: false });
   const alts = alternatives(q?.correct || '');
   if (alts.length > 1) {
-    // 两种写法（-ra / -se）：答对任一种都算对；诊断按更接近的那一种
-    const uNo = normalizeAnswer(user, { keepAccents: false });
-    const hit = alts.find((a) => normalizeAnswer(a) === u) || alts.find((a) => normalizeAnswer(a, { keepAccents: false }) === uNo) || alts[0];
+    // 两种写法（-ra / -se）：写一种、两种都写都算对；诊断按更接近的那一种
+    const typed = user.split(/[/,，]/).map((x) => normalizeAnswer(x)).filter(Boolean);
+    if (typed.length && typed.every((x) => alts.some((a) => normalizeAnswer(a) === x))) return { isCorrect: true, isFuzzy: false };
+    const hit = alts.find((a) => plain(a) === plain(user)) || alts[0];
     return diagnoseVerbAnswer(user, { ...q, correct: hit });
   }
   const c = normalizeAnswer(q?.correct);
   if (u === c) return { isCorrect: true, isFuzzy: false };
 
-  const uNoAcc = normalizeAnswer(user, { keepAccents: false });
-  const cNoAcc = normalizeAnswer(q?.correct, { keepAccents: false });
-  if (uNoAcc === cNoAcc) {
-    return { isCorrect: false, isFuzzy: true, kind: 'accent', msg: '重音符号不对' };
-  }
+  const uNoAcc = plain(user);
+  const cNoAcc = plain(q?.correct);
+  // 少了重音的写法常常正好是另一个形式（viajó → viajo）：说清楚写成了什么
+  if (uNoAcc === cNoAcc) return { isCorrect: false, isFuzzy: true, kind: 'accent', msg: otherForm(q, (f) => normalizeAnswer(f) === u)?.msg || '重音符号不对' };
 
-  const stem = findStemChange(cNoAcc, uNoAcc);
-  if (stem) {
-    return { isCorrect: false, kind: 'stem', stemChange: stem, msg: `词根变音 ${stem}` };
-  }
+  const real = otherForm(q, (f) => normalizeAnswer(f) === u) || otherForm(q, (f) => plain(f) === uNoAcc);
+  if (real) return real;
 
-  if (q?.verbObj) {
-    // 先查同一时态（人称弄混），再查其他时态：advierta 既是虚拟式也是命令式，同时态的解释更贴切
-    const ordered = [...TENSES].sort((a, b) => Number(b.id === q.typeId) - Number(a.id === q.typeId));
-    for (const t of ordered) {
-      const forms = q.verbObj[t.id] || [];
-      for (let pIdx = 0; pIdx < forms.length; pIdx++) {
-        const targetForm = forms[pIdx];
-        if (!targetForm) continue;
-        if (alternatives(targetForm).some((tf) => u === normalizeAnswer(tf) || uNoAcc === normalizeAnswer(tf, { keepAccents: false }))) {
-          if (t.id === q.typeId && pIdx !== q.pIndex) {
-            const p = t.pronouns?.[pIdx] || `第 ${pIdx + 1} 人称`;
-            return { isCorrect: false, kind: 'person', msg: `写成了 ${p} 的形式` };
-          }
-          if (t.id !== q.typeId) {
-            const p = t.nonFinite ? '' : ` ${t.pronouns?.[forms.length === 1 ? 2 : pIdx] || ''}`;
-            const form = `${t.fullLabel}${p}`.trimEnd();
-            return { isCorrect: false, kind: 'tense', msg: `写成了${form}${/[A-Za-z]$/.test(form) ? ' ' : ''}的形式` };
-          }
-        }
-      }
-    }
-  }
+  const reg = regularized(q);
+  // 不知道原形时只能都算词干；这个形式本来就规则的，谈不上变音
+  const lemma = stripSpanishAccents(q.verbObj?.verb || '').replace(/\(?se\)?$/i, '');
+  const stemEnd = lemma ? cNoAcc.lastIndexOf(' ') + 1 + lemma.length - 2 : Infinity;
+  const stem = plain(reg) === cNoAcc ? null : findStemChange(cNoAcc, uNoAcc, stemEnd);
+  if (stem) return { isCorrect: false, kind: 'stem', stemChange: stem, msg: `词根变音 ${stem}` };
+
+  if (reg && plain(reg) === uNoAcc) return { isCorrect: false, kind: 'regular', msg: '按规则动词变了，这里不规则' };
+
+  const pro = /^(?:no )?(me|te|se|nos|os) /.exec(c);
+  if (pro && uNoAcc === cNoAcc.replace(`${pro[1]} `, '')) return { isCorrect: false, kind: 'pronoun', msg: `漏了代词 ${pro[1]}` };
   return { isCorrect: false };
 };
 

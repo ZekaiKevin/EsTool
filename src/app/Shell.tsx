@@ -17,7 +17,7 @@ const NAV = [
   { to: '/translate', label: '翻译', short: '翻译', Icon: IconTranslate },
   { to: '/bank', label: '题库', short: '题库', Icon: IconStack },
   { to: '/mistakes', label: '错题本', short: '错题', Icon: IconMistake },
-  { to: '/library', label: '词库', short: '词库', Icon: IconBook },
+  { to: '/library', label: '资料库', short: '资料', Icon: IconBook },
   { to: '/settings', label: '设置', short: '设置', Icon: IconSettings },
 ];
 
@@ -27,7 +27,7 @@ const isActive = isRouteActive;
 const ITEM_H = 44;
 const ITEM_GAP = 2;
 
-/** 手机底栏放 8 个；题库、词库、设置在顶栏 */
+/** 手机底栏放 8 个；题库、资料库、设置在顶栏 */
 const TABS = NAV.filter((n) => n.to !== '/bank').slice(0, 8);
 
 const NavLink = ({ to, label, Icon, route, badge }: { to: string; label: string; Icon: typeof IconSun; route: string; badge?: number }) => {
@@ -140,12 +140,12 @@ export const Shell = ({ route, children }: { route: string; children: ReactNode 
   const counts = useDerived(() => mistakeCounts(store));
   const lib = useDerived(() => store.parsedLibrary(store.currentLibrary));
   const tabIndex = TABS.findIndex((n) => isActive(route, n.to));
-  // 打开不在标签栏里的页面（词库 / 设置）时高亮块原地淡出，回来时从原地淡入，不从第一格滑过来
+  // 打开不在标签栏里的页面（题库 / 资料库 / 设置）时高亮块原地淡出，回来时从原地淡入，不从第一格滑过来
   const lastTab = useRef(Math.max(0, tabIndex));
   if (tabIndex >= 0) lastTab.current = tabIndex;
   return (
     <div className="min-h-dvh lg:flex">
-      <nav aria-label="主导航" style={{ viewTransitionName: 'nav-rail' }} className="sticky top-0 hidden h-dvh w-[248px] self-start shrink-0 flex-col gap-7 border-r border-line bg-surface px-4 py-7 lg:flex">
+      <nav aria-label="主导航" style={{ viewTransitionName: 'nav-rail' }} className="sticky top-0 hidden h-dvh w-[248px] self-start shrink-0 flex-col gap-7 overflow-y-auto border-r border-line bg-surface px-4 py-7 lg:flex">
         <a
           href="#/"
           onClick={(e) => {
@@ -189,7 +189,7 @@ export const Shell = ({ route, children }: { route: string; children: ReactNode 
           <HeaderLink to="/bank" label="题库" route={route}>
             <IconStack />
           </HeaderLink>
-          <HeaderLink to="/library" label="词库" route={route}>
+          <HeaderLink to="/library" label="资料库" route={route}>
             <IconBook />
           </HeaderLink>
           <HeaderLink to="/settings" label="设置" route={route}>
@@ -221,7 +221,7 @@ export const Shell = ({ route, children }: { route: string; children: ReactNode 
                 navigate(to);
               }}
               aria-current={active ? 'page' : undefined}
-              className={cx('press relative flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-200', active ? 'font-semibold text-accent-strong' : 'text-ink-3')}
+              className={cx('press relative flex min-h-14 flex-col items-center justify-center gap-1 text-[11px]', active ? 'font-semibold text-accent-strong' : 'text-ink-3')}
             >
               <Icon size={20} />
               {short}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { navigate } from '../../app/router';
 import { speak } from '../../app/feedback';
 import { cx } from '../../components/ui';
+import { useLeaving } from '../../components/motion';
 import { IconSpeaker, IconX } from '../../components/icons';
 import { genderLabel, lookup, raeUrl, tagTone, type LookupCandidate } from '../../lib/dict/dict';
 import { dictStore, initDict, loadDict, lookupSources } from '../../lib/dict/storage';
@@ -151,13 +152,16 @@ export const LookupLayer = ({ route }: { route: string }) => {
   }, [open]);
 
   const close = useCallback(() => setOpen(null), []);
-  if (!open || !allowed) return null;
-  return <LookupCard key={open.n} open={open} onClose={close} />;
+  const last = useRef<Open | null>(null);
+  if (open) last.current = open;
+  const { shown, leaving } = useLeaving(!!open && allowed);
+  if (!shown || !last.current) return null;
+  return <LookupCard key={last.current.n} open={last.current} leaving={leaving} onClose={close} />;
 };
 
 const W = 380;
 
-const LookupCard = ({ open, onClose }: { open: Open; onClose: () => void }) => {
+const LookupCard = ({ open, leaving, onClose }: { open: Open; leaving: boolean; onClose: () => void }) => {
   const ds = useSyncExternalStore(dictStore.subscribe, dictStore.get);
   const result = useMemo(() => lookup(open.query, lookupSources()), [open.query, ds.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState(0);
@@ -215,8 +219,7 @@ const LookupCard = ({ open, onClose }: { open: Open; onClose: () => void }) => {
 
   const goImport = () => {
     onClose();
-    navigate('/settings');
-    setTimeout(() => document.getElementById('dict-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 400);
+    navigate('/library');
   };
 
   const shownDict = !!cur?.entries.length;
@@ -232,9 +235,8 @@ const LookupCard = ({ open, onClose }: { open: Open; onClose: () => void }) => {
         left: pos?.left ?? -9999,
         top: pos?.top ?? 0,
         width: `min(${W}px, calc(100vw - 16px))`,
-        transformOrigin: pos ? `${pos.arrow + 6}px ${pos.below ? '0' : '100%'}` : undefined,
       }}
-      className={cx('lookup-card fixed z-[70] flex max-h-[min(70dvh,520px)] flex-col gap-3 rounded-[18px] border border-line bg-surface p-[18px] pb-3.5 text-[15px] leading-normal text-ink shadow-lift', pos && (pos.below ? 'lookup-in-down' : 'lookup-in-up'))}
+      className={cx('lookup-card fixed z-[70] flex max-h-[min(70dvh,520px)] flex-col gap-3 rounded-[18px] border border-line bg-surface p-[18px] pb-3.5 text-[15px] leading-normal text-ink shadow-lift', pos && (pos.below ? 'lookup-in-down' : 'lookup-in-up'), leaving && 'leave')}
     >
       {pos && (
         <span

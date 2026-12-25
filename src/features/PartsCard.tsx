@@ -25,6 +25,7 @@ export const PartsCard = ({
   total,
   minutes,
   points,
+  unit = '题',
 }: {
   headingId: string;
   parts: Part[];
@@ -40,13 +41,15 @@ export const PartsCard = ({
   /** 整套限时 */
   minutes?: number | null;
   total?: number;
+  /** 每行和合计的单位：题数，或者直接按分（questions 填分值） */
+  unit?: '题' | '分';
 }) => {
   const all = total ?? parts.reduce((n, p) => n + p.questions, 0);
   const pick = scope === 'pick';
   const chosen = parts.filter((p) => picked.includes(p.id));
   const chosenQ = chosen.reduce((n, p) => n + p.questions, 0);
   return (
-    <Card as="section" aria-labelledby={headingId} className="intro overflow-hidden p-0 [animation-delay:50ms]">
+    <Card as="section" aria-labelledby={headingId} className="intro overflow-hidden p-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-3 sm:px-6">
         <h2 id={headingId} className="flex items-center gap-2 text-[15px] font-bold">
           卷面
@@ -63,7 +66,7 @@ export const PartsCard = ({
         />
       </div>
       <div>
-        {parts.map((t, i) => {
+        {parts.map((t) => {
           const on = picked.includes(t.id);
           // 同一个元素：切“整套 / 选题型”时行不重新挂载（不重播入场），只有勾选框从左边展开、没选的行变淡
           return (
@@ -85,11 +88,10 @@ export const PartsCard = ({
                   : undefined
               }
               className={cx(
-                'animate-rise flex w-full flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line px-5 py-4 text-left transition-[background-color,opacity] duration-200 sm:px-6',
+                'animate-rise flex w-full flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-line px-5 py-4 text-left transition-[background-color,opacity] duration-(--dur-tap) sm:px-6',
                 pick && 'press cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
                 pick && (on ? 'bg-accent-soft/40' : 'opacity-70 hover:bg-surface-2/50 hover:opacity-100'),
               )}
-              style={{ animationDelay: `${i * 40}ms` }}
             >
               <span
                 aria-hidden
@@ -101,7 +103,7 @@ export const PartsCard = ({
               >
                 {pick && on ? '✓' : ''}
               </span>
-              <span lang="es" className={cx('font-display grid h-9 w-11 shrink-0 place-items-center rounded-[10px] text-[15px] font-bold transition-colors duration-200', pick && on ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
+              <span lang="es" className={cx('font-display grid h-9 w-11 shrink-0 place-items-center rounded-[10px] text-[15px] font-bold transition-colors duration-(--dur-tap)', pick && on ? 'bg-ink text-bg' : 'bg-surface-2 text-ink-2')}>
                 {t.no}
               </span>
               <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
@@ -115,7 +117,7 @@ export const PartsCard = ({
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                   <span className="bar-grow block h-full rounded-full bg-accent" style={{ width: `${Math.round((t.questions / all) * 100)}%` }} />
                 </span>
-                <span className="tabular min-w-14 text-right font-mono text-[13px] font-semibold text-ink-2">{t.questions} 题</span>
+                <span className="tabular min-w-14 text-right font-mono text-[13px] font-semibold text-ink-2">{t.questions} {unit}</span>
               </span>
             </div>
           );
@@ -128,9 +130,9 @@ export const PartsCard = ({
             ? chosen.length
               ? minutes
                 ? `${chosenQ} 题 · 约 ${Math.max(1, Math.round((minutes * chosenQ) / all))} 分钟`
-                : `${chosen.length} 部分 · ${chosenQ} 题`
+                : `${chosen.length} 部分 · ${chosenQ} ${unit}`
               : '未选'
-            : `${all} 题${points != null ? ` ${points} 分` : ''}${minutes ? ` · ${minutes} 分钟` : ''}`}
+            : `${all} ${unit}${points != null ? ` ${points} 分` : ''}${minutes ? ` · ${minutes} 分钟` : ''}`}
         </span>
       </div>
     </Card>

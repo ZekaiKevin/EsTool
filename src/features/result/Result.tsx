@@ -1,17 +1,29 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived } from '../../app/hooks';
 import { confetti } from '../../app/feedback';
 import { store } from '../../lib/db/store';
+import { tenseTag } from '../../lib/spanish/verbs';
 import type { Session, Verdict } from '../../lib/db/types';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { Button, Card, cx } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { COUNT_DELAY, fmtDuration, RollNumber } from '../common';
+import { useAfterEnter } from '../../components/motion';
 import { ExamReport } from '../grammar/ExamReport';
 import { ListenReport } from '../listen/ListenReport';
 import { ReadReport } from '../read/ReadReport';
 import { TranslateReport } from '../translate/TranslateReport';
+import { FinalReport } from '../final/FinalReport';
+import { missedRefs, setActiveSession } from '../../app/session';
+import { mayReplace } from '../ResumeStrip';
+import { buildVocabRetry } from '../vocab/build';
+import { buildVerbRetry } from '../verb/build';
+import { againOf } from '../launch';
+import { useEnterToStart } from '../setupParts';
+import { startReplay } from '../grammar/run';
+import { bank } from '../../lib/bank/store';
+import { bankId, type GrammarEntry } from '../../lib/bank/model';
 
 const C = 2 * Math.PI * 54;
 
@@ -36,9 +48,15 @@ export const Result = ({ id }: { id: string }) => {
     if (s.right === s.total) return true;
     return earlier.length > 0 && earlier.every((x) => pctOf(s) > pctOf(x));
   }, [s]);
+  const buildAgain = () => (s?.kind === 'vocab' ? buildVocabRetry(s) : s?.kind === 'verb' ? buildVerbRetry(s) : null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const againCount = useMemo(() => buildAgain()?.questions.length ?? 0, [s]);
   const pct = s && s.total ? Math.round((s.right / s.total) * 100) : 0;
-  const frac = useCountUp(s?.right || 0);
+  const drawn = useAfterEnter(COUNT_DELAY);
   const fired = useRef(false);
+  const again = useDerived(() => (s ? againOf(s) : null), [s]);
+  const main = useRef<() => void>(() => {});
+  useEnterToStart(() => main.current(), true, 900);
 
   useEffect(() => {
     if (s && record && !fired.current && Date.now() - s.t < 5000) {
@@ -59,24 +77,48 @@ export const Result = ({ id }: { id: string }) => {
 
   if (s.exam) return <ExamReport s={s} />;
   if (s.listen) return <ListenReport s={s} />;
+  if (s.final) return <FinalReport s={s} />;
   if (s.read) return <ReadReport s={s} />;
   if (s.translate) return <TranslateReport s={s} />;
 
   const misses = s.items.filter((it) => it.verdict === 'wrong' || it.verdict === 'accent');
   const groups = new Map<string, { n: number; ok: number }>();
   for (const it of s.items) {
-    const g = groups.get(it.tag) || { n: 0, ok: 0 };
+    const tag = s.kind === 'verb' ? tenseTag(it.tag) : it.tag;
+    const g = groups.get(tag) || { n: 0, ok: 0 };
     g.n++;
     if (it.verdict === 'right' || it.verdict === 'override') g.ok++;
-    groups.set(it.tag, g);
+    groups.set(tag, g);
   }
   const back = s.kind === 'vocab' ? (s.compareKey.startsWith('review') ? '/' : '/vocab') : s.kind === 'verb' ? '/verb' : '/grammar';
   const delta = prev ? s.right - prev.right : null;
-  const retryLabel = s.kind === 'ai' ? '打开错题本' : `重练 ${misses.length} 题`;
+  // 语法题：错题本或题库里还有整道题的才能直接重练
+  const itemOf = (id: string) => store.aiMistakes.get(id)?.item ?? (bank.get(bankId.grammar(id)) as GrammarEntry | undefined)?.item ?? [];
+  const redo = s.kind === 'ai' ? missedRefs(s.items).flatMap(itemOf) : [];
+  const count = s.kind === 'ai' ? redo.length : againCount;
+  const retry = async () => {
+    // 一题都找不回来（词库删了、题删了）：去错题本
+    if (!count) return navigate('/mistakes');
+    if (!(await mayReplace(s.kind === 'ai' ? 'grammar' : 'vocab'))) return;
+    if (s.kind === 'ai') {
+      startReplay(redo);
+      return navigate('/grammar/quiz');
+    }
+    setActiveSession(buildAgain());
+    navigate(`/${s.kind}/quiz`);
+  };
   const rejected = Object.entries(s.rejected || {})
     .filter(([, n]) => (n || 0) > 0)
     .sort((a, b) => (b[1] || 0) - (a[1] || 0)) as [RejectCode, number][];
   const rejectedTotal = rejected.reduce((n, [, k]) => n + k, 0);
+  // 第一个按钮也是回车键：有错题先重练，全对接着下一组
+  const goBackHome = () => navigate(back);
+  const actions: { label: string; run: () => void }[] = [
+    ...(misses.length ? [{ label: count ? `重练 ${count} 题` : '打开错题本', run: () => void retry() }] : []),
+    ...(again ? [{ label: again.label, run: again.start }] : []),
+    ...(!again || !misses.length ? [{ label: back === '/' ? '回到今日' : '回到开始页', run: goBackHome }] : []),
+  ].slice(0, 2);
+  main.current = actions[0].run;
 
   return (
     <div className="min-h-dvh">
@@ -93,16 +135,16 @@ export const Result = ({ id }: { id: string }) => {
       </header>
       <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-7 px-4 py-10 sm:px-8">
         <Card className="flex flex-wrap items-center gap-8 p-7 sm:p-8">
-          <div className="relative size-[168px] shrink-0" style={{ viewTransitionName: 'plan-bar' }}>
+          <div className="relative size-[168px] shrink-0">
             <svg role="img" aria-label={`正确率 ${pct}%`} width="168" height="168" viewBox="0 0 120 120">
               <circle cx="60" cy="60" r="54" fill="none" stroke="var(--surface-2)" strokeWidth="10" />
-              <circle cx="60" cy="60" r="54" fill="none" stroke={pct >= 80 ? 'var(--ok)' : pct >= 60 ? 'var(--accent)' : 'var(--bad)'} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac / Math.max(1, s.total))} transform="rotate(-90 60 60)" />
+              <circle cx="60" cy="60" r="54" fill="none" stroke={pct >= 80 ? 'var(--ok)' : pct >= 60 ? 'var(--accent)' : 'var(--bad)'} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - (drawn ? s.right : 0) / Math.max(1, s.total))} style={{ transition: 'stroke-dashoffset var(--dur-count) var(--ease-count)', visibility: s.right ? undefined : 'hidden' }} transform="rotate(-90 60 60)" />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="tabular font-display text-[52px] leading-none font-bold tracking-[-0.04em]">{Math.round(frac)}</span>
+              <RollNumber text={String(s.right)} className="font-display text-[52px] leading-none font-bold" />
               <span className="flex gap-1 text-[13px] text-ink-3">
                 <span>/</span>
-                <span style={{ viewTransitionName: 'count' }}>{s.total}</span>
+                <span>{s.total}</span>
                 <span>题</span>
               </span>
             </div>
@@ -136,22 +178,11 @@ export const Result = ({ id }: { id: string }) => {
             )}
           </div>
           <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-2.5">
-            {misses.length > 0 && (
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={() => {
-                  if (s.kind === 'vocab') store.updateSettings({ vocab: { scope: 'mistakes' } });
-                  if (s.kind === 'verb') store.updateSettings({ verb: { scope: 'mistakes' } });
-                  navigate(s.kind === 'ai' ? '/mistakes' : back === '/' ? '/vocab' : back);
-                }}
-              >
-                {retryLabel}
+            {actions.map((a, i) => (
+              <Button key={a.label} variant={i ? 'secondary' : 'primary'} size="lg" kbd={i ? undefined : 'Enter'} onClick={a.run}>
+                {a.label}
               </Button>
-            )}
-            <Button variant="secondary" size="lg" onClick={() => navigate(back)}>
-              {back === '/' ? '回到今日' : '继续练习'}
-            </Button>
+            ))}
           </div>
         </Card>
 
@@ -172,10 +203,17 @@ export const Result = ({ id }: { id: string }) => {
                   </span>
                   {it.verdict !== 'right' && it.verdict !== 'override' && (
                     <span className="flex-[1_1_120px] text-sm text-ink-3">
-                      你写：<span className={cx('line-through', it.verdict === 'accent' ? 'text-warn' : 'text-bad')}>{it.user}</span>
+                      {it.user ? (
+                        <>
+                          你写：<span className={cx('line-through', it.verdict === 'accent' ? 'text-warn' : 'text-bad')}>{it.user === '-' ? '不填' : it.user}</span>
+                        </>
+                      ) : (
+                        '不会'
+                      )}
                     </span>
                   )}
                   <span className={cx('rounded-md px-2 py-0.5 text-xs font-bold', verdictTag[it.verdict].cls)}>{verdictTag[it.verdict].label}</span>
+                  {s.late && it.note && <p className="basis-full text-[13.5px] leading-relaxed text-ink-2">{it.note}</p>}
                 </li>
               ))}
             </ul>

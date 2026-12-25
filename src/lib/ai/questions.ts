@@ -57,9 +57,6 @@ export const DEFAULT_TOPIC_CONFIG: Record<string, TopicConfig> = {
   动词语境变位: { enabled: false, count: 2, type: 'fill' },
 };
 
-export const MAX_TOTAL = 30;
-export const MAX_PER_TOPIC = 15;
-
 export interface ExamLevel {
   id: 'EEE4' | 'EEE8';
   name: string;
@@ -288,6 +285,8 @@ export const aiMistakeTopic = (q: Pick<AiQuestion, 'type' | 'topic'>): string =>
 /**
  * 增量解析器：喂入模型输出的文本片段，吐出已完整的 JSON 对象。
  * 用括号深度扫描而不是按换行切，所以模型把一个对象写成多行、或输出成数组也能解析。
+ * lineKey：一行一个对象时每行的第一个键。某行少了括号或引号，看到下一行开头就重新对齐，只丢坏的那行。
+ * 正文里的 <think>…</think> 整段跳过，思考中的草稿不算数。
  */
 export class JsonObjectStream {
   private buf = '';
@@ -296,12 +295,43 @@ export class JsonObjectStream {
   private inString = false;
   private escape = false;
   private start = -1;
+  private thinking = false;
+
+  constructor(private lineKey = '') {}
+
+  private reset() {
+    this.depth = 0;
+    this.inString = this.escape = false;
+    this.start = -1;
+  }
 
   push(chunk: string): unknown[] {
     this.buf += chunk;
     const out: unknown[] = [];
     for (; this.pos < this.buf.length; this.pos++) {
+      if (this.thinking) {
+        const end = this.buf.indexOf('</think>', this.pos);
+        this.pos = end < 0 ? Math.max(this.pos, this.buf.length - 7) : end + 7;
+        if (end < 0) break;
+        this.thinking = false;
+        continue;
+      }
       const ch = this.buf[this.pos];
+      if (ch === '<' && this.depth === 0) {
+        const tag = this.buf.slice(this.pos, this.pos + 7);
+        if (tag === '<think>') this.thinking = true;
+        else if ('<think>'.startsWith(tag)) break; // 标签还没收全
+        continue;
+      }
+      if (ch === '\n' && this.depth > 0 && this.lineKey) {
+        const head = `{"${this.lineKey}"`;
+        const next = this.buf.slice(this.pos + 1, this.pos + 41).trimStart().replace(/^\{\s+/, '{');
+        if (next.startsWith(head)) {
+          this.reset();
+          continue;
+        }
+        if (head.startsWith(next)) break; // 下一行的开头还没收全
+      }
       if (this.inString) {
         if (this.escape) this.escape = false;
         else if (ch === '\\') this.escape = true;
@@ -330,7 +360,7 @@ export class JsonObjectStream {
       }
     }
     // 释放已消费的部分，避免长文本反复扫描
-    if (this.depth === 0 && !this.inString) {
+    if (this.depth === 0) {
       this.buf = this.buf.slice(this.pos);
       this.pos = 0;
     }
@@ -421,20 +451,6 @@ export type GrammarPlan =
   | { mode: 'exam'; examLevel: 'EEE4' | 'EEE8'; count: number; type: QType }
   | { mode: 'custom'; topicConfigs: Record<string, TopicConfig>; difficulty: string }
   | { mode: 'verbDrill'; count: number; difficulty: '标准' | '挑战' };
-
-export const planTotal = (plan: GrammarPlan): number => {
-  if (plan.mode === 'exam' || plan.mode === 'verbDrill') return plan.count;
-  return Object.values(plan.topicConfigs)
-    .filter((c) => c.enabled)
-    .reduce((s, c) => s + c.count, 0);
-};
-
-export const planFallbackTopic = (plan: GrammarPlan): string => {
-  if (plan.mode === 'verbDrill') return VERB_CONTEXT_TOPIC;
-  if (plan.mode === 'exam') return (EXAM_LEVELS.find((l) => l.id === plan.examLevel) || EXAM_LEVELS[0]).topics[0];
-  const enabled = Object.entries(plan.topicConfigs).filter(([, c]) => c.enabled);
-  return enabled.length === 1 ? enabled[0][0] : DEFAULT_AI_TOPIC;
-};
 
 const pick = (list: string[], n: number) => shuffle([...list]).slice(0, n);
 

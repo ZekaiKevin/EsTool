@@ -44,6 +44,9 @@ const TENSE_ZH: Record<VerbTenseV2, string> = { present: '现在时', imperative
 export interface VerbV2 {
   cn?: string;
   forms: Partial<Record<VerbTenseV2, (string | null)[]>>;
+  /** 副动词、过去分词：不写就由原形和简单过去时推（两种写法都对的用 / 隔开） */
+  gerund?: string;
+  participle?: string;
 }
 
 export interface LibraryV2 {
@@ -296,6 +299,10 @@ export const fromLegacy = (vocabText: string, verbText: string, opts: { name: st
       const f = forms(p[2 + i], t === 'imperative' ? 5 : 6);
       if (f) v.forms[t] = f;
     });
+    // 旧文件的第 9、10 列
+    const word = (x: string | undefined) => (x && !/^[-—"]*$/.test(x) ? x.replace(/\s*,\s*/g, ' / ') : '');
+    if (word(p[8])) v.gerund = word(p[8]);
+    if (word(p[9])) v.participle = word(p[9]);
     if (verbs[p[0]]) issues.push({ kind: 'dup', lesson: 0, raw: p[0], note: '动词表里重复，用后一条' });
     verbs[p[0]] = v;
   }

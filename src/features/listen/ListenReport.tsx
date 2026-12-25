@@ -10,11 +10,13 @@ import { TASKS, VARIETY_LABEL, plainText, type Segment } from '../../lib/listen/
 import { choiceLabel } from '../../lib/listen/parse';
 import { byVariety, scoreOf, type ListenQResult, type ListenResult, type ListenTaskResult } from '../../lib/listen/grade';
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconChevronLeft, IconSpeaker } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { fmtDuration, RollNumber, wrongLabel } from '../common';
 import { clipUrl, listenConfigError, listenSessions, startListen } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { listenSavedId, makeSavedListen } from '../mistakes/saved';
+import { mayReplace } from '../ResumeStrip';
 
 
 const ACCENT_NAME = { es: '西班牙', mix: '拉美混合' };
@@ -57,7 +59,6 @@ export const ListenReport = ({ s }: { s: Session }) => {
   const history = useDerived(() => listenSessions(r.level).filter((x) => x.compareKey === s.compareKey && x.t <= s.t).reverse(), [s.id]);
   const prev = history.length > 1 ? history[history.length - 2] : null;
   const delta = prev ? score.right - scoreOf(prev.listen!).right : null;
-  const shown = useCountUp(score.right);
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [playing, setPlaying] = useState<string | null>(null);
@@ -104,9 +105,10 @@ export const ListenReport = ({ s }: { s: Session }) => {
     toast(on ? '已取消报告' : '已报告，本题不计分', 'ok');
   };
 
-  const start = (only?: string[]) => {
+  const start = async (only?: string[]) => {
     const err = listenConfigError();
     if (err) return toast(err, 'bad');
+    if (!(await mayReplace('listen'))) return;
     startListen({ level: r.level, mode: only ? 'practice' : settings.listen.mode, accent: r.accent, only, source: sourceOf(settings.listen.src) });
     navigate('/listen/prep');
   };
@@ -141,8 +143,8 @@ export const ListenReport = ({ s }: { s: Session }) => {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 py-9 sm:px-8">
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-7 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em] sm:text-[112px]">{shown}</span>
+            <div className="flex items-baseline gap-2.5">
+              <RollNumber text={String(score.right)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9] sm:text-[112px]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">/ {score.total}</span>
             </div>
             <span className="flex flex-wrap items-center gap-2 text-sm text-hero-ink-2">
@@ -194,12 +196,12 @@ export const ListenReport = ({ s }: { s: Session }) => {
         </section>
 
         <div className="flex flex-wrap items-start gap-5">
-          <Card as="section" aria-labelledby="lrev-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6 [animation-delay:80ms]">
+          <Card as="section" aria-labelledby="lrev-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6">
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 id="lrev-h" className="text-base font-bold">
                 逐题复盘
               </h2>
-              <span className="text-[13px] text-ink-3">{wrong.length ? `做错 ${wrong.length} 题` : '全部答对'}</span>
+              <span className="text-[13px] text-ink-3">{wrongLabel(wrong)}</span>
             </div>
             {listed.map((q) => {
               const t = taskOf(q);
@@ -229,8 +231,8 @@ export const ListenReport = ({ s }: { s: Session }) => {
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2 text-sm">
-                    <span className="flex items-baseline gap-2 rounded-lg bg-bad-soft px-2.5 py-1.5">
-                      <span className="text-xs font-bold text-bad">你选</span>
+                    <span className={cx('flex items-baseline gap-2 rounded-lg px-2.5 py-1.5', q.right ? 'bg-ok-soft' : 'bg-bad-soft')}>
+                      <span className={cx('text-xs font-bold', q.right ? 'text-ok' : 'text-bad')}>你选</span>
                       <span lang="es" className={cx('font-display', q.user != null && !q.right && 'line-through decoration-bad/60')}>
                         {q.user == null ? '未答' : choiceLabel(t, q, q.user, t.pair)}
                       </span>
@@ -253,13 +255,15 @@ export const ListenReport = ({ s }: { s: Session }) => {
                       ))}
                     </blockquote>
                   )}
-                  {isOpen && ctx && (
-                    <p className="animate-rise text-sm leading-relaxed text-ink-2">
-                      {ctx.turns
-                        .map((tt) => tt.zh)
-                        .filter(Boolean)
-                        .join(' ')}
-                    </p>
+                  {ctx && (
+                    <Reveal open={isOpen}>
+                      <p className="text-sm leading-relaxed text-ink-2">
+                        {ctx.turns
+                          .map((tt) => tt.zh)
+                          .filter(Boolean)
+                          .join(' ')}
+                      </p>
+                    </Reveal>
                   )}
                   {q.why && <span className="text-sm leading-relaxed text-ink-2">{q.why}</span>}
                   <div className="flex flex-wrap gap-2">
@@ -300,7 +304,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
 
           <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-5">
             {trend.length > 1 && (
-              <Card as="section" aria-labelledby="ltrend-h" className="intro flex flex-col gap-3 p-6 [animation-delay:140ms]">
+              <Card as="section" aria-labelledby="ltrend-h" className="intro flex flex-col gap-3 p-6">
                 <div className="flex items-baseline justify-between">
                   <h2 id="ltrend-h" className="text-base font-bold">
                     近 {trend.length} 套
@@ -318,7 +322,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
             )}
 
             {varieties.length > 1 && (
-              <Card as="section" aria-labelledby="lacc-h" className="intro flex flex-col gap-3.5 p-6 [animation-delay:180ms]">
+              <Card as="section" aria-labelledby="lacc-h" className="intro flex flex-col gap-3.5 p-6">
                 <h2 id="lacc-h" className="text-base font-bold">
                   按口音
                 </h2>
@@ -341,7 +345,7 @@ export const ListenReport = ({ s }: { s: Session }) => {
               </Card>
             )}
 
-            <Card as="section" aria-labelledby="lgen-h" className="intro flex flex-col gap-3 p-6 [animation-delay:220ms]">
+            <Card as="section" aria-labelledby="lgen-h" className="intro flex flex-col gap-3 p-6">
               <h2 id="lgen-h" className="text-base font-bold">
                 出卷
               </h2>

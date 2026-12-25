@@ -2,16 +2,21 @@
 // 开始页和题库页按条件挑题、计数。第一次打开时把旧的余量回收题库和以前的成绩补进来。
 import { store } from '../db/store';
 import type { Format, Item, Level, Passage } from '../ai/model';
-import { SKILLS, skillById } from '../ai/skills';
+import { skillById } from '../ai/skills';
 import { fingerprintOf } from '../ai/model';
 import { gapToItem } from '../ai/item';
+import { allocate } from '../ai/scheduler';
+import { shuffle } from '../spanish/text';
 import type { Accent, ListenLevel } from '../listen/model';
 import type { ReadPaper } from '../read/model';
 import type { TransDir, TransLevel, TransSentence } from '../translate/model';
+import { finalTtsRequest } from '../final/model';
 import { loadClip } from '../listen/storage';
-import { encodeOggOpus } from '../audio/opus';
+import { canPlayOgg, encodeOggOpus, oggToWav } from '../audio/opus';
 import { backfillEntries } from './backfill';
-import { bankAll, bankDelete, bankGet, bankKeys, bankPut, bankPutMany, clipKeyOf, type BankClip } from './storage';
+import { WriteQueue } from '../db/idb';
+import { clearStorage, reportStorage, storageProblem, storageReason } from '../db/health';
+import { bankAll, bankClear, bankDelete, bankGet, bankKeys, bankPut, clipKeyOf, openBankDb, type BankClip, type BankTable } from './storage';
 import {
   MAX_ATTEMPTS,
   available,
@@ -28,14 +33,71 @@ import {
   type TransEntry,
 } from './model';
 
+/** 题库里有这个等级的题、但出题时不派的考点，在模拟卷里按这个权重占一点 */
+const MIN_WEIGHT = 2;
+
 /** 补入旧题的版本：改了补入规则时加一，下次打开再补一遍（已有的条目不覆盖） */
 const BACKFILL_VERSION = 1;
 
 type Listener = () => void;
 
+/** 一段录音 → 能直接放的字节：Ogg 放不了就现解成 WAV */
+export const playableOf = async (c: BankClip): Promise<{ data: Uint8Array; type: string; seconds: number } | null> => {
+  if (c.ogg) {
+    if (canPlayOgg()) return { data: c.ogg, type: 'audio/ogg', seconds: c.seconds };
+    const wav = await oggToWav(c.ogg).catch(() => null);
+    if (wav) return { data: wav, type: 'audio/wav', seconds: c.seconds };
+    return c.wav ? { data: c.wav, type: 'audio/wav', seconds: c.seconds } : null;
+  }
+  return c.wav ? { data: c.wav, type: 'audio/wav', seconds: c.seconds } : null;
+};
+
+/** 题目没问题，是存不进去 */
+export class BankSaveError extends Error {}
+
+/** 导入时每条是怎么处理的 */
+export type MergeResult = Record<'added' | 'merged' | 'updated' | 'removed', BankEntry[]>;
+
+/** 一条里的题目内容（其余是出题信息和作答记录） */
+const contentOf = (e: BankEntry): unknown => (e.kind === 'grammar' ? e.item : e.kind === 'passage' ? e.passage : e.kind === 'trans' ? e.s : e.kind === 'course' ? null : e.content);
+/** 只从导入文件来的两类：题目部分，用来看重新导入时有没有变。选项每次读进来都重新打乱，顺序不算 */
+const fromFile = (e: BankEntry) =>
+  e.kind === 'fgram'
+    ? JSON.stringify([e.content, e.course, e.set], (k, v) => (k === 'options' && Array.isArray(v) ? [...v].sort() : v))
+    : e.kind === 'course'
+      ? JSON.stringify([e.zh, e.es, e.ref, e.alt, e.note])
+      : '';
+/** 一段录音念的是什么。没有这一段返回 null */
+const spokenOf = (e: BankEntry, id: string): string | null => {
+  if (e.kind === 'final') {
+    try {
+      return JSON.stringify(finalTtsRequest(e.content, id));
+    } catch {
+      return null;
+    }
+  }
+  const seg = e.kind === 'listen' && e.content.segments.find((s) => s.id === id);
+  return seg ? JSON.stringify([seg.variety, seg.turns.map((t) => [t.s, t.text])]) : null;
+};
+/** 题目内容换成 e 的，作答记录照旧；报告过的问题算解决了。改了台词的段，旧录音不能再用。内容没变返回 null */
+const revised = (prev: BankEntry, e: BankEntry): BankEntry | null => {
+  if (JSON.stringify(contentOf(prev)) === JSON.stringify(contentOf(e))) return null;
+  const { flagged: _f, flagReason: _r, ...rest } = { ...e, t: prev.t, model: prev.model || e.model, attempts: prev.attempts };
+  const next = rest as BankEntry;
+  if ((prev.kind === 'listen' || prev.kind === 'final') && (next.kind === 'listen' || next.kind === 'final'))
+    next.audio = Object.fromEntries(Object.entries(prev.audio).filter(([id]) => spokenOf(prev, id) === (spokenOf(next, id) ?? '')));
+  if (next.kind === 'listen' && prev.kind === 'listen') {
+    if (prev.voices) next.voices = prev.voices;
+    if (prev.runs) next.runs = prev.runs;
+  }
+  return next;
+};
+
 class BankStore {
   entries = new Map<string, BankEntry>();
   loaded = false;
+  /** 写入排队：没写进去的过一会儿再写。没载入前是 null */
+  private queue: WriteQueue<BankTable> | null = null;
   private loading: Promise<void> | null = null;
   private listeners = new Set<Listener>();
   private ver = 0;
@@ -54,12 +116,44 @@ class BankStore {
   load(): Promise<void> {
     if (this.loading) return this.loading;
     this.loading = (async () => {
-      for (const e of await bankAll<BankEntry>('entries').catch(() => [] as BankEntry[])) if (e?.id && e.kind) this.entries.set(e.id, e);
+      let rows: BankEntry[];
+      let db: IDBDatabase | null;
+      try {
+        db = await openBankDb();
+        rows = await bankAll<BankEntry>('entries');
+      } catch (e) {
+        // 读不出来：这次只在内存里用，不补旧题也不写，免得盖掉原来的
+        this.queue = new WriteQueue<BankTable>(null);
+        reportStorage('bank', `题库读取失败（${storageReason(e)}）`);
+        this.loaded = true;
+        this.emit();
+        return;
+      }
+      const early = [...this.entries.values()];
+      for (const e of rows) if (e?.id && e.kind && !this.entries.has(e.id)) this.entries.set(e.id, e);
+      if (db)
+        this.queue = new WriteQueue<BankTable>(db, {
+          onError: (e) => reportStorage('bank', `题库保存失败（${storageReason(e)}）`),
+          onRecover: () => clearStorage('bank'),
+          reopen: () => openBankDb(true),
+        });
       this.loaded = true;
+      early.forEach((e) => this.put(e));
       await this.migrate();
       this.emit();
     })();
     return this.loading;
+  }
+
+  /** 马上把没写完的写进去 */
+  flush(now = false): Promise<boolean> {
+    return this.queue?.flush(now) ?? Promise.resolve(true);
+  }
+  get failing() {
+    return !!this.queue?.failing;
+  }
+  get unsaved() {
+    return !!this.queue?.unsaved;
   }
 
   /** 测试用：清空内存（不动存储） */
@@ -67,6 +161,7 @@ class BankStore {
     this.entries.clear();
     this.loaded = false;
     this.loading = null;
+    this.queue = null;
     this.emit();
   }
 
@@ -93,7 +188,8 @@ class BankStore {
     });
     const fresh = list.filter((e) => !this.entries.has(e.id));
     for (const e of fresh) this.put(e);
-    await bankPut('meta', 'backfill', BACKFILL_VERSION);
+    if (this.queue) this.queue.put('meta', BACKFILL_VERSION, 'backfill');
+    else await bankPut('meta', 'backfill', BACKFILL_VERSION);
     if (fresh.length) this.emit();
     // 旧卷子的录音还在浏览器里的（最近 5 套）：转成 Opus 存进题库
     void this.copyOldAudio(fresh.filter((e): e is ListenEntry => e.kind === 'listen'));
@@ -113,7 +209,14 @@ class BankStore {
 
   private put(e: BankEntry) {
     this.entries.set(e.id, e);
-    void bankPut('entries', e.id, e);
+    if (this.queue) this.queue.put('entries', e, e.id);
+    else if (!this.loading || this.loaded) void bankPut('entries', e.id, e);
+  }
+
+  private drop(id: string) {
+    this.entries.delete(id);
+    if (this.queue) this.queue.delete('entries', id);
+    else void bankDelete('entries', id);
   }
 
   get(id: string) {
@@ -201,12 +304,27 @@ class BankStore {
     this.emit();
   }
 
-  /** 算我对：最近一次改成做对 */
-  overrideLast(id: string) {
+  /** 算我对：最近一次改成做对。返回改回去的函数 */
+  overrideLast(id: string): () => void {
     const e = this.entries.get(id);
     const last = e?.attempts[e.attempts.length - 1];
-    if (!e || !last) return;
+    if (!e || !last) return () => {};
     this.put({ ...e, attempts: [...e.attempts.slice(0, -1), { ...last, right: last.total }] } as BankEntry);
+    this.emit();
+    return () => {
+      const now = this.entries.get(id);
+      if (!now) return;
+      this.put({ ...now, attempts: now.attempts.map((a) => (a.t === last.t ? last : a)) } as BankEntry);
+      this.emit();
+    };
+  }
+
+  /** 改某一次作答的结果（run = 那次练习的 id）；a 为 null 就不算这次 */
+  amend(id: string, run: string, a: BankAttempt | null) {
+    const e = this.entries.get(id);
+    if (!e) return;
+    const rest = e.attempts.filter((x) => x.run !== run);
+    this.put({ ...e, attempts: a ? [...rest, a].sort((x, y) => x.t - y.t) : rest } as BankEntry);
     this.emit();
   }
 
@@ -236,39 +354,78 @@ class BankStore {
     this.emit();
   }
 
-  /** 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息 */
-  /** 等写进存储才返回：导入后马上刷新也不会丢 */
-  async merge(list: BankEntry[]) {
-    let added = 0;
-    let merged = 0;
-    const rows: [string, BankEntry][] = [];
+  /**
+   * 导入：没有的加进来；已有的合并作答记录（同一时间的同一结果算一次）、报告标记、出题信息。
+   * 文件里的 rev 更大：题目内容换成文件里的，作答记录照留。removed 里的是作废的题，删掉。
+   * 等写进存储才返回，导入后马上刷新也不会丢；写不进去就全部撤回并抛错。返回每条是怎么处理的。
+   */
+  async merge(list: BankEntry[], removed: string[] = []): Promise<MergeResult> {
+    const added: BankEntry[] = [];
+    const merged: BankEntry[] = [];
+    const updated: BankEntry[] = [];
+    const changed: Item[] = [];
+    const undo = new Map<string, BankEntry | undefined>();
+    /** 台词改了、不能再用的录音 */
+    const stale: string[] = [];
     for (const e of list) {
       if (!e?.id || !e.kind || !Array.isArray(e.attempts)) continue;
       const prev = this.entries.get(e.id);
+      if (!undo.has(e.id)) undo.set(e.id, prev);
       if (!prev) {
-        this.entries.set(e.id, e);
-        rows.push([e.id, e]);
-        added++;
+        this.put(e);
+        added.push(e);
+        if (e.rev && e.kind === 'grammar') changed.push(e.item);
         continue;
       }
       const key = (a: BankAttempt) => `${a.t}|${a.right}|${a.total}|${a.score ?? ''}`;
       const have = new Set(prev.attempts.map(key));
       const attempts = [...prev.attempts, ...e.attempts.filter((a) => !have.has(key(a)))].sort((a, b) => a.t - b.t).slice(-MAX_ATTEMPTS);
       const next = { ...prev, attempts, model: prev.model || e.model, t: Math.min(prev.t, e.t) } as BankEntry;
+      // 期末语法只从导入文件来：题目以文件为准（改过题重新导入就更新）
+      if (next.kind === 'fgram' && e.kind === 'fgram') Object.assign(next, { content: e.content, course: e.course, set: e.set });
+      // 课内翻译也只从导入文件来：句子、译文以文件为准
+      if (next.kind === 'course' && e.kind === 'course') {
+        Object.assign(next, { zh: e.zh, es: e.es, ref: e.ref, alt: e.alt, note: e.note });
+        if (!next.alt) delete next.alt;
+        if (!next.note) delete next.note;
+      }
+      const replaced = fromFile(next) !== fromFile(prev);
       if (e.flagged && !prev.flagged) next.flagged = e.flagged;
-      this.entries.set(next.id, next);
-      rows.push([next.id, next]);
-      merged++;
+      if (e.kind === prev.kind && (e.rev ?? 0) > (prev.rev ?? 0)) {
+        next.rev = e.rev;
+        const fixed = revised(next, e);
+        if (fixed) {
+          this.put(fixed);
+          if (fixed.kind === 'grammar') changed.push(fixed.item);
+          if ('audio' in prev && 'audio' in fixed) stale.push(...Object.keys(prev.audio).filter((s) => !(s in fixed.audio)).map((s) => clipKeyOf(e.id, s)));
+          updated.push(e);
+          continue;
+        }
+      }
+      this.put(next);
+      (replaced ? updated : merged).push(e);
     }
+    const gone = removed.flatMap((id) => this.entries.get(id) ?? []);
+    for (const { id } of gone) {
+      if (!undo.has(id)) undo.set(id, this.entries.get(id));
+      this.drop(id);
+    }
+    const saved = await this.flush();
+    if (!saved) for (const [id, prev] of undo) prev ? this.put(prev) : this.drop(id);
     this.emit();
-    await bankPutMany('entries', rows);
-    return { added, merged };
+    if (!saved) throw new BankSaveError(storageProblem.get() || '未能保存');
+    for (const k of stale) await bankDelete('audio', k).catch(() => {});
+    // 错题本里存的是整道题：跟着换、跟着删
+    changed.forEach((it) => store.reviseAi(it));
+    removed.filter((id) => id.startsWith('g:')).forEach((id) => store.removeAiMistake(id.slice(2)));
+    return { added, merged, updated, removed: gone };
   }
 
   /** 清空所有数据时：题库连同录音一起清掉 */
   async clearAll() {
-    for (const id of await bankKeys('entries')) await bankDelete('entries', id);
-    for (const k of await bankKeys('audio')) await bankDelete('audio', k);
+    this.queue?.clear('entries');
+    await this.flush();
+    await bankClear();
     this.entries.clear();
     this.emit();
   }
@@ -276,12 +433,13 @@ class BankStore {
   async remove(ids: string[]) {
     const gone = new Set<string>();
     for (const id of ids) {
-      if (!this.entries.delete(id)) continue;
+      if (!this.entries.has(id)) continue;
       gone.add(id);
-      await bankDelete('entries', id);
+      this.drop(id);
     }
     if (!gone.size) return;
     this.emit();
+    await this.flush();
     for (const k of await bankKeys('audio')) if (gone.has(k.slice(0, k.lastIndexOf('/')))) await bankDelete('audio', k);
   }
 
@@ -297,13 +455,31 @@ class BankStore {
     }
     await bankPut('audio', clipKeyOf(id, segId), c);
     const e = this.entries.get(id);
-    if (e?.kind === 'listen' && e.audio[segId] !== c.seconds) {
+    if ((e?.kind === 'listen' || e?.kind === 'final') && e.audio[segId] !== c.seconds) {
       this.put({ ...e, audio: { ...e.audio, [segId]: c.seconds } });
       this.emit();
     }
   }
-  getClip(id: string, segId: string) {
-    return bankGet<BankClip>('audio', clipKeyOf(id, segId));
+  /** 删掉录音（重新合成用）；不给 segIds 就删这一条的全部录音 */
+  async dropClips(id: string, segIds?: string[]) {
+    const e = this.entries.get(id);
+    if (!e || (e.kind !== 'listen' && e.kind !== 'final')) return;
+    const ids = segIds ?? Object.keys(e.audio);
+    for (const s of ids) await bankDelete('audio', clipKeyOf(id, s)).catch(() => {});
+    const audio = { ...e.audio };
+    for (const s of ids) delete audio[s];
+    this.put({ ...e, audio });
+    this.emit();
+  }
+  /** 条目上没记着的段算没有录音（台词改过，存着的还是旧的） */
+  async getClip(id: string, segId: string): Promise<BankClip | undefined> {
+    const e = this.entries.get(id);
+    return e && 'audio' in e && !(segId in e.audio) ? undefined : bankGet<BankClip>('audio', clipKeyOf(id, segId));
+  }
+  /** 播放用：浏览器放不了 Ogg 时现解成 WAV；返回能直接放的字节和类型 */
+  async getPlayableClip(id: string, segId: string): Promise<{ data: Uint8Array; type: string; seconds: number } | null> {
+    const c = await this.getClip(id, segId).catch(() => undefined);
+    return c ? playableOf(c) : null;
   }
   /** 旧卷子的录音被浏览器清掉后：从题库里找 */
   async clipForRun(runId: string, segId: string): Promise<BankClip | undefined> {
@@ -325,10 +501,8 @@ class BankStore {
       const it = e.item;
       if (o.level === 4 && it.level !== 4) return false;
       if (store.isFlagged(it.id) || !available(e, scope, now)) return false;
-      if (o.exam) {
-        const sk = skillById(it.skill);
-        return it.format === 'choice' && !!sk && sk.weight[o.level] > 0;
-      }
+      // 模拟卷：看题目自己的等级，或者考点在这个等级会考
+      if (o.exam) return it.format === 'choice' && (it.level === o.level || (skillById(it.skill)?.weight[o.level] ?? 0) > 0);
       if (skills && !skills.has(it.skill)) return false;
       if (!o.formats?.length || o.formats.includes(it.format)) return true;
       // 考点不支持所选题型时，出题用的是它的第一个题型
@@ -339,7 +513,16 @@ class BankStore {
 
   pickGrammar(o: Parameters<BankStore['grammarPool']>[0] & { n: number; exclude?: Set<string> }, scope: SourceScope): Item[] {
     const pool = this.grammarPool(o, scope).filter((e) => !o.exclude?.has(e.item.id));
-    return spread(pool, (e) => fingerprintOf(e.item), o.n).map((e) => e.item);
+    const take = (list: GrammarEntry[], n: number) => spread(list, (e) => fingerprintOf(e.item), n);
+    if (!o.exam) return take(pool, o.n).map((e) => e.item);
+    // 模拟卷：先按考点权重分名额，再在考点内挑；某个考点题不够，从其余的里补
+    const bySkill = new Map<string, GrammarEntry[]>();
+    for (const e of pool) bySkill.set(e.item.skill, [...(bySkill.get(e.item.skill) || []), e]);
+    const groups = [...bySkill];
+    const quota = allocate(groups.map(([id]) => skillById(id)?.weight[o.level] || MIN_WEIGHT), o.n);
+    const picked = groups.flatMap(([, list], i) => take(list, quota[i]));
+    const used = new Set(picked);
+    return shuffle([...picked, ...take(pool.filter((e) => !used.has(e)), o.n - picked.length)]).map((e) => e.item);
   }
 
   passagePool(o: { paper: 4 | 8; section: string; size: number; corpus: boolean }, scope: SourceScope, now = Date.now()) {
@@ -360,6 +543,3 @@ class BankStore {
 }
 
 export const bank = new BankStore();
-
-/** 考试卷别 → 能出的考点（显示用） */
-export const examSkillIds = (level: Level) => SKILLS.filter((s) => s.weight[level] > 0 && s.formats.includes('choice')).map((s) => s.id);

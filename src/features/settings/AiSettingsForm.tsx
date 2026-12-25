@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { AiError, closeModels, listModels, streamChat, explainAiError, validateSettings, chatEndpoint } from '../../lib/ai/client';
+import { AiError, closeModels, isPlainHttp, listModels, streamChat, explainAiError, validateSettings, chatEndpoint } from '../../lib/ai/client';
 import type { AiSettings } from '../../lib/db/types';
+import { verifySettingsOf } from '../grammar/engine';
 import { Button, Notice, Segmented, Switch, cx } from '../../components/ui';
 import { IconEye, IconEyeOff } from './eye';
 
 const inputCls = 'min-h-11 w-full rounded-[10px] border border-line-strong bg-bg px-3.5 text-[15px] text-ink outline-none focus:border-accent';
 
-export const AiSettingsForm = ({ compact }: { compact?: boolean }) => {
+export const AiSettingsForm = () => {
   const s = useSettings();
   const ai = s.ai;
   const [draft, setDraft] = useState<AiSettings>(ai);
@@ -34,20 +35,27 @@ export const AiSettingsForm = ({ compact }: { compact?: boolean }) => {
     if (err) return setResult({ tone: 'bad', text: err });
     setBusy('test');
     setResult(null);
-    const t0 = performance.now();
+    setSuggest([]);
+    const ping = async (settings: AiSettings) => {
+      const t0 = performance.now();
+      await streamChat({ settings, system: '只回复 OK。', messages: [{ role: 'user', content: '测试连接：请只回复 OK' }], maxTokens: 500, temperature: 0, firstByteTimeoutMs: 30_000, once: true });
+      return Math.round(performance.now() - t0);
+    };
     try {
-      await streamChat({
-        settings: draft,
-        system: '只回复 OK。',
-        messages: [{ role: 'user', content: '测试连接：请只回复 OK' }],
-        maxTokens: 20,
-        temperature: 0,
-        firstByteTimeoutMs: 30_000,
-      });
-      setResult({ tone: 'ok', text: `连接成功 · ${Math.round(performance.now() - t0)} ms` });
+      const ms = await ping(draft);
+      // 复核用另一个模型的，连它一起测
+      const { verify, verifyModel } = s.grammar;
+      const second = verify ? verifySettingsOf(draft, verifyModel) : draft;
+      if (second.model !== draft.model) {
+        try {
+          await ping(second);
+        } catch (e) {
+          return setResult({ tone: 'bad', text: `复核模型连接失败：${explainAiError(e)}` });
+        }
+      }
+      setResult({ tone: 'ok', text: `连接成功 · ${ms} ms` });
     } catch (e) {
       let text = `连接失败：${explainAiError(e)}`;
-      setSuggest([]);
       // 404：读一下模型列表，看填的名字在不在里面
       if (e instanceof AiError && e.status === 404) {
         try {
@@ -112,6 +120,7 @@ export const AiSettingsForm = ({ compact }: { compact?: boolean }) => {
           spellCheck={false}
         />
         {draft.baseUrl.trim() && /^https?:\/\//.test(draft.baseUrl.trim()) && <span className="font-mono text-xs break-all text-ink-3">请求地址 {chatEndpoint(draft)}</span>}
+        {isPlainHttp(draft.baseUrl) && <span className="text-[13px] text-warn">此地址未加密，API Key 将明文传输</span>}
       </label>
       <div className="flex flex-col gap-2">
         <span className="flex items-center justify-between gap-2 text-sm font-bold">
@@ -120,7 +129,7 @@ export const AiSettingsForm = ({ compact }: { compact?: boolean }) => {
             {busy === 'models' ? '读取中…' : '从接口读取列表'}
           </button>
         </span>
-        <input id="ai-model" className={cx(inputCls, 'font-mono text-sm')} list="ai-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder="例如 deepseek-chat" autoComplete="off" spellCheck={false} />
+        <input id="ai-model" className={cx(inputCls, 'font-mono text-sm')} list="ai-models" value={draft.model} onChange={(e) => set({ model: e.target.value })} placeholder={draft.protocol === 'anthropic' ? '例如 claude-sonnet-5-6' : '例如 deepseek-flash'} autoComplete="off" spellCheck={false} />
         <datalist id="ai-models">
           {models.map((m) => (
             <option key={m} value={m} />

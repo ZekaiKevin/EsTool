@@ -10,11 +10,13 @@ import { KEYS, LETTERS, PAPERS, QTYPE_LABEL, plainBody } from '../../lib/read/mo
 import { byType, readScore, type ReadQResult, type ReadResult, type ReadTaskResult } from '../../lib/read/grade';
 import { Card, confirmDialog, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { fmtDuration, RollNumber, wrongLabel } from '../common';
+import { score3 } from '../../lib/score';
 import { Para, SourceLine, paragraphs } from './parts';
 import { readConfigError, readSessions, startRead } from './run';
 import { StarSaved } from '../mistakes/Star';
 import { makeSavedRead, readSavedId } from '../mistakes/saved';
+import { mayReplace } from '../ResumeStrip';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -43,7 +45,6 @@ export const ReadReport = ({ s }: { s: Session }) => {
   const history = useDerived(() => readSessions(r.paper).filter((x) => x.compareKey === s.compareKey && x.t <= s.t).reverse(), [s.id]);
   const prev = history.length > 1 ? history[history.length - 2] : null;
   const delta = prev ? score.shown - readScore(prev.read!).shown : null;
-  const shown = useCountUp(score.shown);
   const flagged = useMemo(() => new Set(r.flagged || []), [r.flagged]);
   const [all, setAll] = useState(false);
   const types = byType(r);
@@ -63,9 +64,10 @@ export const ReadReport = ({ s }: { s: Session }) => {
     syncBankFlag(s.id, r.tasks, q.taskId, next, 'r');
     toast(on ? '已取消报告' : '已报告，本题不计分', 'ok');
   };
-  const start = (only?: string[]) => {
+  const start = async (only?: string[]) => {
     const err = readConfigError();
     if (err) return toast(err, 'bad');
+    if (!(await mayReplace('read'))) return;
     startRead({ paper: r.paper, mode: only ? 'practice' : settings.read.mode, only, source: sourceOf(settings.read.src) });
     navigate('/read/prep');
   };
@@ -94,8 +96,8 @@ export const ReadReport = ({ s }: { s: Session }) => {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 py-9 sm:px-8">
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-7 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em] sm:text-[112px]">{fmt(r.unit === '分' ? Math.round(shown * 2) / 2 : Math.round(shown))}</span>
+            <div className="flex items-baseline gap-2.5">
+              <RollNumber text={r.unit === '分' ? score3(score.shown) : fmt(score.shown)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9] sm:text-[112px]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">
                 / {fmt(score.of)}
                 {r.unit === '分' && <span className="ml-1 text-lg">分</span>}
@@ -150,12 +152,12 @@ export const ReadReport = ({ s }: { s: Session }) => {
         </section>
 
         <div className="flex flex-wrap items-start gap-5">
-          <Card as="section" aria-labelledby="rrev-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6 [animation-delay:80ms]">
+          <Card as="section" aria-labelledby="rrev-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6">
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 id="rrev-h" className="text-base font-bold">
                 逐题复盘
               </h2>
-              <span className="text-[13px] text-ink-3">{wrong.length ? `做错 ${wrong.length} 题` : '全部答对'}</span>
+              <span className="text-[13px] text-ink-3">{wrongLabel(wrong)}</span>
             </div>
             {listed.map((q) => {
               const t = r.tasks.find((x) => x.id === q.taskId)!;
@@ -183,8 +185,8 @@ export const ReadReport = ({ s }: { s: Session }) => {
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2 text-sm">
-                    <span className="flex items-baseline gap-2 rounded-lg bg-bad-soft px-2.5 py-1.5">
-                      <span className="text-xs font-bold text-bad">你选</span>
+                    <span className={cx('flex items-baseline gap-2 rounded-lg px-2.5 py-1.5', q.right ? 'bg-ok-soft' : 'bg-bad-soft')}>
+                      <span className={cx('text-xs font-bold', q.right ? 'text-ok' : 'text-bad')}>你选</span>
                       <span lang="es" className={cx('font-display', q.user != null && !q.right && 'line-through decoration-bad/60')}>
                         {q.user == null ? '未答' : label(t, q, q.user)}
                       </span>
@@ -215,7 +217,7 @@ export const ReadReport = ({ s }: { s: Session }) => {
 
           <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-5">
             {trend.length > 1 && (
-              <Card as="section" aria-labelledby="rtrend-h" className="intro flex flex-col gap-3 p-6 [animation-delay:140ms]">
+              <Card as="section" aria-labelledby="rtrend-h" className="intro flex flex-col gap-3 p-6">
                 <div className="flex items-baseline justify-between">
                   <h2 id="rtrend-h" className="text-base font-bold">
                     近 {trend.length} 套
@@ -232,7 +234,7 @@ export const ReadReport = ({ s }: { s: Session }) => {
               </Card>
             )}
             {types.length > 1 && (
-              <Card as="section" aria-labelledby="rtype-h" className="intro flex flex-col gap-3.5 p-6 [animation-delay:180ms]">
+              <Card as="section" aria-labelledby="rtype-h" className="intro flex flex-col gap-3.5 p-6">
                 <h2 id="rtype-h" className="text-base font-bold">
                   按题型
                 </h2>
@@ -254,7 +256,7 @@ export const ReadReport = ({ s }: { s: Session }) => {
                 })}
               </Card>
             )}
-            <Card as="section" aria-labelledby="rgen-h" className="intro flex flex-col gap-3 p-6 [animation-delay:220ms]">
+            <Card as="section" aria-labelledby="rgen-h" className="intro flex flex-col gap-3 p-6">
               <h2 id="rgen-h" className="text-base font-bold">
                 出卷
               </h2>

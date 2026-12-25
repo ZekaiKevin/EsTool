@@ -4,8 +4,9 @@
 //   篇章 —— 一段短文多个空，回车跳到下一空，答完逐空给出解析
 //   改错 —— 句子里的词都能点：点出错的词（可以连着点扩展成词组），再写出改正后的样子
 // AI 边生成边做：还没出好的题在进度条上显示为微光，等题时只有一句话。
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { navigate, withTransition } from '../../app/router';
+import { useSettings } from '../../app/hooks';
 import { sfx } from '../../app/feedback';
 import { store } from '../../lib/db/store';
 import { answerSummary, answerText, checkItem, textParts } from '../../lib/ai/item';
@@ -13,9 +14,10 @@ import { skillName } from '../../lib/ai/skills';
 import { FORMAT_LABEL, type Answer, type Item, type ItemCheck } from '../../lib/ai/model';
 import type { Session, Verdict } from '../../lib/db/types';
 import { Button, IconButton, Kbd, Notice, Tag, cx, toast } from '../../components/ui';
+import { reducedMotion } from '../../components/motion';
 import { IconBulb, IconStop } from '../../components/icons';
-import { Counter, isMilestone, QuizFrame, QuizProgress, useQuizKeys, type Seg } from '../quiz/parts';
-import { cancelGrammarRun, clearGrammarRun, startGrammarRun, useGrammarRun } from './run';
+import { AccentKeys, Counter, isMilestone, isOverrideKey, QuizFrame, QuizProgress, followFocus, optionKeys, useLookPause, useQuizKeys, type Seg } from '../quiz/parts';
+import { cancelGrammarRun, clearGrammarRun, grammarProgress, setGrammarProgress, startGrammarRun, useGrammarRun } from './run';
 import { Coach } from './Coach';
 import { GapInput, type GapInputHandle } from './GapInput';
 import { StarAi } from '../mistakes/Star';
@@ -115,19 +117,40 @@ const tokenize = (text: string) => {
 
 export const GrammarQuiz = () => {
   const run = useGrammarRun();
-  const [idx, setIdx] = useState(0);
+  // 中途退出或刷新过的：从没答的那题接着做
+  const [saved] = useState(grammarProgress);
+  const [idx, setIdx] = useState(saved?.verdicts.length ?? 0);
   const [inputs, setInputs] = useState<string[]>([]);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [hint, setHint] = useState(false);
+  /** 选中但还没判的选项（选择题判定不是“立即”时） */
+  const [choice, setChoice] = useState<string | null>(null);
+  const judge = useSettings().choiceJudge;
   const [answered, setAnswered] = useState<Answered | null>(null);
-  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
-  const [log, setLog] = useState<Session['items']>([]);
-  const [streak, setStreak] = useState(0);
-  const [best, setBest] = useState(0);
-  const startedAt = useRef(Date.now());
+  const [verdicts, setVerdicts] = useState<Verdict[]>(saved?.verdicts ?? []);
+  const [log, setLog] = useState<Session['items']>(saved?.items ?? []);
+  const [streak, setStreak] = useState(saved?.streak ?? 0);
+  const [best, setBest] = useState(saved?.best ?? 0);
+  const startedAt = useRef(Date.now() - (saved?.ms ?? 0));
+  useEffect(() => {
+    if (verdicts.length) setGrammarProgress({ verdicts, items: log, streak, best, ms: Date.now() - startedAt.current });
+  }, [verdicts, log, streak, best]);
   /** 这一题出现的时间（记用时） */
   const shownAt = useRef(Date.now());
+  /** 撤销“算我对” */
+  const undo = useRef<(() => void) | null>(null);
+  const look = useLookPause();
+  /** 答这题之前连对几题（改判后接上） */
+  const streakBefore = useRef(0);
   const gapRefs = useRef<(GapInputHandle | null)[]>([]);
+  /** 判定后的解析：不在屏幕里就滚上来，不用自己找 */
+  const fb = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!answered) return;
+    const t = setTimeout(() => fb.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), 60);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!answered]);
   const fixRef = useRef<GapInputHandle | null>(null);
 
   const item: Item | undefined = run?.items[idx];
@@ -169,20 +192,31 @@ export const GrammarQuiz = () => {
     const verdict: Verdict = check.verdict;
     store.recordAi(item, verdict, answerText(item, answer), run.fromMistakes);
     bank.record(bankId.grammar(item.id), { t: Date.now(), right: verdict === 'right' ? 1 : 0, total: 1, input: answerText(item, answer), ms: Date.now() - shownAt.current, run: run.id });
-    setAnswered({ verdict, answer, check });
-    setVerdicts((v) => [...v, verdict]);
-    setLog((list) => [...list, { prompt: item.text, answer: answerSummary(item), user: answerText(item, answer), verdict, tag: skillName(item.skill), note: item.expl }]);
+    const vs = [...verdicts, verdict];
+    const list = [...log, { prompt: item.text, answer: answerSummary(item), user: answerText(item, answer), verdict, tag: skillName(item.skill), note: item.expl, ref: item.id }];
+    streakBefore.current = streak;
     const s = verdict === 'right' ? streak + 1 : 0;
+    setVerdicts(vs);
+    setLog(list);
     setStreak(s);
     setBest((b) => Math.max(b, s));
+    if (item.format === 'choice' && judge === 'end') return advance(vs, list, Math.max(best, s));
+    look.start(verdict);
+    const show = () => setAnswered({ verdict, answer, check });
+    // 单选：没选中的错误选项收起来，留下的滑到新位置，解析跟着上来
+    if (item.format === 'choice') withTransition(show, 'judge');
+    else show();
     if (verdict === 'right') sfx.right();
     else if (verdict === 'accent') sfx.almost();
     else sfx.wrong();
   };
 
+  const tap = (opt: string) => (judge === 'pick' ? submit([opt]) : setChoice(opt));
+
   /** 按当前题型收集作答并提交；缺了就把光标带过去 */
   const submitCurrent = () => {
     if (!item || answered) return;
+    if (item.format === 'choice') return choice !== null && submit([choice]);
     if (item.format === 'fill' || item.format === 'cloze') {
       const vals = item.gaps.map((_, i) => (inputs[i] || '').trim());
       const empty = vals.findIndex((v) => !v);
@@ -196,18 +230,30 @@ export const GrammarQuiz = () => {
     }
   };
 
+  const setVerdict = (v: Verdict) => {
+    setAnswered((a) => a && { ...a, verdict: v });
+    setVerdicts((list) => [...list.slice(0, -1), v]);
+    setLog((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: v }]);
+    const s = v === 'override' ? streakBefore.current + 1 : 0;
+    setStreak(s);
+    setBest((b) => Math.max(b, s));
+  };
   const override = () => {
     if (!item || !answered || answered.verdict === 'right' || answered.verdict === 'override') return;
-    store.overrideAi(item);
-    bank.overrideLast(bankId.grammar(item.id));
-    setAnswered({ ...answered, verdict: 'override' });
-    setVerdicts((v) => [...v.slice(0, -1), 'override']);
-    setLog((list) => [...list.slice(0, -1), { ...list[list.length - 1], verdict: 'override' }]);
-    setStreak((s) => s + 1);
+    const a = store.overrideAi(item);
+    const b = bank.overrideLast(bankId.grammar(item.id));
+    undo.current = () => (a(), b());
+    setVerdict('override');
     sfx.right();
   };
+  const undoOverride = () => {
+    if (!answered || answered.verdict !== 'override') return;
+    undo.current?.();
+    undo.current = null;
+    setVerdict(answered.check.verdict);
+  };
 
-  const finish = () => {
+  const finish = (vs = verdicts, list = log, bestStreak = best) => {
     if (!run) return;
     cancelGrammarRun();
     const rec: Session = {
@@ -216,16 +262,20 @@ export const GrammarQuiz = () => {
       kind: 'ai',
       title: run.title,
       subtitle: run.subtitle,
-      total: verdicts.length,
-      right: verdicts.filter((v) => v === 'right' || v === 'override').length,
-      accent: verdicts.filter((v) => v === 'accent').length,
+      total: vs.length,
+      right: vs.filter((v) => v === 'right' || v === 'override').length,
+      accent: vs.filter((v) => v === 'accent').length,
       durationMs: Date.now() - startedAt.current,
-      bestStreak: best,
-      items: log,
+      bestStreak,
+      items: list,
       compareKey: run.compareKey,
     };
     if (Object.values(run.rejected || {}).some((n) => (n || 0) > 0)) rec.rejected = { ...run.rejected };
-    if (run.plan) rec.brainstorm = !!run.brainstorm;
+    if (run.plan) {
+      rec.brainstorm = !!run.brainstorm;
+      rec.asked = run.total;
+    }
+    if (judge === 'end') rec.late = true;
     if (rec.total) store.addSession(rec);
     sfx.done();
     // 题目在新页面提交时才清掉，转场拍到的旧画面仍是答题页
@@ -233,17 +283,20 @@ export const GrammarQuiz = () => {
     else navigate('/grammar', { replace: true, onCommit: clearGrammarRun });
   };
 
-  const next = () => {
-    if (!run || !answered) return;
-    if (!generating && idx + 1 >= run.items.length) return finish();
+  const last = !!run && !generating && idx + 1 >= run.items.length;
+  const advance = (vs: Verdict[], list: Session['items'], bestStreak: number) => {
+    if (last) return finish(vs, list, bestStreak);
     withTransition(() => {
       setIdx(idx + 1);
       setInputs([]);
       setSel(null);
       setHint(false);
+      setChoice(null);
       setAnswered(null);
     }, 'card');
+    undo.current = null;
   };
+  const next = () => run && answered && look.over() && advance(verdicts, log, best);
 
   // 等题时生成结束了：后面没有题了，直接出结果
   useEffect(() => {
@@ -261,12 +314,13 @@ export const GrammarQuiz = () => {
     setAnswered(null);
     setInputs([]);
     setSel(null);
+    setChoice(null);
     startedAt.current = Date.now();
   };
 
   useQuizKeys({
     enter: () => (answered ? next() : submitCurrent()),
-    tab: () => answered && override(),
+    override,
   });
 
   // 单选：1–4 / A–D 直接作答；H 看提示；改错：Esc 取消选择
@@ -286,7 +340,8 @@ export const GrammarQuiz = () => {
       else if (k >= 'a' && k <= 'd') i = k.charCodeAt(0) - 97;
       if (i >= 0 && i < opts.length) {
         e.preventDefault();
-        submit([opts[i]]);
+        tap(opts[i]);
+        followFocus(i);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -307,20 +362,21 @@ export const GrammarQuiz = () => {
   }
 
   const total = Math.max(run.total, run.items.length, verdicts.length, 1);
-  const segs: Seg[] = Array.from({ length: total }, (_, i) => verdicts[i] || (i === idx ? 'current' : 'todo'));
+  const segs: Seg[] = Array.from({ length: total }, (_, i) => (verdicts[i] && judge === 'end' && run.items[i]?.format === 'choice' ? 'done' : verdicts[i]) || (i === idx ? 'current' : 'todo'));
   const v = answered?.verdict;
 
-  /** 篇章 / 填空的输入框按键：回车下一空或提交；判定后回车下一题、Tab 改判 */
+  /** 篇章 / 填空的输入框按键：回车下一空或提交；判定后回车下一题、Ctrl + 回车改判 */
   const onGapKey = (i: number) => (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'Enter') {
+    if (isOverrideKey(e)) {
       e.preventDefault();
+      override();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.repeat) return;
       if (answered) return next();
       if (item?.format === 'cloze' && i < item.gaps.length - 1 && !(inputs[i + 1] || '').trim()) return gapRefs.current[i + 1]?.focus();
       submitCurrent();
-    } else if (e.key === 'Tab' && answered) {
-      e.preventDefault();
-      override();
     }
   };
 
@@ -416,7 +472,7 @@ export const GrammarQuiz = () => {
         <span
           key={i}
           className={cx(
-            'mx-1.5 inline-block min-w-[3.2em] border-b-[3px] px-1.5 text-center transition-colors duration-300',
+            'mx-1.5 inline-block min-w-[3.2em] border-b-[3px] px-1.5 text-center transition-colors duration-(--dur-tap)',
             !answered ? 'border-accent' : answered.verdict === 'right' || answered.verdict === 'override' ? 'border-ok text-ok' : 'border-bad text-ok',
           )}
         >
@@ -437,12 +493,14 @@ export const GrammarQuiz = () => {
 
   const options = item?.format === 'choice' ? item.gaps[0]?.options || [] : [];
   const picked = answered?.answer[0];
+  const isRight = (o: string) => !!item && (o === item.gaps[0].answer || item.gaps[0].alts.includes(o));
 
   return (
     <QuizFrame
       title={run.title}
       subtitle={run.subtitle}
       exitTo="/grammar"
+      keep
       answered={verdicts.length}
       progress={<QuizProgress segs={segs} done={verdicts.length} total={total} ready={run.items.length} />}
       position={<Counter current={Math.min(idx + 1, total)} total={total} />}
@@ -503,7 +561,7 @@ export const GrammarQuiz = () => {
               lang="es"
               className={cx(
                 'font-display font-semibold tracking-[-0.01em] text-pretty',
-                item.format === 'cloze' ? 'text-[clamp(19px,2.4vw,25px)] leading-[1.95]' : 'text-[clamp(23px,3.2vw,34px)] leading-[1.55]',
+                item.format === 'cloze' ? 'text-[clamp(19px,2.4vw,25px)] leading-[1.95] low:text-[20px] low:leading-[1.8]' : 'text-[clamp(23px,3.2vw,34px)] leading-[1.55] low:text-[26px] low:leading-[1.45]',
               )}
             >
               {sentence(item)}
@@ -511,7 +569,7 @@ export const GrammarQuiz = () => {
             {answered && item.trans && <p className="fade-up -mt-1 text-[15px] leading-relaxed text-ink-3">{item.trans}</p>}
 
             {item.format === 'fix' && !answered && (
-              <div className={cx('flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 text-[15px] transition-opacity duration-200', !sel && 'opacity-50')}>
+              <div className={cx('flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 text-[15px] transition-opacity duration-(--dur-tap)', !sel && 'opacity-50')}>
                 {sel ? (
                   <>
                     <span lang="es" className="rounded-md bg-accent-soft px-2 py-0.5 font-display font-semibold text-accent-strong">
@@ -529,7 +587,7 @@ export const GrammarQuiz = () => {
                           if (e.nativeEvent.isComposing) return;
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            submitCurrent();
+                            if (!e.repeat) submitCurrent();
                           } else if (e.key === 'Escape') {
                             e.preventDefault();
                             setSel(null);
@@ -564,28 +622,32 @@ export const GrammarQuiz = () => {
           {item.format === 'choice' && (
             <div key={`o${idx}`} role="group" aria-label="选项" style={{ viewTransitionName: 'card-b' }} className="card-enter grid gap-2.5 sm:grid-cols-2">
               {options.map((opt, i) => {
-                const isAnswer = !!answered && (opt === item.gaps[0].answer || item.gaps[0].alts.includes(opt));
+                const isAnswer = !!answered && isRight(opt);
                 const isPicked = !!answered && picked === opt;
+                if (answered && !isAnswer && !isPicked) return null;
+                const isSel = !answered && choice === opt;
                 const note = isPicked && !isAnswer ? item.distractors?.[opt] : undefined;
                 return (
                   <button
                     key={opt}
                     type="button"
+                    aria-pressed={judge === 'pick' ? undefined : isSel || isPicked}
                     disabled={!!answered}
-                    onClick={() => submit([opt])}
+                    onClick={() => tap(opt)}
+                    onKeyDown={(e) => optionKeys(e, { instant: judge === 'pick', selected: choice === opt, pick: () => tap(opt), confirm: submitCurrent })}
+                    style={{ '--opt': `opt-${i}` } as CSSProperties}
                     className={cx(
-                      'press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left transition-[border-color,background-color,opacity] duration-300 disabled:cursor-default',
-                      !answered && 'border-line bg-surface hover:border-accent',
+                      'opt press flex min-h-[60px] cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border-[1.5px] px-4 py-3 text-left disabled:cursor-default tiny:min-h-[52px] tiny:py-2',
+                      !answered && (isSel ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent'),
                       isAnswer && 'border-ok bg-ok-soft',
                       isPicked && !isAnswer && 'border-bad bg-bad-soft',
-                      answered && !isAnswer && !isPicked && 'border-line bg-surface opacity-50',
                     )}
                   >
                     <span className="flex items-center gap-3.5">
                       <span
                         className={cx(
                           'grid size-[26px] shrink-0 place-items-center rounded-[7px] font-mono text-[13px] font-semibold',
-                          isAnswer ? 'bg-ok text-surface' : isPicked ? 'bg-bad text-surface' : 'bg-surface-2 text-ink-2',
+                          isAnswer ? 'bg-ok text-surface' : isPicked ? 'bg-bad text-surface' : isSel ? 'bg-accent text-surface' : 'bg-surface-2 text-ink-2',
                         )}
                       >
                         {isAnswer ? '✓' : isPicked ? '×' : i + 1}
@@ -596,24 +658,33 @@ export const GrammarQuiz = () => {
                       {isAnswer && !isPicked && <span className="text-[13px] font-bold text-ok">正确答案</span>}
                       {isPicked && !isAnswer && <span className="text-[13px] font-bold text-bad">你的选择</span>}
                     </span>
-                    {note && <span className="fade-up pl-10 text-[13.5px] leading-relaxed text-ink-2">{note}</span>}
+                    {note && <span className="pl-10 text-[13.5px] leading-relaxed text-ink-2">{note}</span>}
                   </button>
                 );
               })}
+              {answered && options.some((o) => o !== picked && !isRight(o)) && (
+                <span className="px-1 text-sm text-ink-3 sm:col-span-2">
+                  其他选项{' '}
+                  <span lang="es" className="font-display">
+                    {options.filter((o) => o !== picked && !isRight(o)).map(show).join('、')}
+                  </span>
+                </span>
+              )}
             </div>
           )}
 
-          {!answered && item.format !== 'choice' && (
-            <div className="flex justify-end">
-              <Button variant="accent" kbd="Enter" onClick={submitCurrent} disabled={item.format === 'fix' ? !sel || !(inputs[0] || '').trim() : false}>
-                提交
+          {!answered && (item.format !== 'choice' || judge !== 'pick') && (
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              {item.format !== 'choice' && <AccentKeys className="mr-auto" />}
+              <Button variant="accent" kbd="Enter" onClick={submitCurrent} disabled={item.format === 'choice' ? choice === null : item.format === 'fix' ? !sel || !(inputs[0] || '').trim() : false}>
+                {item.format !== 'choice' ? '提交' : judge === 'confirm' ? '确认' : last ? '看结果' : '下一题'}
               </Button>
             </div>
           )}
 
           {answered && v && (
             <>
-              <section aria-live="polite" style={{ viewTransitionName: 'fb' }} className="fade-up flex flex-col gap-4 border-t border-line pt-6">
+              <section ref={fb} aria-live="polite" style={{ viewTransitionName: 'fb' }} className="fade-up flex scroll-mt-24 scroll-mb-24 flex-col gap-4 border-t border-line pt-6 low:gap-3 low:pt-4">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <VerdictPill v={v} />
                   {item.sub && <Tag>{item.sub}</Tag>}
@@ -644,22 +715,35 @@ export const GrammarQuiz = () => {
                   </ol>
                 )}
               </section>
-              <div className="fade-up flex flex-col gap-6">
+              <div className="fade-up">
                 <Coach key={`coach-${idx}`} item={item} answer={answered.answer} check={answered.check} />
-                <div className="flex flex-wrap items-center justify-end gap-2.5">
-                  <div className="mr-auto flex flex-wrap items-center gap-1">
-                    <StarAi item={item} />
-                    <FlagItem key={item.id} item={item} />
-                  </div>
-                  {(v === 'wrong' || v === 'accent') && (
-                    <Button variant="secondary" kbd="Tab" onClick={override}>
-                      算我对
-                    </Button>
-                  )}
-                  <Button variant="primary" kbd="Enter" onClick={next}>
-                    {!generating && idx + 1 >= run.items.length ? '看结果' : '下一题'}
-                  </Button>
+              </div>
+              {/* 内容比一屏长时这一行贴着底边，下一题总在手边 */}
+              <div className="fade-up bottom-0 z-10 -mt-2 flex flex-wrap items-center justify-end gap-2.5 bg-linear-to-t from-bg from-75% to-transparent pt-6 pb-3 sm:sticky short:static">
+                <div className="mr-auto flex flex-wrap items-center gap-1">
+                  <StarAi item={item} />
+                  <FlagItem key={item.id} item={item} />
                 </div>
+                {(v === 'wrong' || v === 'accent') && (
+                  <Button variant="secondary" kbd="Ctrl Enter" onClick={override}>
+                    算我对
+                  </Button>
+                )}
+                {v === 'override' && (
+                  <Button variant="ghost" onClick={undoOverride}>
+                    撤销改判
+                  </Button>
+                )}
+                <Button variant="primary" kbd="Enter" onClick={next} className="max-sm:hidden short:hidden">
+                  {last ? '看结果' : '下一题'}
+                </Button>
+              </div>
+              {/* 手机上解析很长：下一题固定在屏幕底部，不用往下找 */}
+              <div className="hidden h-14 max-sm:block short:block" />
+              <div className="fixed inset-x-0 bottom-0 z-20 hidden border-t border-line bg-bg/92 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur-md max-sm:block short:block short:pt-2 short:pb-2">
+                <Button variant="primary" onClick={next} className="w-full">
+                  {last ? '看结果' : '下一题'}
+                </Button>
               </div>
             </>
           )}

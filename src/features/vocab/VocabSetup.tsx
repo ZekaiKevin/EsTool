@@ -1,35 +1,33 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { navigate } from '../../app/router';
 import { useCurrentLibrary, useDerived, useSettings } from '../../app/hooks';
 import { setActiveSession } from '../../app/session';
 import { store, vocabCardId } from '../../lib/db/store';
-import { lessonMastery, mistakeCounts, todayQueue } from '../../lib/db/stats';
+import { lessonMastery, todayQueue } from '../../lib/db/stats';
 import { getVocabCategory, POS_LABELS, type PosCategory, type Word } from '../../lib/spanish/vocab';
-import type { VocabPrefs } from '../../lib/db/types';
+import type { VocabMode, VocabPrefs } from '../../lib/db/types';
 import { Card, Segmented, Switch, cx, toast } from '../../components/ui';
+import { SmoothHeight } from '../../components/motion';
 import { PageHeader, RecentSessions } from '../common';
-import { CheckChip, LessonStrip, RadioCards, SummaryPanel, useEnterToStart } from '../setupParts';
-import { buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
+import { ResumeStrip, mayReplace } from '../ResumeStrip';
+import { CheckChip, LessonStrip, RadioCards, SectionHead, SummaryPanel, useEnterToStart } from '../setupParts';
+import { REVIEW_MAX, buildMultiReviewSession, buildVocabSession, lessonRangeLabel, newWordsLeftToday } from './build';
 import { Pills } from '../listen/ListenStart';
 import type { ParsedLibrary } from '../../lib/db/store';
 
 const POS_KEYS = Object.keys(POS_LABELS) as PosCategory[];
 
-const DIRS: { value: VocabPrefs['direction']; name: string; a: string; b: string; es: 'a' | 'b'; arrow: string }[] = [
-  { value: 'cn_to_es', name: '中 → 西', a: '醒来', b: 'despertarse', es: 'b', arrow: '→' },
-  { value: 'es_to_cn', name: '西 → 中', a: 'despertarse', b: '醒来', es: 'a', arrow: '→' },
-  { value: 'mixed', name: '混合', a: '醒来', b: 'despertarse', es: 'b', arrow: '⇄' },
+const DIRS: { value: VocabPrefs['direction']; name: string }[] = [
+  { value: 'cn_to_es', name: '中 → 西' },
+  { value: 'es_to_cn', name: '西 → 中' },
+  { value: 'mixed', name: '混合' },
 ];
 
-const SectionHead = ({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) => (
-  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h2 className="text-[15px] font-bold">{title}</h2>
-      {children}
-    </div>
-    {aside}
-  </div>
-);
+const MODES: { value: VocabMode; name: string; demo: string }[] = [
+  { value: 'type', name: '默写', demo: '写出答案' },
+  { value: 'choice', name: '选择', demo: '四选一' },
+];
+
 
 /** 一本词库的课次选择（多选词库时每本一条） */
 const LessonPicker = ({
@@ -127,6 +125,7 @@ export const VocabSetup = () => {
   /** 正在选终点课的是哪本词库的哪一课 */
   const [anchor, setAnchor] = useState<{ id: string; n: number } | null>(null);
   const set = (patch: Partial<VocabPrefs>) => store.updateSettings({ vocab: patch });
+  const mode: VocabMode = p.mode === 'choice' ? 'choice' : 'type';
 
   // 旧版的“加练词库”：转成多选这两本
   useEffect(() => {
@@ -138,6 +137,17 @@ export const VocabSetup = () => {
   const libs = chosen.length ? all.filter((x) => chosen.includes(x.lib.id)) : [lib];
   const libKey = libs.map((x) => x.lib.id).join('+');
   const multi = libs.length > 1;
+
+  // 错题范围另选词库：和错题本一致，有错词的默认都算；在这里去掉哪本，不影响按课选的
+  const inBook = p.scope === 'mistakes';
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const wrongWords = useDerived(() => new Map(all.map((x) => [x.lib.id, x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0)])));
+  const wrongOf = (x: ParsedLibrary) => wrongWords.get(x.lib.id) ?? [];
+  const wrongLibs = all.filter((x) => wrongOf(x).length > 0);
+  const kept = wrongLibs.filter((x) => !skipped.includes(x.lib.id));
+  const bookLibs = kept.length ? kept : wrongLibs;
+  const sumWrong = (list: ParsedLibrary[]) => list.reduce((n, x) => n + wrongOf(x).length, 0);
+  const shownLibs = inBook ? bookLibs : libs;
 
   /** 每本词库的课次范围（超出这本词库的课号收回来） */
   const rangeOf = (x: ParsedLibrary): [number, number] => {
@@ -151,31 +161,35 @@ export const VocabSetup = () => {
 
   const pickLib = (id: string) => {
     setAnchor(null);
+    if (inBook) {
+      const on = bookLibs.some((x) => x.lib.id === id);
+      if (!on || bookLibs.length > 1) setSkipped(wrongLibs.filter((x) => (x.lib.id === id ? on : !bookLibs.includes(x))).map((x) => x.lib.id));
+      return;
+    }
     if (!p.multiLib) return store.updateSettings({ currentLibraryId: id });
     const cur = libs.map((x) => x.lib.id);
     const next = cur.includes(id) ? (cur.length > 1 ? cur.filter((x) => x !== id) : cur) : [...cur, id];
     set({ libIds: next });
   };
 
-  const counts = useDerived(() => mistakeCounts(store));
   const queues = useDerived(() => libs.map((x) => ({ p: x, queue: todayQueue(store, x) })), [libKey]);
   const due = queues.reduce((n, q) => n + q.queue.due.length, 0);
   const freshAll = queues.reduce((n, q) => n + q.queue.fresh.length, 0);
   const fresh = multi ? Math.min(freshAll, newWordsLeftToday()) : freshAll;
   const reviewTotal = due + fresh;
-  const mistakeWords = useDerived(() => libs.reduce((n, x) => n + x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0).length, 0), [libKey]);
+  const mistakeWords = sumWrong(bookLibs);
   const pending = anchor !== null;
 
   // 当前范围内的词
   const inRange = useMemo<Word[]>(() => {
-    if (p.scope === 'mistakes') return libs.flatMap((x) => x.words.filter((w) => (store.cards.get(vocabCardId(x.lib.id, w.entryId))?.wrong || 0) > 0));
+    if (p.scope === 'mistakes') return bookLibs.flatMap(wrongOf);
     if (p.scope === 'review') return queues.flatMap((q) => [...q.queue.due.map((d) => d.word), ...q.queue.fresh]);
     return libs.flatMap((x) => {
       const [f, t] = rangeOf(x);
       return x.lessons.filter((l) => l >= Math.min(f, t) && l <= Math.max(f, t)).flatMap((l) => x.vocab[l]);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.scope, p.ranges, p.lessonFrom, p.lessonTo, libKey, counts.vocab, queues]);
+  }, [p.scope, p.ranges, p.lessonFrom, p.lessonTo, libKey, skipped, wrongWords, queues]);
 
   const posCounts = useMemo(() => {
     const c: Record<PosCategory, number> = { verb: 0, noun: 0, adj: 0, adv: 0, phrase: 0, other: 0 };
@@ -200,42 +214,49 @@ export const VocabSetup = () => {
             ? '范围内没有单词'
             : '';
 
-  const start = () => {
+  const start = async () => {
     if (disabledReason) return toast(disabledReason);
-    const sess = p.scope === 'review' ? buildMultiReviewSession(queues, p.direction) : buildVocabSession(p, libs.map((x) => ({ p: x, from: rangeOf(x)[0], to: rangeOf(x)[1] })));
+    const sess = p.scope === 'review' ? buildMultiReviewSession(queues, p.direction, REVIEW_MAX, mode) : buildVocabSession({ ...p, mode }, (p.scope === 'mistakes' ? bookLibs : libs).map((x) => ({ p: x, from: rangeOf(x)[0], to: rangeOf(x)[1] })));
     if (typeof sess === 'string') return toast(sess);
+    if (!(await mayReplace('vocab'))) return;
     setActiveSession(sess);
     navigate('/vocab/quiz');
   };
-  useEnterToStart(start, !disabledReason);
+  useEnterToStart(() => void start(), !disabledReason);
 
   const countOpts: { value: VocabPrefs['count']; label: string }[] = [10, 20, 30, 50].map((n) => ({ value: n as VocabPrefs['count'], label: String(n) }));
 
   return (
     <div className="flex flex-col gap-7">
-      <PageHeader title="单词默写" desc={`${libs.map((x) => x.lib.name).join(' + ')} · ${libs.reduce((n, x) => n + x.words.length, 0).toLocaleString()} 词`} />
+      <PageHeader
+        title="单词默写"
+        desc={`${(inBook && mistakeWords ? bookLibs : libs).map((x) => x.lib.name).join(' + ')} · ${inBook && mistakeWords ? `${mistakeWords.toLocaleString()} 个错词` : `${libs.reduce((n, x) => n + x.words.length, 0).toLocaleString()} 词`}`}
+      />
+      <ResumeStrip kind="vocab" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_600px] flex-col gap-5">
-          {all.length > 1 && (
+          {(inBook ? wrongLibs : all).length > 1 && (
             <section aria-label="词库" className="intro flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[15px] font-bold">词库</h2>
-                <Pills
-                  label="词库选择方式"
-                  value={p.multiLib ? 'multi' : 'single'}
-                  onChange={(v) => {
-                    setAnchor(null);
-                    set(v === 'multi' ? { multiLib: true, libIds: libs.map((x) => x.lib.id) } : { multiLib: false });
-                  }}
-                  options={[
-                    { value: 'single', label: '单选' },
-                    { value: 'multi', label: '多选' },
-                  ]}
-                />
+                {!inBook && (
+                  <Pills
+                    label="词库选择方式"
+                    value={p.multiLib ? 'multi' : 'single'}
+                    onChange={(v) => {
+                      setAnchor(null);
+                      set(v === 'multi' ? { multiLib: true, libIds: libs.map((x) => x.lib.id) } : { multiLib: false });
+                    }}
+                    options={[
+                      { value: 'single', label: '单选' },
+                      { value: 'multi', label: '多选' },
+                    ]}
+                  />
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
-                {all.map((x) => (
-                  <CheckChip key={x.lib.id} on={libs.some((y) => y.lib.id === x.lib.id)} onClick={() => pickLib(x.lib.id)} count={x.words.length.toLocaleString()}>
+                {(inBook ? wrongLibs : all).map((x) => (
+                  <CheckChip key={x.lib.id} on={shownLibs.some((y) => y.lib.id === x.lib.id)} onClick={() => pickLib(x.lib.id)} count={(inBook ? wrongOf(x) : x.words).length.toLocaleString()}>
                     {x.lib.name}
                   </CheckChip>
                 ))}
@@ -253,13 +274,14 @@ export const VocabSetup = () => {
               }}
               options={[
                 { value: 'lessons', name: '按课', badge: `${libs.reduce((n, x) => n + x.lessons.length, 0)} 课` },
-                { value: 'mistakes', name: '错题本', badge: mistakeWords, badgeTone: mistakeWords ? 'bad' : 'neutral' },
+                { value: 'mistakes', name: '错题本', badge: sumWrong(wrongLibs), badgeTone: wrongLibs.length ? 'bad' : 'neutral' },
                 { value: 'review', name: '今日复习', badge: reviewTotal },
               ]}
             />
           </section>
 
-          <Card className="intro flex flex-col gap-7 p-5 [animation-delay:40ms] sm:p-6">
+          <Card className="intro flex flex-col gap-7 p-5 sm:p-6">
+            <SmoothHeight>
             {p.scope === 'lessons' && (
               <div key={`lessons-${libKey}`} className="animate-rise flex flex-col gap-7">
                 {libs.map((x) => (
@@ -292,35 +314,39 @@ export const VocabSetup = () => {
                 </span>
               </div>
             )}
+            </SmoothHeight>
 
             <div className="flex flex-col gap-3">
-              <h2 className="text-[15px] font-bold">方向</h2>
-              <div role="radiogroup" aria-label="方向" className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
-                {DIRS.map((d) => {
-                  const on = p.direction === d.value;
+              <h2 className="text-[15px] font-bold">模式</h2>
+              <div role="radiogroup" aria-label="模式" className="grid grid-cols-2 gap-2">
+                {MODES.map((m) => {
+                  const on = mode === m.value;
                   return (
                     <button
-                      key={d.value}
+                      key={m.value}
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => set({ direction: d.value })}
+                      onClick={() => set({ mode: m.value })}
                       className={cx('press flex cursor-pointer flex-col gap-1.5 rounded-xl border-[1.5px] px-3.5 py-3 text-left', on ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface hover:border-line-strong')}
                     >
-                      <span className={cx('text-sm font-bold', on ? 'text-accent-strong' : 'text-ink')}>{d.name}</span>
-                      <span className="hidden flex-wrap items-center gap-1.5 text-[13px] text-ink-3 sm:flex">
-                        <span lang={d.es === 'a' ? 'es' : undefined} className={cx(d.es === 'a' && 'font-display font-semibold text-ink')}>
-                          {d.a}
+                      <span className={cx('text-sm font-bold', on ? 'text-accent-strong' : 'text-ink')}>{m.name}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3">
+                        <span lang="es" className="font-display font-semibold text-ink">
+                          despertarse
                         </span>
-                        <span aria-hidden>{d.arrow}</span>
-                        <span lang={d.es === 'b' ? 'es' : undefined} className={cx(d.es === 'b' && 'font-display font-semibold text-ink')}>
-                          {d.b}
-                        </span>
+                        <span aria-hidden>→</span>
+                        <span>{m.demo}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <h2 className="text-[15px] font-bold">方向</h2>
+              <Segmented label="方向" value={p.direction} onChange={(direction) => set({ direction })} options={DIRS.map((d) => ({ value: d.value, label: d.name }))} />
             </div>
 
             {p.scope !== 'review' && (
@@ -373,9 +399,10 @@ export const VocabSetup = () => {
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 lg:sticky lg:top-8">
           <SummaryPanel
             total={total}
-            minutes={Math.max(1, Math.round((total * 14) / 60))}
+            minutes={Math.max(1, Math.round((total * (mode === 'choice' ? 6 : 14)) / 60))}
             rows={[
               ['范围', p.scope === 'lessons' ? (multi ? libs.map((x) => `${x.lib.name} ${lessonRangeLabel(...rangeOf(x))}`).join(' + ') : lessonRangeLabel(...rangeOf(lib))) : p.scope === 'mistakes' ? '错题本' : '今日复习'],
+              ['模式', MODES.find((m) => m.value === mode)!.name],
               ['方向', DIRS.find((d) => d.value === p.direction)!.name],
               ['词性', p.scope === 'review' || allPos ? '全部' : onPos.length ? onPos.map((k) => POS_LABELS[k]).join('、') : '未选'],
               ['可选词', <span className="tabular font-mono">{available}</span>],

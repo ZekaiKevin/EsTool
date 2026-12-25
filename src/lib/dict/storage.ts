@@ -2,8 +2,9 @@
 // 主库启动时会整库读进内存，几 MB 的词典不该拖慢启动。词典在空闲时或第一次查词时才加载。
 import { parseDictFile, buildTextbookIndex, type DictMap, type DictSummary, type FormsMap, type TextbookIndex, type LookupSources } from './dict';
 import { store } from '../db/store';
+import { sideDb } from '../db/side';
+import { readFileText } from '../readFile';
 
-const DB = 'xiyu-dict';
 const OS = 'files';
 
 type Status = 'idle' | 'loading' | 'ready';
@@ -31,55 +32,8 @@ export const dictStore = {
 
 // ------------------------------------------------------------------ IndexedDB
 
-let dbp: Promise<IDBDatabase | null> | null = null;
-const open = () => {
-  if (dbp) return dbp;
-  dbp = new Promise((resolve) => {
-    try {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const req = indexedDB.open(DB, 1);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(OS)) req.result.createObjectStore(OS);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-  return dbp;
-};
-const get = async <T>(key: string): Promise<T | undefined> => {
-  const db = await open();
-  if (!db) return undefined;
-  return new Promise((resolve) => {
-    try {
-      const r = db.transaction(OS, 'readonly').objectStore(OS).get(key);
-      r.onsuccess = () => resolve(r.result as T);
-      r.onerror = () => resolve(undefined);
-    } catch {
-      resolve(undefined);
-    }
-  });
-};
-const putMany = async (entries: [string, unknown][], remove: string[] = []): Promise<boolean> => {
-  const db = await open();
-  if (!db) return false;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(OS, 'readwrite');
-      const os = tx.objectStore(OS);
-      for (const [k, v] of entries) os.put(v, k);
-      for (const k of remove) os.delete(k);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
-    } catch {
-      resolve(false);
-    }
-  });
-};
+const db = sideDb('xiyu-dict', [OS]);
+const get = <T>(key: string) => db.get<T>(OS, key);
 
 // ------------------------------------------------------------------ 加载
 
@@ -116,15 +70,6 @@ export const loadDict = () => {
 };
 
 // ------------------------------------------------------------------ 导入 / 删除
-
-const readFileText = async (f: File): Promise<string> => {
-  const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
-  const gz = head[0] === 0x1f && head[1] === 0x8b;
-  if (!gz) return f.text();
-  if (typeof DecompressionStream === 'undefined') throw new Error('此浏览器无法解压 .gz 文件');
-  const stream = f.stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).text();
-};
 
 const fmt = (n: number) => n.toLocaleString('zh-CN');
 
@@ -171,16 +116,19 @@ export const importDictFiles = async (files: File[]): Promise<string> => {
     forms: forms ? formCount : prev?.forms || 0,
     importedAt: Date.now(),
   };
-  const entries: [string, unknown][] = [['summary', summary]];
+  // 概要最后写：前面的没存进去就不留半截
+  const entries: [string, unknown][] = [];
   if (dict) entries.push(['dict', dict]);
   if (forms) entries.push(['forms', forms]);
-  const saved = await putMany(entries);
+  entries.push(['summary', summary]);
+  let saved = !!(await db.open().catch(() => null));
+  for (const [k, v] of entries) saved = saved && (await db.put(OS, k, v));
   set({ summary, dict: dict || state.dict, forms: forms || state.forms, status: 'ready' });
   return `已导入${done.join('、')}${saved ? '' : '（此浏览器无法长期保存）'}`;
 };
 
 export const removeDict = async () => {
-  await putMany([], ['summary', 'dict', 'forms']);
+  await db.clear();
   set({ summary: null, dict: null, forms: null, status: 'ready' });
 };
 

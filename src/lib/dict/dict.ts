@@ -7,7 +7,6 @@
 import { TENSES, deriveFutureImperfect, deriveGerund, deriveParticiple, type TenseId, type VerbObj } from '../spanish/verbs';
 import type { Word } from '../spanish/vocab';
 import { getVocabCategory } from '../spanish/vocab';
-import { stripAccents } from '../spanish/text';
 
 // ------------------------------------------------------------------ 数据结构
 
@@ -287,6 +286,54 @@ const guessIrregular = (form: string): Parse[] => {
   return [];
 };
 
+/** 最常用的不规则动词：每个时态六个人称（按词尾猜会把 era 当成虚拟式、dice 当成过去时） */
+const COMMON: Record<string, [string, string][]> = {
+  ser: [[T.ind, 'soy eres es somos sois son'], [T.impf, 'era eras era éramos erais eran'], [T.pret, 'fui fuiste fue fuimos fuisteis fueron'], [T.subj, 'sea seas sea seamos seáis sean'], [T.imp, '- sé sea seamos sed sean']],
+  ir: [[T.ind, 'voy vas va vamos vais van'], [T.impf, 'iba ibas iba íbamos ibais iban'], [T.pret, 'fui fuiste fue fuimos fuisteis fueron'], [T.subj, 'vaya vayas vaya vayamos vayáis vayan'], [T.imp, '- ve vaya vamos id vayan']],
+  estar: [[T.ind, 'estoy estás está estamos estáis están'], [T.subj, 'esté estés esté estemos estéis estén'], [T.imp, '- está esté estemos estad estén']],
+  haber: [[T.ind, 'he has ha hemos habéis han'], [T.ind, '- - hay - - -'], [T.subj, 'haya hayas haya hayamos hayáis hayan']],
+  dar: [[T.ind, 'doy das da damos dais dan'], [T.pret, 'di diste dio dimos disteis dieron'], [T.subj, 'dé des dé demos deis den'], [T.imp, '- da dé demos dad den']],
+  saber: [[T.ind, 'sé sabes sabe sabemos sabéis saben'], [T.subj, 'sepa sepas sepa sepamos sepáis sepan'], [T.imp, '- sabe sepa sepamos sabed sepan']],
+  venir: [[T.pret, 'vine viniste vino vinimos vinisteis vinieron']],
+  poder: [[T.pret, 'pude pudiste pudo pudimos pudisteis pudieron']],
+  reír: [[T.ind, 'río ríes ríe reímos reís ríen'], [T.pret, 'reí reíste rio reímos reísteis rieron'], [T.subj, 'ría rías ría riamos riais rían'], [T.imp, '- ríe ría riamos reíd rían']],
+  sonreír: [[T.ind, 'sonrío sonríes sonríe sonreímos sonreís sonríen'], [T.pret, 'sonreí sonreíste sonrió sonreímos sonreísteis sonrieron'], [T.subj, 'sonría sonrías sonría sonriamos sonriáis sonrían'], [T.imp, '- sonríe sonría sonriamos sonreíd sonrían']],
+  freír: [[T.ind, 'frío fríes fríe freímos freís fríen'], [T.pret, 'freí freíste frio freímos freísteis frieron'], [T.subj, 'fría frías fría friamos friais frían'], [T.imp, '- fríe fría friamos freíd frían']],
+};
+const collect = (rows: [string, number][]): Parse[] => {
+  const out: Parse[] = [];
+  for (const [tense, person] of rows) {
+    const hit = out.find((p) => p.tense === tense);
+    if (!hit) out.push({ tense, persons: [person] });
+    else if (!hit.persons.includes(person)) hit.persons.push(person);
+  }
+  return out;
+};
+const commonForm = (form: string, lemma: string): Parse[] => collect((COMMON[lemma] || []).flatMap(([tense, six]) => six.split(' ').flatMap((x, i): [string, number][] => (x === form ? [[tense, i]] : []))));
+
+/** 读音不变、拼写要换：c → qu、g → gu、z → c（-ar 动词在 e 前）；g → j、gu → g、c → z / zc（-er / -ir 动词在 o / a 前） */
+const respell = (stem: string, ending: string, type: 'ar' | 'er' | 'ir') => {
+  if (type === 'ar') return /^[eé]/.test(ending) ? stem.replace(/c$/, 'qu').replace(/g$/, 'gu').replace(/z$/, 'c') : stem;
+  if (!/^[oaáó]/.test(ending)) return stem;
+  if (/gu$/.test(stem)) return stem.slice(0, -1);
+  return stem.replace(/g$/, 'j').replace(/([nr])c$/, '$1z').replace(/([aeiou])c$/, '$1zc');
+};
+const VOWEL_CHANGES: [string, string][] = [['', ''], ['e', 'ie'], ['o', 'ue'], ['e', 'i'], ['o', 'u'], ['u', 'ue'], ['i', 'ie']];
+/** 词根变音（e → ie、o → ue、e → i、o → u）加拼写变化之后的现在时、虚拟式现在时、简单过去时 */
+const changedStem = (form: string, lemma: string): Parse[] => {
+  const info = verbInfo(lemma);
+  if (!info) return [];
+  const { stem, type } = info;
+  const stems = VOWEL_CHANGES.flatMap(([from, to]) => {
+    const at = from ? stem.lastIndexOf(from) : stem.length;
+    return at < 0 ? [] : [stem.slice(0, at) + to + stem.slice(at + from.length)];
+  });
+  const rows: [string, number][] = [];
+  for (const [ends, tense] of [[IND_END[type], T.ind], [SUBJ_END[type], T.subj], [PRET_END[type], T.pret]] as [string[], string][])
+    ends.forEach((e, i) => stems.some((s) => respell(s, e, type) + e === form) && rows.push([tense, i]));
+  return collect(rows);
+};
+
 // kaikki 的英文标签 → 中文
 const TAG_TENSES: [string[], string][] = [
   [['imperfect', 'subjunctive'], T.impSubj],
@@ -341,6 +388,8 @@ export const analyzeForm = (form: string, lemma: string, tags?: string[]): strin
     if (p) return fmtParses([p]);
   }
   if (isVerbLemma(l)) {
+    const known = commonForm(f, l);
+    if (known.length) return fmtParses(known);
     const table = paradigm(l);
     let hit = table.get(f);
     if (!hit) {
@@ -348,7 +397,8 @@ export const analyzeForm = (form: string, lemma: string, tags?: string[]): strin
       for (const [k, v] of table) if (deaccent(k) === plain) hit = [...(hit || []), ...v];
     }
     if (hit?.length) return fmtParses(hit);
-    return fmtParses(guessIrregular(f));
+    const changed = changedStem(f, l);
+    return fmtParses(changed.length ? changed : guessIrregular(f));
   }
   const n = nominalParse(f, l);
   return n ? fmtParses([n]) : [];
@@ -590,6 +640,3 @@ export const lookup = (raw: string, src: LookupSources): LookupResult | null => 
   }
   return { query, candidates: [...cands.values()] };
 };
-
-/** 给测试和界面用：查询词的去重音形式 */
-export const _internal = { deaccent, stripAccents };

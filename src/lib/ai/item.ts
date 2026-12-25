@@ -21,19 +21,22 @@ const BLANK = /___/g;
 export const countBlanks = (text: string): number => (text.match(BLANK) || []).length;
 
 // 不收 nada / ninguno / ninguna：它们本身就是常考的答案（No tengo ___ problema → ningún）
-const NO_FILL = new Set(['-', '—', '–', '－', '不填', '无', '不用填', '无需填写', '空', 'ø', '∅']);
+const NO_FILL = new Set(['-', '—', '–', '－', '/', '／', '（不填）', '(不填)', '不填', '无', '不用填', '无需填写', '空', 'ø', '∅']);
 /** 介词题“不填”的各种写法统一成 "-" */
 export const normNoFill = (value: unknown): string => {
   const raw = normField(value);
   return NO_FILL.has(raw.toLowerCase()) ? '-' : raw;
 };
 
-/** 把 "a / b；c" 拆成多个可接受答案 */
-export const splitVariants = (value: unknown): string[] =>
-  normField(value)
+/** 把 "a / b；c" 拆成多个可接受答案；单独一个 "/" 是不填 */
+export const splitVariants = (value: unknown): string[] => {
+  const raw = normNoFill(value);
+  if (raw === '-') return [raw];
+  return raw
     .split(/\s*(?:\/|；|;|\|)\s*/)
     .map((v) => normNoFill(v))
     .filter(Boolean);
+};
 
 /** 带重音的严格相等（用于选项去重、选项对应答案） */
 const sameStrict = (a: unknown, b: unknown): boolean => {
@@ -111,8 +114,9 @@ const baseGap = (g: any): Gap | null => {
 /**
  * 校验并规范一道模型输出的题。不合格返回 null（流水线会丢弃并补题）。
  * 考点 / 题型由出题位（slot）决定，不看模型自己写的标签。
+ * minOptions：单选至少几个选项（AI 出题要 4 个；导入的真题卷有三选一）。
  */
-export const normalizeItem = (raw: unknown, slot: Slot, level: Level): Item | null => {
+export const normalizeItem = (raw: unknown, slot: Slot, level: Level, minOptions = 4): Item | null => {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as any;
   const format = slot.format;
@@ -142,7 +146,7 @@ export const normalizeItem = (raw: unknown, slot: Slot, level: Level): Item | nu
       if (!canonical) return null;
       const unique: string[] = [canonical];
       for (const o of opts) if (!unique.some((u) => sameStrict(u, o))) unique.push(o);
-      if (unique.length < 4) return null;
+      if (unique.length < minOptions) return null;
       const options = unique.slice(0, 4);
       // 其他可接受写法不能恰好是某个错误选项（否则两个选项都对）
       if (g.alts.some((a) => options.slice(1).some((o) => sameStrict(o, a)))) return null;
@@ -512,20 +516,6 @@ const showAnswer = (a: string) => (a === '-' ? '（不填）' : a);
 export const answerSummary = (item: Pick<Item, 'format' | 'gaps'>): string => {
   if (item.format === 'fix') return `${item.gaps[0]?.wrong ?? ''} → ${item.gaps[0]?.answer ?? ''}`;
   return item.gaps.map((g) => showAnswer(g.answer)).join(' / ');
-};
-
-/** 填好答案（或改好错误）的完整句子 */
-export const filledText = (item: Pick<Item, 'format' | 'text' | 'gaps'>): string => {
-  if (item.format === 'fix') return replaceFragment(item.text, item.gaps[0]?.wrong ?? '', item.gaps[0]?.answer ?? '');
-  let i = 0;
-  return item.text
-    .replace(/___(?:\s*\(([^)]*)\))?/g, () => {
-      const a = item.gaps[i++]?.answer ?? '';
-      return a === '-' ? '' : a;
-    })
-    .replace(/\s+([,.;:!?])/g, '$1')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
 };
 
 /** 用户作答的简短写法（答疑、结果页、错题本 lastInput 用） */

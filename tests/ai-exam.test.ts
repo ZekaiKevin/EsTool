@@ -104,7 +104,7 @@ test('判分：选择空严格；变位空只差重音记 accent；分歧空两�
   assert.equal(checkGap(p.gaps[1], 'tenga', 'fill'), 'wrong');
   assert.equal(checkGap({ ...p.gaps[1], disputed: 'tenga' }, 'tenga', 'fill'), 'right');
   const c = normalizePassage(rawChoice, slots3, 'choice', 4)!;
-  assert.equal(checkGap(c.gaps[2], '（不填）', 'choice'), 'wrong');
+  assert.equal(checkGap(c.gaps[2], '（不填）', 'choice'), 'right', '复核时模型会照抄选项上显示的字');
   assert.equal(checkGap(c.gaps[2], '-', 'choice'), 'right');
 });
 

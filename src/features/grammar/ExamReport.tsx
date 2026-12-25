@@ -1,20 +1,26 @@
 // 模拟考试成绩单：总分（数字滚上去）、分部分得分、做错的题、按考点正确率、近几套走势。
-import { sourceOf } from '../../lib/bank/model';
+import { sourceOf, startSetLabel } from '../../lib/bank/model';
 import { useEffect, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { confetti } from '../../app/feedback';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
+import { validateSettings } from '../../lib/ai/client';
 import { PAPERS } from '../../lib/ai/exam';
 import { REJECT_LABEL, type RejectCode } from '../../lib/ai/model';
 import { skillById, skillName } from '../../lib/ai/skills';
 import type { Session } from '../../lib/db/types';
-import { Card, cx } from '../../components/ui';
+import { Card, Kbd, cx, toast } from '../../components/ui';
 import { IconChevronLeft } from '../../components/icons';
-import { fmtDuration, useCountUp } from '../common';
+import { fmtDuration, RollNumber } from '../common';
+import { score3 } from '../../lib/score';
 import { prefsOf } from './GrammarSetup';
 import { FlagItem } from './GrammarQuiz';
-import { startExam } from './exam';
+import { finalGrammarEntries, restartExam, startFinal } from './exam';
+import { useBank } from '../bank/SourceCard';
+import { openReplay, openSkills } from '../launch';
+import { mayReplace } from '../ResumeStrip';
+import { useEnterToStart } from '../setupParts';
 
 const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -24,11 +30,15 @@ const PART_TAG: Record<string, string> = { single: '单项选择', prep: '冠词
 export const ExamReport = ({ s }: { s: Session }) => {
   const r = s.exam!;
   const settings = useSettings();
+  useBank();
   const spec = PAPERS[r.paper];
-  const history = useDerived(() => store.sessions.filter((x) => x.exam?.paper === r.paper && !!x.exam.bank === !!r.bank && x.t <= s.t).sort((a, b) => a.t - b.t), [s.id]);
+  // 期末卷每套题数可以不同：只和题数一样的比
+  const history = useDerived(
+    () => store.sessions.filter((x) => x.exam?.paper === r.paper && !!x.exam.bank === !!r.bank && (r.paper !== 'final' || x.exam.max === r.max) && x.t <= s.t).sort((a, b) => a.t - b.t),
+    [s.id],
+  );
   const prev = history.length > 1 ? history[history.length - 2] : null;
   const delta = prev ? r.score - prev.exam!.score : null;
-  const shown = useCountUp(r.score);
   const [all, setAll] = useState(false);
   const fired = useRef(false);
 
@@ -50,18 +60,35 @@ export const ExamReport = ({ s }: { s: Session }) => {
   const perfect = r.skills.length - weak.length;
   const unitWord = r.unit === '分' ? '分' : '题';
 
-  const practiceWeak = () => {
+  /** 做错的题原样再做一遍；存着整道题的才行 */
+  const redo = wrong.flatMap((q) => store.aiMistakes.get(q.itemId)?.item ?? q.item ?? []);
+  const worst = [...weak].sort((a, b) => a.got / a.n - b.got / b.n).slice(0, 3);
+  const practiceWeak = () => void openSkills(worst.map((k) => k.id), { level: r.paper === 8 ? 8 : 4 });
+  // 期末卷：下一套（最后一套之后回到第一套）
+  const sets = r.paper === 'final' ? finalGrammarEntries() : [];
+  const next = sets.find((e) => e.set > (r.set ?? 0)) || sets[0];
+  const again = async () => {
     const g = prefsOf(settings.grammar);
-    const ids = weak.slice(0, 3).map((k) => k.id);
-    if (!ids.length) return navigate('/grammar');
-    store.updateSettings({ grammar: { ...g, mode: 'practice', scope: r.paper === 8 ? 'EEE8' : 'EEE4', skills: ids } as never });
-    navigate('/grammar');
-  };
-  const again = () => {
-    const g = prefsOf(settings.grammar);
-    startExam(r.paper, settings.ai, { verify: g.verify, bank: sourceOf((g as { src?: unknown }).src) });
+    const src = sourceOf((g as { src?: unknown }).src);
+    const err = r.paper !== 'final' && src.mode !== 'bank' ? validateSettings(settings.ai) : '';
+    if (err) {
+      toast(`AI 未配置：${err}`, 'bad');
+      return navigate('/settings/ai');
+    }
+    if (!(await mayReplace('exam'))) return;
+    if (r.paper === 'final') {
+      if (!next || !startFinal(next.id)) return navigate('/grammar');
+      store.updateSettings({ grammar: { ...g, finalSet: next.set } as never });
+    } else restartExam(r, settings.ai, { verify: g.verify, bank: src });
     navigate('/grammar/exam');
   };
+  const actions: { label: string; run: () => void }[] = [
+    ...(redo.length ? [{ label: `重练 ${redo.length} 题`, run: () => void openReplay(redo) }] : []),
+    { label: r.paper === 'final' ? (next ? startSetLabel(next.set) : '回到期末模拟') : `开始一套${spec.name}`, run: () => void again() },
+    ...(worst.length ? [{ label: `练最弱的 ${worst.length} 个考点`, run: practiceWeak }] : []),
+  ];
+  useEnterToStart(actions[0].run, true, 900);
+  const partName = (id: string) => (r.paper !== 'final' && PART_TAG[id] ? PART_TAG[id] : r.parts.find((p) => p.id === id)?.name || id);
 
   // 走势线：最多近 6 套
   const trend = history.slice(-6);
@@ -86,8 +113,8 @@ export const ExamReport = ({ s }: { s: Session }) => {
       <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-6 px-4 py-9 sm:px-8">
         <section aria-label="总分" className="intro flex flex-wrap items-center gap-x-10 gap-y-7 rounded-[24px] bg-hero p-7 text-hero-ink sm:p-8">
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-baseline gap-2.5" style={{ viewTransitionName: 'plan-bar' }}>
-              <span className="tabular font-display text-[96px] leading-[0.9] font-bold tracking-[-0.05em] sm:text-[112px]">{fmtScore(Math.round(shown * 2) / 2)}</span>
+            <div className="flex items-baseline gap-2.5">
+              <RollNumber text={r.unit === '分' ? score3(r.score) : fmtScore(r.score)} className="font-display text-[96px] leading-[0.9] font-bold [--roll-lh:0.9] sm:text-[112px]" />
               <span className="font-display text-[28px] font-semibold text-hero-ink-2">
                 / {fmtScore(r.max)}
                 {r.unit === '题' && <span className="ml-1 text-lg">题</span>}
@@ -125,17 +152,25 @@ export const ExamReport = ({ s }: { s: Session }) => {
           </div>
 
           <div className="flex flex-[1_1_220px] flex-col gap-2.5">
-            <button type="button" onClick={practiceWeak} disabled={!weak.length} className="press min-h-[52px] cursor-pointer rounded-[14px] bg-hero-ink text-[15px] font-bold text-hero disabled:opacity-45">
-              {weak.length ? `练最弱的 ${Math.min(3, weak.length)} 个考点` : '全部正确'}
-            </button>
-            <button type="button" onClick={again} className="press min-h-[52px] cursor-pointer rounded-[14px] border border-hero-track text-[15px] font-medium text-hero-ink hover:bg-hero-track/40">
-              开始一套{spec.name}
-            </button>
+            {actions.map((a, i) => (
+              <button
+                key={a.label}
+                type="button"
+                onClick={a.run}
+                className={cx(
+                  'press flex min-h-[52px] cursor-pointer items-center justify-center gap-2.5 rounded-[14px] text-[15px]',
+                  i ? 'border border-hero-track font-medium text-hero-ink hover:bg-hero-track/40' : 'bg-hero-ink font-bold text-hero hover:opacity-90',
+                )}
+              >
+                {a.label}
+                {!i && <Kbd tone="inverse">Enter</Kbd>}
+              </button>
+            ))}
           </div>
         </section>
 
         <div className="flex flex-wrap items-start gap-5">
-          <Card as="section" aria-labelledby="wrong-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6 [animation-delay:80ms]">
+          <Card as="section" aria-labelledby="wrong-h" className="intro flex min-w-0 flex-[3_1_520px] flex-col p-6">
             <div className="flex items-baseline justify-between gap-3 pb-2">
               <h2 id="wrong-h" className="text-base font-bold">
                 做错的题
@@ -149,7 +184,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
                 <div key={q.key} className="animate-rise flex flex-col gap-2.5 border-t border-line py-4.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{q.no}</span>
-                    <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-2">{PART_TAG[q.section] || q.section}</span>
+                    <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-2">{partName(q.section)}</span>
                     <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-bold text-accent-strong">{skillName(q.skill)}</span>
                     {q.verdict === 'accent' && <span className="rounded-md bg-warn-soft px-2 py-0.5 text-xs font-bold text-warn">只差重音</span>}
                     {q.disputed && <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-bold text-ink-3">复核存疑</span>}
@@ -173,7 +208,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
           </Card>
 
           <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-5">
-            <Card as="section" aria-labelledby="skill-h" className="intro flex flex-col gap-3.5 p-6 [animation-delay:140ms]">
+            <Card as="section" aria-labelledby="skill-h" className="intro flex flex-col gap-3.5 p-6">
               <h2 id="skill-h" className="text-base font-bold">
                 按考点
               </h2>
@@ -197,7 +232,7 @@ export const ExamReport = ({ s }: { s: Session }) => {
             </Card>
 
             {trend.length > 1 && (
-              <Card as="section" aria-labelledby="trend-h" className="intro flex flex-col gap-3 p-6 [animation-delay:200ms]">
+              <Card as="section" aria-labelledby="trend-h" className="intro flex flex-col gap-3 p-6">
                 <div className="flex items-baseline justify-between">
                   <h2 id="trend-h" className="text-base font-bold">
                     近 {trend.length} 套

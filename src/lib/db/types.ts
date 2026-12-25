@@ -8,6 +8,8 @@ import type { SrsState } from '../srs/fsrs';
 import type { AiQuestion, QType, TopicConfig } from '../ai/questions';
 import type { GrammarPrefs, Item, RejectCode } from '../ai/model';
 import type { SourcePref } from '../bank/model';
+import type { FinalResult } from '../final/grade';
+import type { FinalMode, FinalPart } from '../final/model';
 import type { ExamResult } from '../ai/exam';
 import type { TenseId } from '../spanish/verbs';
 import type { PosCategory } from '../spanish/vocab';
@@ -40,6 +42,8 @@ export interface TtsSettings {
   format?: 'auto' | 'gemini' | 'openai-chat' | 'openai-speech';
   /** 自动识别出的格式（换接口后清空） */
   detected?: 'gemini' | 'openai-chat' | 'openai-speech' | '';
+  /** 非 Gemini 接口（如 Fish Audio）的声线 ID，逗号隔开；按性别顶替 Gemini 预置声线 */
+  voiceIds?: { m: string; f: string };
 }
 
 /** DELE 听力的选卷偏好 */
@@ -54,6 +58,10 @@ export interface ListenPrefs {
   pick?: Record<string, string[]>;
   /** 出题方式（AI / 题库 / 混合）和从题库挑的范围 */
   src?: SourcePref;
+  /** 听力页显示哪一套：DELE / 期末模拟 */
+  view?: 'dele' | 'final';
+  /** 期末模拟听力：选的套、方式、整套 / 选部分 */
+  final?: { set?: number; mode?: FinalMode; scope?: 'all' | 'pick'; pick?: FinalPart[] };
 }
 
 /** 翻译的偏好 */
@@ -63,6 +71,24 @@ export interface TransPrefs {
   topics: string[];
   count: number;
   src?: SourcePref;
+  /** 翻译页的分页：专四 / 专八，或课内 */
+  tab?: 'exam' | 'course';
+  course?: CoursePrefs;
+}
+
+/** 课内翻译的选择 */
+export interface CoursePrefs {
+  /** 选了哪几本课本 */
+  books: string[];
+  /** 多选课本（和单词默写的词库一样：单选 / 多选） */
+  multi: boolean;
+  /** 每本课本的课次范围 [起, 止] */
+  ranges: Record<string, [number, number]>;
+  scope: 'todo' | 'wrong' | 'all';
+  order: 'book' | 'shuffle';
+  grade: 'ai' | 'self';
+  /** 0 = 全部 */
+  count: number;
 }
 
 /** 阅读的选卷偏好 */
@@ -92,12 +118,15 @@ export interface LegacyGrammarPrefs {
 }
 
 export type VocabDirection = 'cn_to_es' | 'es_to_cn' | 'mixed';
+/** 默写：写出答案；选择：四选一 */
+export type VocabMode = 'type' | 'choice';
 
 export interface VocabPrefs {
   scope: 'lessons' | 'mistakes' | 'review';
   lessonFrom: number;
   lessonTo: number;
   direction: VocabDirection;
+  mode: VocabMode;
   count: number | 'all';
   pos: Record<PosCategory, boolean>;
   weighted: boolean;
@@ -117,7 +146,24 @@ export interface VerbPrefs {
   count: number | 'all';
   weighted: boolean;
   libraryIds: string[];
+  /** 变位页停在哪个分页：特训 / 时间轴 */
+  view?: 'drill' | 'axis';
+  axis?: AxisPrefs;
 }
+
+export interface AxisPrefs {
+  verb?: string;
+  p?: number;
+  base?: 'now' | 'past';
+  stop?: string;
+  count?: number;
+  mood?: 'mix' | 'sub';
+  /** 只练轴上选中的位置 */
+  only?: boolean;
+}
+
+/** 选择题何时给出对错：点选项就判 / 确认后判 / 整组做完再看 */
+export type ChoiceJudge = 'pick' | 'confirm' | 'end';
 
 export interface Settings {
   theme: ThemePref;
@@ -126,6 +172,7 @@ export interface Settings {
   /** 朗读声音的 voiceURI，空 = 自动挑 */
   voice: string;
   accentDoubleTap: boolean;
+  choiceJudge: ChoiceJudge;
   currentLibraryId: string;
   newPerDay: number;
   ai: AiSettings;
@@ -175,6 +222,10 @@ export interface Card {
   wrong: number;
   lastWrong: number;
   lastInput?: string;
+  /** 最近几次写错 / 选错的内容（新的在后），选择题拿来当干扰项 */
+  confused?: string[];
+  /** 点过“算我对”的写法：以后这样写直接算对 */
+  ok?: string[];
   meta: VocabCardMeta | VerbCardMeta;
 }
 
@@ -225,7 +276,6 @@ export interface SavedTrans extends SavedBase {
   grade: TransGrade | null;
 }
 export type SavedItem = SavedRead | SavedListen | SavedTrans;
-export type SavedKind = SavedItem['kind'];
 
 /** 旧版语法错题（旧版 localStorage 迁移、旧备份导入时出现，读入后转换成 AiMistake） */
 export interface LegacyAiMistake {
@@ -283,12 +333,14 @@ export interface SessionItem {
   verdict: Verdict;
   tag: string;
   note?: string;
+  /** 是哪一题：单词 / 变位的卡片 id，语法题的题目 id。成绩页“重练”用 */
+  ref?: string;
 }
 
 export interface Session {
   id: string;
   t: number;
-  kind: 'vocab' | 'verb' | 'ai' | 'listen' | 'read' | 'translate';
+  kind: 'vocab' | 'verb' | 'ai' | 'listen' | 'read' | 'translate' | 'final';
   title: string;
   subtitle: string;
   total: number;
@@ -299,18 +351,24 @@ export interface Session {
   items: SessionItem[];
   /** 同类上一组对比用的键，如 "vocab:default:L1-1" */
   compareKey: string;
+  /** 语法：原来要出几题（没出够时比 total 多），“再来一组”用 */
+  asked?: number;
   /** AI 练习：本组出题时作废的题数，按原因 */
   rejected?: Partial<Record<RejectCode, number>>;
   /** 模拟考试：分部分、分考点的成绩和每道题 */
   exam?: ExamResult;
   /** AI 出题时是否开着“先构思再出题”实验（对比用） */
   brainstorm?: boolean;
+  /** 选择题做完才给对错：错题列表里要带解析 */
+  late?: boolean;
   /** DELE 听力：分任务成绩、每道题和录音稿 */
   listen?: ListenResult;
   /** 阅读理解：分任务成绩、每道题和文章 */
   read?: ReadResult;
   /** 句子翻译：每句原文、作答和批改 */
   translate?: TransResult;
+  /** 期末模拟听力：各部分作答、判分和听写对比 */
+  final?: FinalResult;
 }
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends (infer U)[] ? U[] : T[K] extends object ? DeepPartial<T[K]> : T[K] };

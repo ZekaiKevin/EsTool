@@ -6,7 +6,7 @@ import { buildListenPrompt, buildListenVerifyPrompt, parseListenVerify, LISTEN_M
 import { planTask, ttsRequestFor, voiceCaster } from '../src/lib/listen/plan';
 import { gradeListen, qKey } from '../src/lib/listen/grade';
 // @ts-expect-error 纯 JS 的模拟脚本
-import { mockListenTask, mockListenVerify } from '../scripts/listen-mock.mjs';
+import { mockListenTask, mockListenVerify } from '../e2e/listen-mock.mjs';
 
 const seeded = (seed: number) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -33,6 +33,27 @@ test('数字写成西语单词', () => {
   assert.equal(spellNumbers('Tiene 21 años y 1 hora libre.'), 'Tiene veintiún años y una hora libre.');
   assert.equal(spellNumbers('Un descuento del 20 %.'), 'Un descuento del veinte por ciento.');
   assert.equal(spellNumbers('Solo 2,50 €.'), 'Solo dos euros con cincuenta.');
+});
+
+test('数字写成单词：性数一致、日期、钟点、千分位、小数、序数、电话', () => {
+  const cases: Record<string, string> = {
+    'Vinieron 200 personas y 500 niños.': 'Vinieron doscientas personas y quinientos niños.',
+    'Hay 21 alumnas, 21 alumnos y 31 problemas.': 'Hay veintiuna alumnas, veintiún alumnos y treinta y un problemas.',
+    'Compré 1 botella y 1 libro; queda 1.': 'Compré una botella y un libro; queda uno.',
+    'El plazo termina el 31 de diciembre.': 'El plazo termina el treinta y uno de diciembre.',
+    'Quedamos a la 1 de la tarde o a las 21:05.': 'Quedamos a la una de la tarde o a las veintiuna y cinco.',
+    'Cuesta 1.200 libras.': 'Cuesta mil doscientas libras.',
+    'Ha costado 1.500.000 euros.': 'Ha costado un millón quinientos mil euros.',
+    'Tiene 2.000.000 habitantes.': 'Tiene dos millones de habitantes.',
+    'Subirá un 2,5 % este año.': 'Subirá un dos coma cinco por ciento este año.',
+    'Cuesta 1 €, no 0,80 €.': 'Cuesta un euro, no ochenta céntimos.',
+    'Vivo en el 3.º piso, no en la 2ª planta.': 'Vivo en el tercer piso, no en la segunda planta.',
+    'Llegaremos a los 25 °C.': 'Llegaremos a los veinticinco grados.',
+    'En 1998 viajaba mucho.': 'En mil novecientos noventa y ocho viajaba mucho.',
+    'Llame al 612 345 678.': 'Llame al seiscientos doce, trescientos cuarenta y cinco, seiscientos setenta y ocho.',
+    'El vuelo IB3412 sale ya.': 'El vuelo IB3412 sale ya.',
+  };
+  for (const [from, to] of Object.entries(cases)) assert.equal(spellNumbers(from), to);
 });
 
 test('台词清理：说话人前缀、舞台说明、不支持的标签', () => {

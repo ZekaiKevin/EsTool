@@ -1,17 +1,18 @@
-// 听力 · 选卷：A2 / B1 两张卷卡、卷面结构、方式（考试 / 练习）、口音（B1）；右侧往次成绩和开始按钮。
+// 听力 · DELE 选卷：A2 / B1 两张卷卡、卷面结构、方式（考试 / 练习）、口音（B1）；右侧往次成绩和开始按钮。
 import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
 import { LEVELS, TASKS, totalQuestions, type ListenLevel } from '../../lib/listen/model';
-import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
+import { Card, Kbd, confirmDialog, cx, Segmented, RadioDot } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconChevronRight } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
-import { PageHeader } from '../common';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
 import { answeredCount, discardListen, listenConfigError, listenSessions, loadListen, planListen, startListen, useListen } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
+import { mayReplace } from '../ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -28,26 +29,8 @@ const Spark = ({ values, max }: { values: number[]; max: number }) => {
   );
 };
 
-/** 胶囊式单选（和画布一致：灰底、选中项白底浮起） */
-export const Pills = <T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) => (
-  <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-surface-2 p-1">
-    {options.map((o) => {
-      const on = o.value === value;
-      return (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={on}
-          onClick={() => onChange(o.value)}
-          className={cx('press min-h-10 cursor-pointer rounded-[9px] px-[18px] text-sm transition-colors duration-200', on ? 'bg-surface font-bold text-ink shadow-[0_1px_2px_rgb(21_23_28/0.08)]' : 'font-medium text-ink-2 hover:text-ink')}
-        >
-          {o.label}
-        </button>
-      );
-    })}
-  </div>
-);
+/** 并排的单选，和别处的分段选择是同一个控件 */
+export const Pills = <T extends string>(p: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) => <Segmented {...p} />;
 
 const MODE_NOTE = { exam: '每段两遍', practice: '可重听 · 0.85×' };
 
@@ -84,7 +67,7 @@ export const ListenStart = () => {
   const start = async () => {
     if (ongoing) return navigate(ongoing.tasks.some((t) => t.status === 'ready') ? '/listen/exam' : '/listen/prep');
     if (configErr || empty || (only && !only.length)) return;
-    if (running && answeredCount(running) && !(await confirmDialog({ title: `放弃未完成的 ${running.level} 听力？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('listen'))) return;
     startListen({ level, mode: p.mode, accent: p.accent, only: only?.map((t) => t.id), source: src });
     navigate('/listen/prep');
   };
@@ -112,10 +95,6 @@ export const ListenStart = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="听力"
-        aside={<span className="font-display rounded-[7px] bg-surface-2 px-2.5 py-1 text-[13px] font-semibold text-ink-2">DELE</span>}
-      />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
           <div role="radiogroup" aria-label="级别" className="intro grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-3">
@@ -140,9 +119,7 @@ export const ListenStart = () => {
                         {l.es}
                       </span>
                     </span>
-                    <span aria-hidden className={cx('grid size-[22px] place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                      <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                    </span>
+                    <RadioDot on={on} tone="hero" className="grid" />
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
                     <span className="flex items-baseline gap-1">
@@ -161,7 +138,7 @@ export const ListenStart = () => {
 
           <PartsCard key={level} headingId="lparts-h" parts={TASKS[level]} scope={scope} onScope={(sc) => setP({ scope: sc })} picked={picked} onToggle={toggle} last={last} minutes={40} />
 
-          <Card as="section" aria-label="方式" className="intro flex flex-col p-0 [animation-delay:100ms]">
+          <Card as="section" aria-label="方式" className="intro flex flex-col p-0">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
               <span className="w-16 shrink-0 text-[15px] font-bold">方式</span>
               <Pills
@@ -177,8 +154,8 @@ export const ListenStart = () => {
                 {MODE_NOTE[p.mode]}
               </span>
             </div>
-            {level === 'B1' && (
-              <div className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4.5 sm:px-6">
+            <Reveal open={level === 'B1'}>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4.5 sm:px-6">
                 <span className="w-16 shrink-0 text-[15px] font-bold">口音</span>
                 <Pills
                   label="口音"
@@ -190,19 +167,17 @@ export const ListenStart = () => {
                   ]}
                 />
               </div>
-            )}
+            </Reveal>
           </Card>
 
-          <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line} className="[animation-delay:140ms]" />
+          <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line}  />
 
           {configErr && !ongoing && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 
-        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-hero-ink-2">往次成绩</span>
             {best != null ? (
@@ -256,7 +231,7 @@ export const ListenStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : n} sub={ongoing ? '' : only ? `题 · ${only.length} 部分` : '题 · 40 分钟'} />
+      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : n} sub={ongoing ? `DELE ${level}` : only ? `题 · ${only.length} 部分` : '题 · 40 分钟'} />
     </div>
   );
 };

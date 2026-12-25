@@ -6,15 +6,16 @@ import { store } from '../../lib/db/store';
 import { PAPERS, paperTotal, type ReadPaper } from '../../lib/read/model';
 import { corpusNow, corpusStats, corpusStore, loadCorpus } from '../../lib/read/corpus';
 import { readScore } from '../../lib/read/grade';
-import { Button, Card, Kbd, Notice, confirmDialog, cx } from '../../components/ui';
+import { Card, Kbd, confirmDialog, cx, RadioDot } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { PageHeader } from '../common';
 import { Pills } from '../listen/ListenStart';
 import { MobileStartBar, PartsCard, lastByPart, type Scope } from '../PartsCard';
 import { discardRead, loadRead, planRead, readAnswered, readConfigError, readSessions, startRead, useRead } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
+import { mayReplace } from '../ResumeStrip';
 
 const ORDER: ReadPaper[] = ['A2', 'B1', 'EEE4', 'EEE8'];
 const MODE_NOTE = { exam: '不可查词', practice: '可查词' };
@@ -81,7 +82,7 @@ export const ReadStart = () => {
   const start = async () => {
     if (ongoing) return navigate(ongoing.tasks.some((t) => t.status === 'ready') ? '/read/exam' : '/read/prep');
     if (configErr || empty || (only && !only.length)) return;
-    if (running && readAnswered(running) && !(await confirmDialog({ title: `放弃未完成的${spaced(PAPERS[running.paper].name)}阅读？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('read'))) return;
     startRead({ paper: p.paper, mode: p.mode, only: only?.map((t) => t.id), source: src });
     navigate('/read/prep');
   };
@@ -134,9 +135,7 @@ export const ReadStart = () => {
                         {x.es}
                       </span>
                     </span>
-                    <span aria-hidden className={cx('grid size-[22px] shrink-0 place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                      <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                    </span>
+                    <RadioDot on={on} tone="hero" className="grid" />
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <span className="flex items-baseline gap-1">
@@ -157,7 +156,7 @@ export const ReadStart = () => {
 
           <PartsCard key={p.paper} headingId="rparts-h" parts={paper.tasks} scope={scope} onScope={(sc) => setP({ scope: sc })} picked={picked} onToggle={toggle} last={last} badge={!paper.verified ? <DefaultBadge /> : undefined} points={totals.points} minutes={paper.minutes} total={totals.count} />
 
-          <Card as="section" aria-label="方式" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:100ms] sm:px-6">
+          <Card as="section" aria-label="方式" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
             <span className="w-16 shrink-0 text-[15px] font-bold">方式</span>
             <Pills
               label="方式"
@@ -173,16 +172,14 @@ export const ReadStart = () => {
             </span>
           </Card>
 
-          <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line} className="[animation-delay:140ms]" />
+          <SourceCard value={src} onChange={(v) => setP({ src: v })} line={line}  />
 
           {configErr && !ongoing && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 
-        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-hero-ink-2">往次成绩</span>
             {best != null ? (
@@ -223,10 +220,10 @@ export const ReadStart = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/library')}
             className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hero-track px-3.5 text-left text-[13px] text-hero-ink-2 hover:text-hero-ink"
           >
-            <span className="flex-1">{stats?.total ? `语料库 ${stats.total} 篇` : '未导入语料库'}</span>
+            <span className="flex-1">{stats?.total ? `文章 ${stats.total} 篇` : '未导入文章'}</span>
             <IconChevronRight size={15} />
           </button>
           <button
@@ -245,7 +242,7 @@ export const ReadStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : totals.count} sub={ongoing ? '' : only ? `题 · ${only.length} 部分` : `题${paper.minutes ? ` · ${paper.minutes} 分钟` : ''}`} />
+      <MobileStartBar watch={aside} label={startLabel} disabled={startDisabled} onClick={() => void start()} big={ongoing ? undefined : only ? only.reduce((k, t) => k + t.questions, 0) : totals.count} sub={ongoing ? paper.name : only ? `题 · ${only.length} 部分` : `题${paper.minutes ? ` · ${paper.minutes} 分钟` : ''}`} />
     </div>
   );
 };

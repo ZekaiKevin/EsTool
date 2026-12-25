@@ -4,15 +4,16 @@ import { cx } from '../../components/ui';
 const COLS: { id: TenseId; label: string }[] = [
   { id: 'indicative', label: '现在时' },
   { id: 'preterite', label: '简单过去时' },
-  { id: 'imperfect', label: '过去未完成' },
+  { id: 'imperfect', label: '过去未完成时' },
   { id: 'futureImperfect', label: '将来时' },
-  { id: 'subjunctive', label: '虚拟现在时' },
+  { id: 'subjunctive', label: '虚拟式现在时' },
   { id: 'imperative', label: '命令式' },
 ];
 
 /** 把形式里和规则变位不同的那段标黄（词根变音、不规则词干）。 */
 export const MarkedForm = ({ form, regular }: { form: string; regular?: string }) => {
-  const span = regular ? irregularSpan(form, regular) : null;
+  // 两种写法都给的（frito / freído）不标
+  const span = regular && !form.includes('/') ? irregularSpan(form, regular) : null;
   if (!form) return <span className="text-ink-3">—</span>;
   if (!span) return <>{form}</>;
   // irregularSpan 基于去重音后的字符串，长度与原串一致（NFD 去掉的是组合符，á 等是预组合字符）
@@ -64,7 +65,7 @@ export const ConjugationTable = ({ verbObj, highlight }: { verbObj: VerbObj; hig
           <tbody>
             {pronouns.map((p, row) => (
               <tr key={p}>
-                <th scope="row" className={cx('border-t border-surface-2 px-2.5 py-2.5 text-left font-medium whitespace-nowrap', highlight && !['gerund', 'participle'].includes(highlight.typeId) && row === (highlight.typeId === 'imperative' ? highlight.pIndex + 1 : highlight.pIndex) ? 'text-ink' : 'text-ink-3')}>
+                <th scope="row" className={cx('border-t border-surface-2 px-2.5 py-2.5 text-left font-medium whitespace-nowrap', highlight && !['gerund', 'participle'].includes(highlight.typeId) && row === (highlight.typeId === 'imperative' || highlight.typeId === 'imperativeNeg' ? highlight.pIndex + 1 : highlight.pIndex) ? 'text-ink' : 'text-ink-3')}>
                   {p}
                 </th>
                 {cols.map((c) => {

@@ -209,6 +209,12 @@ test('语法偏好：审题模型保留并去掉首尾空格；旧数据没有�
   assert.equal(migrateGrammarPrefs({ scope: 'EEE4', verifyModel: 42 }).verifyModel, '');
 });
 
+test('语法偏好：出题方式重开后还在', () => {
+  assert.deepEqual(migrateGrammarPrefs({ scope: 'EEE4', src: { mode: 'bank', scope: 'all' } }).src, { mode: 'bank', scope: 'all' });
+  assert.deepEqual(migrateGrammarPrefs({ scope: 'EEE4', src: { mode: 'x' } }).src, { mode: 'mix', scope: 'new' });
+  assert.equal(migrateGrammarPrefs({ scope: 'EEE4' }).src, undefined);
+});
+
 test('作答日志带指纹；调度历史按新到旧取；做过的题干留作防抄袭语料', () => {
   const s = new AppStore();
   s.recordAi(item({ id: 'a', skill: 'subj-adv', trigger: 'cuando-fut' }), 'right', 'x', false);

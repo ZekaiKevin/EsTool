@@ -6,11 +6,13 @@
 //   往回走（退出、浏览器后退、再点一次顶栏图标）      → 完全反向
 //   同一页里换题                                   → 只有题卡滑动，输入框不动
 //   同一页里换分页（语法：模拟考试 ⇄ 专项练习）      → 标题和切换按钮不动，只有下面的内容跟着滑块方向左右滑
+//   换深浅色                                       → 整页一次淡过去
+// 时长、曲线和其余控件的动法见 docs/motion.md。
 // 新的切换总会立刻打断还没播完的动画（连点、连按 Enter 不用等）。
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
-export type NavKind = 'lateral' | 'forward' | 'back' | 'card' | 'judge' | 'tab';
+export type NavKind = 'lateral' | 'forward' | 'back' | 'card' | 'judge' | 'tab' | 'theme';
 
 const parse = (): string => {
   const h = location.hash.replace(/^#/, '');
@@ -37,6 +39,8 @@ const direction = (from: string, to: string) => (sectionIndex(to) < sectionIndex
 const distance = (from: string, to: string) => Math.abs(sectionIndex(to) - sectionIndex(from)) || 1;
 
 let current = parse();
+/** 最后一次要去的页面。转场要先拍下旧画面才换页，这中间又点了别处时，得和它比，不能和还没换掉的 current 比 */
+let wanted = current;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -53,7 +57,8 @@ const reducedMotion = () => {
 };
 
 /** 在 View Transition 中同步更新界面；不支持或用户要求减少动态效果时直接切换。 */
-export const withTransition = (update: () => void, kind: NavKind = 'lateral', dir: 1 | -1 = 1, dist = 1) => {
+/** pane：同一页里不止一块会左右滑时，指定滑哪一块（对应 app.css 里的 data-pane） */
+export const withTransition = (update: () => void, kind: NavKind = 'lateral', dir: 1 | -1 = 1, dist = 1, pane = '') => {
   const doc = document as DocWithVT;
   if (active?.skipTransition) {
     try {
@@ -66,10 +71,12 @@ export const withTransition = (update: () => void, kind: NavKind = 'lateral', di
     update();
     return;
   }
-  document.documentElement.dataset.nav = kind;
-  document.documentElement.style.setProperty('--vt-dir', String(dir));
+  const root = document.documentElement;
+  root.dataset.nav = kind;
+  root.dataset.pane = pane;
+  root.style.setProperty('--vt-dir', String(dir));
   // 跨过几个栏目：滚得稍久一点、更模糊一点，像老虎机转过了几格
-  document.documentElement.style.setProperty('--vt-dist', String(Math.max(1, Math.min(6, dist))));
+  root.style.setProperty('--vt-dist', String(Math.max(1, Math.min(6, dist))));
   try {
     const vt = doc.startViewTransition(() => flushSync(update));
     active = vt;
@@ -79,7 +86,10 @@ export const withTransition = (update: () => void, kind: NavKind = 'lateral', di
     vt.finished
       .catch(() => {})
       .finally(() => {
-        if (active === vt) active = null;
+        if (active !== vt) return;
+        active = null;
+        // 换主题时停掉的变色过渡要还回来
+        if (kind === 'theme') delete root.dataset.nav;
       });
   } catch {
     update();
@@ -149,15 +159,16 @@ if (typeof document !== 'undefined') {
  * onCommit：在新页面真正提交的那一刻执行（转场已经拍下旧画面之后）。
  * 比如答完最后一题时清空会话——若提前清，旧画面会先闪一下“练习已结束”，进度条也飞不成结果环。
  */
-export const navigate = (to: string, opts: { replace?: boolean; animate?: boolean; kind?: NavKind; onCommit?: () => void } = {}) => {
-  if (to === current) return;
+export const navigate = (to: string, opts: { replace?: boolean; animate?: boolean; kind?: NavKind; dir?: 1 | -1; keepScroll?: boolean; onCommit?: () => void } = {}) => {
+  if (to === wanted) return;
+  wanted = to;
   const kind = opts.kind || classify(current, to);
-  const dir = direction(current, to);
+  const dir = opts.dir ?? direction(current, to);
   const apply = () => {
     opts.onCommit?.();
     current = to;
     emit();
-    window.scrollTo({ top: 0 });
+    if (!opts.keepScroll) window.scrollTo({ top: 0 });
   };
   try {
     if (opts.replace) history.replaceState({ i: histIndex() }, '', `#${to}`);
@@ -192,7 +203,8 @@ window.addEventListener('popstate', () => {
   const next = parse();
   const kind = pendingKind || classify(current, next);
   pendingKind = null;
-  if (next === current) return;
+  if (next === wanted) return;
+  wanted = next;
   const dir = direction(current, next);
   const dist = distance(current, next);
   withTransition(() => {

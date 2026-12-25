@@ -27,7 +27,11 @@ export interface TransSentence {
   topic: string;
   origin: 'bank' | 'corpus' | 'ai';
   source?: TextSource;
+  /** 课内翻译：课本第几课第几句；from = 参考译文来源（课本 / 老师 / AI 翻的） */
+  course?: { book: string; lesson: number; no: number; from: CourseRefFrom };
 }
+
+export type CourseRefFrom = 'book' | 'teacher' | 'ai';
 
 export interface TransError {
   wrong: string;
@@ -42,6 +46,12 @@ export interface TransGrade {
   /** 在学生译文上最小改动得到的正确译文 */
   corrected: string;
   comment: string;
+  /** 课内翻译：和课本说法不同、但也对的地方 */
+  variants?: { yours: string; book: string }[];
+  /** 课内翻译“自己对照”：自己判的，不是 AI 打的分 */
+  self?: boolean;
+  /** 点了“算我对”：AI 原来给的分 */
+  was?: number;
 }
 
 export interface TransItem {
@@ -58,10 +68,22 @@ export interface TransResult {
   level: TransLevel;
   items: TransItem[];
   avg: number;
+  /** 课内翻译：label = 课次（几本书时带书名）；book / lessons 是 31.9.0 的旧记录 */
+  course?: { label?: string; grade: CourseGrade; book?: string; lessons?: number[] };
 }
+
+export type CourseGrade = 'ai' | 'self';
 
 /** 7 分及以上算过关 */
 export const PASS = 7;
+
+export const passes = (x: Pick<TransItem, 'grade'>) => !!x.grade && x.grade.score >= PASS;
+
+/** 算我对：分数改成过关线，再点一次改回去 */
+export const toggleOverride = (g: TransGrade): TransGrade => {
+  const { was, ...rest } = g;
+  return was == null ? { ...rest, score: PASS, was: g.score } : { ...rest, score: was };
+};
 
 export const avgOf = (items: TransItem[]) => {
   const xs = items.filter((x) => x.grade && !x.flagged).map((x) => x.grade!.score);

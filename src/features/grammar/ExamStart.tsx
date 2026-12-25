@@ -1,5 +1,5 @@
 // 模拟考试 · 选卷：只选专四卷 / 专八卷，卷面结构固定；右侧是往次成绩和开始按钮。
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
@@ -7,26 +7,27 @@ import { validateSettings } from '../../lib/ai/client';
 import { PAPERS, ROMAN, paperTotals, passageSizes, type PaperId } from '../../lib/ai/exam';
 import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
-import { Card, Kbd, Notice, confirmDialog, cx, toast } from '../../components/ui';
-import { IconChevronRight, IconKey } from '../../components/icons';
-import { useEnterToStart } from '../setupParts';
+import { Card, Kbd, confirmDialog, cx, toast, RadioDot } from '../../components/ui';
+import { SmoothHeight } from '../../components/motion';
+import { IconChevronRight } from '../../components/icons';
+import { ConfigNotice, useEnterToStart } from '../setupParts';
 import { MobileStartBar } from '../PartsCard';
-import { AiSettingsForm } from '../settings/AiSettingsForm';
 import { prefsOf } from './GrammarSetup';
 import { clearExam, examHistory, startExam, useExam } from './exam';
 import { Pills } from '../listen/ListenStart';
 import { corpusNow, corpusStore, loadCorpus } from '../../lib/read/corpus';
+import { mayReplace } from '../ResumeStrip';
 
-const ES: Record<PaperId, string> = { 4: 'EEE4 · Gramática y léxico', 8: 'EEE8 · Gramática y léxico' };
+const ES: Record<PaperId, string> = { 4: 'EEE4 · Gramática y léxico', 8: 'EEE8 · Gramática y léxico', final: 'Examen final · Gramática' };
 
-const fmtDate = (t: number) => {
+export const fmtDate = (t: number) => {
   const d = new Date(t);
   return `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')}`;
 };
-const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+export const fmtScore = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** 往次成绩的走势线（从旧到新） */
-const Spark = ({ values, max }: { values: number[]; max: number }) => {
+export const Spark = ({ values, max }: { values: number[]; max: number }) => {
   if (values.length < 2) return null;
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * 256 + 2},${62 - (v / max) * 56}`).join(' ');
   return (
@@ -46,7 +47,6 @@ export const ExamStart = () => {
   const aside = useRef<HTMLElement>(null);
   const history = useDerived(() => examHistory(paper), [paper]);
   const configErr = validateSettings(s.ai);
-  const [showConfig, setShowConfig] = useState(false);
   const setPaper = (p: PaperId) => store.updateSettings({ grammar: { ...g, paper: p } as never });
   useSyncExternalStore(corpusStore.subscribe, corpusStore.version);
   useEffect(() => {
@@ -83,29 +83,24 @@ export const ExamStart = () => {
 
   const ongoing = running && running.paper === paper ? running : null;
   const answered = ongoing ? Object.values(ongoing.answers).filter((v) => v.trim()).length : 0;
+  const needConfig = !ongoing && !!configErr && src.mode !== 'bank';
 
   const start = async () => {
     if (ongoing) return navigate('/grammar/exam');
+    if (needConfig) return;
     if (src.mode === 'bank' && !take) return toast('题库里没有符合条件的题', 'bad');
-    if (configErr && src.mode !== 'bank') {
-      setShowConfig(true);
-      return toast(`AI 未配置：${configErr}`, 'bad');
-    }
-    if (running && Object.values(running.answers).some((v) => v.trim()) && !(await confirmDialog({ title: `放弃未完成的${PAPERS[running.paper].name}？`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('exam'))) return;
     startExam(paper, s.ai, { verify: g.verify, source: useCorpus ? 'corpus' : 'ai', bank: src });
     navigate('/grammar/exam');
   };
   const restart = async () => {
     if (answered && !(await confirmDialog({ title: '重新生成试卷？', body: `已答的 ${answered} 题不会保存。`, confirmText: '重新生成' }))) return;
     clearExam();
-    if (configErr && src.mode !== 'bank') {
-      setShowConfig(true);
-      return toast(`AI 未配置：${configErr}`, 'bad');
-    }
+    if (configErr && src.mode !== 'bank') return;
     startExam(paper, s.ai, { verify: g.verify, source: useCorpus ? 'corpus' : 'ai', bank: src });
     navigate('/grammar/exam');
   };
-  useEnterToStart(() => void start(), true);
+  useEnterToStart(() => void start(), !needConfig);
 
   const max = totals.points ?? totals.count;
   const scoreOf = (x: (typeof history)[number]) => x.exam!.score;
@@ -138,9 +133,7 @@ export const ExamStart = () => {
                       {ES[id]}
                     </span>
                   </span>
-                  <span aria-hidden className={cx('grid size-[22px] place-items-center rounded-full border-2', on ? 'border-hero-ink' : 'border-line-strong')}>
-                    <span className={cx('size-2.5 rounded-full transition-transform duration-(--dur-glide) ease-(--spring-glide)', on ? 'scale-100 bg-hero-ink' : 'scale-0')} />
-                  </span>
+                  <RadioDot on={on} tone="hero" className="grid" />
                 </span>
                 <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
                   <span className="flex items-baseline gap-1">
@@ -159,13 +152,14 @@ export const ExamStart = () => {
           })}
         </div>
 
-        <Card as="section" aria-labelledby="parts-h" className="intro overflow-hidden p-0 [animation-delay:50ms]">
+        <Card as="section" aria-labelledby="parts-h" className="intro overflow-hidden p-0">
           <h2 id="parts-h" className="px-5 pt-4.5 pb-3 text-[15px] font-bold sm:px-6">
             卷面
           </h2>
-          <div key={paper}>
+          <SmoothHeight>
+          <div key={paper} className="animate-rise">
             {spec.sections.map((sec, i) => (
-              <div key={sec.id} className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line px-5 py-4 sm:px-6" style={{ animationDelay: `${i * 50}ms` }}>
+              <div key={sec.id} className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-line px-5 py-4 sm:px-6">
                 <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-[15px] font-black text-ink-2">{ROMAN[i]}</span>
                 <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
                   <span className="text-base font-bold">{sec.name}</span>
@@ -186,6 +180,7 @@ export const ExamStart = () => {
               </div>
             ))}
           </div>
+          </SmoothHeight>
           <div className="flex items-baseline justify-between border-t border-line bg-surface-2/40 px-5 py-3.5 sm:px-6">
             <span className="text-sm text-ink-3">合计</span>
             <span className="tabular font-mono text-sm font-semibold">
@@ -194,7 +189,7 @@ export const ExamStart = () => {
           </div>
         </Card>
 
-        <Card as="section" aria-label="短文来源" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:100ms] sm:px-6">
+        <Card as="section" aria-label="短文来源" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
           <span className="text-[15px] font-bold">短文</span>
           <Pills
             label="短文来源"
@@ -204,28 +199,19 @@ export const ExamStart = () => {
               { value: 'corpus', label: '真实文章' },
             ]}
             onChange={(v) => {
-              if (v === 'corpus' && !corpusN) return toast('语料库为空（设置 → 阅读语料库）', 'bad');
+              if (v === 'corpus' && !corpusN) return toast('还没有导入文章', 'bad');
               store.updateSettings({ grammar: { ...g, passageSource: v } as never });
             }}
           />
-          {useCorpus && <span className="text-[13px] text-ink-3">语料库 {corpusN} 篇</span>}
+          {useCorpus && <span className="text-[13px] text-ink-3">文章 {corpusN} 篇</span>}
         </Card>
 
-        <SourceCard value={src} onChange={(v) => store.updateSettings({ grammar: { ...g, src: v } as never })} line={line} className="[animation-delay:150ms]" />
+        <SourceCard value={src} onChange={(v) => store.updateSettings({ grammar: { ...g, src: v } as never })} line={line}  />
 
-        {showConfig && (
-          <Card className="animate-rise flex flex-col gap-5 p-6 sm:p-7">
-            <div className="flex items-center gap-2.5">
-              <IconKey />
-              <h2 className="text-[17px] font-bold">AI 接口</h2>
-            </div>
-            {configErr && <Notice tone="warn">{configErr}</Notice>}
-            <AiSettingsForm compact />
-          </Card>
-        )}
+        {needConfig && <ConfigNotice error={configErr} />}
       </div>
 
-      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+      <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink max-lg:basis-full lg:sticky lg:top-8">
         <div className="flex flex-col gap-1">
           <span className="text-[13px] text-hero-ink-2">往次成绩</span>
           {best != null ? (
@@ -264,7 +250,12 @@ export const ExamStart = () => {
             ))}
           </ul>
         )}
-        <button type="button" onClick={() => void start()} className="press flex min-h-[54px] cursor-pointer items-center justify-center gap-2.5 rounded-[14px] bg-hero-ink text-base font-bold text-hero hover:opacity-90">
+        <button
+          type="button"
+          disabled={needConfig}
+          onClick={() => void start()}
+          className="press flex min-h-[54px] cursor-pointer items-center justify-center gap-2.5 rounded-[14px] bg-hero-ink text-base font-bold text-hero hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {ongoing ? `继续作答 · 已答 ${answered}` : `开始一套${spec.name}`}
           <Kbd tone="inverse">Enter</Kbd>
         </button>
@@ -274,7 +265,7 @@ export const ExamStart = () => {
           </button>
         )}
       </aside>
-      <MobileStartBar watch={aside} label={ongoing ? `继续作答 · 已答 ${answered}` : `开始一套${spec.name}`} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? '' : `题${totals.points != null ? ` · ${totals.points} 分` : ''}`} />
+      <MobileStartBar watch={aside} label={ongoing ? `继续作答 · 已答 ${answered}` : `开始一套${spec.name}`} onClick={() => void start()} big={ongoing ? undefined : totals.count} sub={ongoing ? spec.name : `题${totals.points != null ? ` · ${totals.points} 分` : ''}`} />
     </div>
   );
 };

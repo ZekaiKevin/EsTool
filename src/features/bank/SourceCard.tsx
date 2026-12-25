@@ -1,6 +1,7 @@
 // 开始页的“出题方式”：AI 出题 / 从题库挑 / 混合；后两种再选范围（没做过 / 做错过 / 全部），旁边一行数量。
 import { useSyncExternalStore } from 'react';
 import { Card, cx } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { Pills } from '../listen/ListenStart';
 import { bank } from '../../lib/bank/store';
 import type { SourceMode, SourcePref, SourceScope } from '../../lib/bank/model';
@@ -35,14 +36,14 @@ export const SourceCard = ({ value, onChange, line, className }: { value: Source
       <span className="w-16 shrink-0 text-[15px] font-bold">出题方式</span>
       <Pills label="出题方式" value={value.mode} options={MODES} onChange={(mode) => onChange({ ...value, mode })} />
     </div>
-    {value.mode !== 'ai' && (
-      <div className="animate-rise flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4.5 sm:px-6">
+    <Reveal open={value.mode !== 'ai'}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line px-5 py-4.5 sm:px-6">
         <span className="w-16 shrink-0 text-[15px] font-bold">范围</span>
         <Pills label="范围" value={value.scope} options={SCOPES} onChange={(scope) => onChange({ ...value, scope })} />
         <span data-testid="source-line" className={cx('text-[13px]', line.bad ? 'font-semibold text-bad' : 'text-ink-3')}>
           {line.text}
         </span>
       </div>
-    )}
+    </Reveal>
   </Card>
 );

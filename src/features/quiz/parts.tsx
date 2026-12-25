@@ -1,15 +1,17 @@
 // 练习页共用部件：专注模式外框、答案输入框（重音死键 / 双击 / 撤销）、逐字母对比、快捷键提示。
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { AccentInput, SPECIAL_CHARS } from '../../lib/spanish/accent';
 import { diffChars } from '../../lib/spanish/text';
 import { store } from '../../lib/db/store';
 import { cx, Kbd, confirmDialog } from '../../components/ui';
+import { useHeaderHeight } from '../common';
 import { IconX, IconSpeaker, IconSpeakerOff } from '../../components/icons';
 import { navigate, withTransition } from '../../app/router';
 import { useSettings } from '../../app/hooks';
 import type { Verdict } from '../../lib/db/types';
 
-export type Seg = Verdict | 'current' | 'todo';
+/** done：答过但还没给对错（选择题做完后判定） */
+export type Seg = Verdict | 'current' | 'todo' | 'done';
 
 const segColor: Record<Seg, string> = {
   right: 'bg-ok',
@@ -18,6 +20,7 @@ const segColor: Record<Seg, string> = {
   wrong: 'bg-bad',
   current: 'bg-accent',
   todo: 'bg-line-strong',
+  done: 'bg-ink-3',
 };
 
 /** ready：已经出好的题数（AI 边生成边做时，还没出来的段显示成待生成的微光） */
@@ -26,7 +29,7 @@ export const QuizProgress = ({ segs, done, total, ready }: { segs: Seg[]; done: 
     {segs.length <= 30 ? (
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(1, segs.length)}, minmax(0, 1fr))` }}>
         {segs.map((s, i) => (
-          <span key={i} className={cx('h-1.5 rounded-full transition-colors duration-500', ready !== undefined && s === 'todo' && i >= ready ? 'shim opacity-60' : segColor[s])} />
+          <span key={i} className={cx('h-1.5 rounded-full transition-colors duration-(--dur-tap)', ready !== undefined && s === 'todo' && i >= ready ? 'shim opacity-60' : segColor[s])} />
         ))}
       </div>
     ) : (
@@ -76,6 +79,7 @@ export const QuizFrame = ({
   children,
   stage,
   wide,
+  keep,
 }: {
   title: string;
   subtitle: string;
@@ -89,29 +93,19 @@ export const QuizFrame = ({
   /** 舞台布局：答题线固定在屏幕约 47% 高度（手机上更靠上，给键盘留位置），题目在线上方，反馈从线下方展开 */
   stage?: boolean;
   wide?: boolean;
+  /** 退出后能接着做 */
+  keep?: boolean;
 }) => {
-  const wrap = useRef<HTMLDivElement>(null);
-  const head = useRef<HTMLElement>(null);
-  // 顶栏在手机上会折成两行：量出实际高度，答题线的位置才算得准
-  useLayoutEffect(() => {
-    const h = head.current;
-    const w = wrap.current;
-    if (!h || !w) return;
-    const set = () => w.style.setProperty('--hdr', `${h.offsetHeight}px`);
-    set();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(set);
-    ro.observe(h);
-    return () => ro.disconnect();
-  }, []);
+  // 答题线的位置按顶栏的实际高度算
+  const { wrap, head } = useHeaderHeight();
   return (
     <div ref={wrap} className="flex min-h-dvh flex-col">
-      <header ref={head} className="sticky top-0 z-20 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 backdrop-blur-md sm:px-8">
+      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-line bg-bg/90 px-4 py-3.5 tiny:gap-y-2 tiny:py-2.5 short:py-2 backdrop-blur-md sm:gap-x-6 sm:px-8">
         <button
           type="button"
           aria-label="退出练习"
           onClick={async () => {
-            if (answered > 0 && !(await confirmDialog({ title: '退出练习？', body: `已答的 ${answered} 题已保存。`, confirmText: '退出' }))) return;
+            if (answered > 0 && !(await confirmDialog({ title: '退出练习？', body: `已答的 ${answered} 题已保存${keep ? '，可稍后继续' : ''}。`, confirmText: '退出' }))) return;
             navigate(exitTo);
           }}
           className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2"
@@ -129,7 +123,7 @@ export const QuizFrame = ({
       {stage ? (
         <main className="mx-auto flex w-full max-w-[1100px] flex-1 flex-col items-center px-4 pb-16 sm:px-8">{children}</main>
       ) : (
-        <main className={cx('mx-auto flex w-full flex-1 flex-col gap-8 px-4 pt-10 pb-12 sm:pt-12', wide ? 'max-w-[1240px] sm:px-8' : 'max-w-[780px]')}>{children}</main>
+        <main className={cx('mx-auto flex w-full flex-1 flex-col gap-8 px-4 pt-10 pb-12 sm:pt-12 tiny:gap-5 tiny:pt-5 short:gap-5 short:pt-4', wide ? 'max-w-[1240px] sm:px-8' : 'max-w-[780px]')}>{children}</main>
       )}
       {hints && (
         <footer className="hidden flex-wrap justify-center gap-x-6 gap-y-2 border-t border-line px-4 py-3.5 text-[13px] text-ink-3 sm:flex">{hints}</footer>
@@ -139,7 +133,15 @@ export const QuizFrame = ({
 };
 
 /** 舞台上半部分：高度算到答题线为止，题目贴着底边（离线 36px） */
-export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9">{children}</div>;
+export const StageTop = ({ children }: { children: ReactNode }) => <div className="stage-top flex w-full flex-col items-center justify-end pb-7 sm:pb-9 low:pt-3 low:pb-5 tiny:pt-4 tiny:pb-5 short:pt-3 short:pb-3">{children}</div>;
+
+/** 判定后的一行：下一题 + 朗读、改判、移出。小笔记本上并成一行，下一题固定在右边 */
+export const JudgedActions = ({ next, children }: { next: ReactNode; children: ReactNode }) => (
+  <div className="flex w-full max-w-[680px] flex-col items-center gap-5 low:flex-row-reverse low:gap-2">
+    {next}
+    <div className="flex flex-wrap justify-center gap-1.5 low:mr-auto">{children}</div>
+  </div>
+);
 
 export const Hint = ({ k, children }: { k: string; children: ReactNode }) => (
   <span className="flex items-center gap-1.5">
@@ -152,108 +154,51 @@ export interface AnswerInputHandle {
   focus: () => void;
 }
 
-export const AnswerInput = forwardRef<
-  AnswerInputHandle,
-  {
-    id: string;
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
-    readOnly?: boolean;
-    placeholder?: string;
-    spanish?: boolean;
-    tone?: 'accent' | 'ok' | 'warn' | 'bad';
-    shake?: boolean;
-    size?: 'lg' | 'md';
-    autoFocusKey?: unknown;
-  }
->(({ id, label, value, onChange, onKeyDown, readOnly, placeholder, spanish = true, tone = 'accent', shake, size = 'lg', autoFocusKey }, ref) => {
-  const input = useRef<HTMLInputElement>(null);
-  const accent = useRef(new AccentInput(() => store.settings.accentDoubleTap));
-  useImperativeHandle(ref, () => ({ focus: () => input.current?.focus({ preventScroll: true }) }));
-  useEffect(() => {
-    const t = setTimeout(() => input.current?.focus({ preventScroll: true }), 80);
-    return () => clearTimeout(t);
-  }, [autoFocusKey]);
+type TextBox = HTMLInputElement | HTMLTextAreaElement;
+const spanishBox = (x: unknown): x is TextBox => (x instanceof HTMLInputElement || x instanceof HTMLTextAreaElement) && x.lang === 'es' && !x.readOnly && x.isConnected;
 
+/** á é í ó ú ü ñ：插到正在写的（或刚才写的）那个西语输入框里。默写、填空、改错、篇章、翻译共用 */
+export const AccentKeys = ({ className, style }: { className?: string; style?: CSSProperties }) => {
+  const last = useRef<TextBox | null>(null);
+  useEffect(() => {
+    const on = () => {
+      if (spanishBox(document.activeElement)) last.current = document.activeElement;
+    };
+    on();
+    document.addEventListener('focusin', on);
+    return () => document.removeEventListener('focusin', on);
+  }, []);
   const insert = (ch: string) => {
-    const el = input.current;
-    if (!el || readOnly) return;
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    const next = value.slice(0, start) + ch + value.slice(end);
-    onChange(next);
+    const el = spanishBox(document.activeElement) ? document.activeElement : last.current;
+    if (!spanishBox(el)) return;
+    const at = el.selectionStart ?? el.value.length;
+    const next = el.value.slice(0, at) + ch + el.value.slice(el.selectionEnd ?? at);
+    // 走一遍原生的输入事件，各个输入框自己的 onChange 照常处理
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, next);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
     requestAnimationFrame(() => {
       el.focus({ preventScroll: true });
-      el.setSelectionRange(start + ch.length, start + ch.length);
+      el.setSelectionRange(at + ch.length, at + ch.length);
     });
   };
-
-  // 作答中：蓝色下划线；答对：灰线上从左到右画出一条绿线；答错 / 只差重音：立即变色 + 摇一下
-  const line = { accent: 'border-accent', ok: 'border-line-strong', warn: 'border-warn', bad: 'border-bad' }[tone];
   return (
-    <div className="flex flex-col gap-3.5">
-      <label htmlFor={id} className="text-[13px] text-ink-3">
-        {label}
-      </label>
-      <div className="relative">
-      <input
-        ref={input}
-        id={id}
-        type="text"
-        lang={spanish ? 'es' : 'zh-CN'}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        enterKeyHint="go"
-        readOnly={readOnly}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(spanish ? accent.current.transform(e.target.value) : e.target.value)}
-        onKeyDown={(e) => {
-          if (spanish && !readOnly) {
-            const restored = accent.current.keyDown(e.key, e.ctrlKey || e.metaKey || e.altKey, value);
-            if (restored !== null) {
-              e.preventDefault();
-              onChange(restored);
-              return;
-            }
-          }
-          onKeyDown?.(e);
-        }}
-        className={cx(
-          'w-full border-0 border-b-2 bg-transparent px-1 py-3 font-semibold tracking-[-0.01em] text-ink outline-none transition-colors duration-300',
-          spanish ? 'font-display' : 'font-sans',
-          size === 'lg' ? 'text-[32px] sm:text-[40px]' : 'text-2xl',
-          line,
-          shake && 'animate-shake',
-        )}
-      />
-      {tone === 'ok' && <span aria-hidden className="draw absolute inset-x-0 bottom-0 h-0.5 bg-ok" />}
-      </div>
-      {spanish && (
-        <div role="group" aria-label="插入西语字母" className="flex flex-wrap gap-1.5">
-          {SPECIAL_CHARS.map((ch) => (
-            <button
-              key={ch}
-              type="button"
-              tabIndex={-1}
-              disabled={readOnly}
-              aria-label={`插入 ${ch}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insert(ch)}
-              className="press h-11 min-w-11 cursor-pointer rounded-[10px] border border-line bg-surface font-display text-lg font-semibold text-ink hover:border-ink-3 disabled:opacity-40"
-            >
-              {ch}
-            </button>
-          ))}
-        </div>
-      )}
+    <div role="group" aria-label="插入西语字母" style={style} className={cx('flex flex-wrap items-center gap-1.5', className)}>
+      {SPECIAL_CHARS.map((ch) => (
+        <button
+          key={ch}
+          type="button"
+          tabIndex={-1}
+          aria-label={`插入 ${ch}`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => insert(ch)}
+          className="press size-10 cursor-pointer rounded-[10px] border border-line bg-surface font-display text-[17px] font-semibold text-ink-2 hover:border-ink-3 hover:text-ink"
+        >
+          {ch}
+        </button>
+      ))}
     </div>
   );
-});
+};
 
 /**
  * 判定转场：答题线上的字原地变化。
@@ -293,8 +238,12 @@ export const AnswerLine = forwardRef<
     user: string;
     label2: ReactNode;
     note?: ReactNode;
+    /** 作答中的提示（写了近义词） */
+    tip?: ReactNode;
+    /** 不会：直接看答案，按答错记 */
+    onGiveUp?: () => void;
   }
->(({ id, label, vtKey, spanish, value, onChange, onKeyDown, onSubmit, mode, verdict, correct, user, label2, note }, ref) => {
+>(({ id, label, vtKey, spanish, value, onChange, onKeyDown, onSubmit, mode, verdict, correct, user, label2, note, tip, onGiveUp }, ref) => {
   const input = useRef<HTMLInputElement>(null);
   const accent = useRef(new AccentInput(() => store.settings.accentDoubleTap));
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus({ preventScroll: true }) }));
@@ -304,18 +253,6 @@ export const AnswerLine = forwardRef<
     return () => clearTimeout(t);
   }, [vtKey]);
 
-  const insert = (ch: string) => {
-    const el = input.current;
-    if (!el || !asking) return;
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    onChange(value.slice(0, start) + ch + value.slice(end));
-    requestAnimationFrame(() => {
-      el.focus({ preventScroll: true });
-      el.setSelectionRange(start + ch.length, start + ch.length);
-    });
-  };
-
   const swap = mode === 'wrong' || (!spanish && mode === 'accent');
   const ok = verdict === 'right' || verdict === 'override';
   const tone = asking ? 'bg-accent' : ok ? 'bg-ok' : verdict === 'accent' ? 'bg-warn' : 'bg-bad';
@@ -323,12 +260,12 @@ export const AnswerLine = forwardRef<
   const typedName = `typed-${vtKey}`;
   const answerName = `answer-${vtKey}`;
   // 中文释义可能很长：按长度收字号，尽量一行放下
-  const cnSize = (t: string) => (t.length <= 6 ? 'text-[clamp(34px,8vw,56px)]' : t.length <= 11 ? 'text-[clamp(28px,6vw,40px)]' : 'text-[clamp(22px,4.5vw,30px)]');
-  const face = (t: string) => (spanish ? 'font-display text-[clamp(34px,8vw,56px)] font-semibold tracking-[-0.02em]' : cx('font-sans font-bold', cnSize(t)));
+  const cnSize = (t: string) => (t.length <= 6 ? 'text-[clamp(34px,8vw,56px)] short:text-[34px]' : t.length <= 11 ? 'text-[clamp(28px,6vw,40px)]' : 'text-[clamp(22px,4.5vw,30px)]');
+  const face = (t: string) => (spanish ? 'font-display text-[clamp(34px,8vw,56px)] short:text-[34px] font-semibold tracking-[-0.02em]' : cx('font-sans font-bold', cnSize(t)));
 
   return (
     <div className="flex w-full max-w-[680px] flex-col items-center">
-      <label htmlFor={id} className="relative flex min-h-[84px] w-full cursor-text items-center justify-center">
+      <label htmlFor={id} className="relative flex min-h-[84px] w-full cursor-text items-center justify-center short:min-h-[60px]">
         <input
           ref={input}
           id={id}
@@ -364,12 +301,12 @@ export const AnswerLine = forwardRef<
         {!asking &&
           (swap ? (
             <span lang={spanish ? 'es' : 'zh-CN'} style={{ viewTransitionName: answerName, viewTransitionClass: 'answer' } as CSSProperties} className={cx('max-w-full text-center leading-tight text-balance', face(correct))}>
-              {spanish ? <DiffWord correct={correct} user={user} mode="wrong" delay={0.55} bare /> : correct}
+              {spanish ? <DiffWord correct={correct} user={user} mode={ok ? 'right' : 'wrong'} delay={0.55} bare /> : correct}
             </span>
           ) : (
             <span className="relative inline-flex max-w-full">
               <span lang={spanish ? 'es' : 'zh-CN'} style={{ viewTransitionName: typedName, viewTransitionClass: 'typed' } as CSSProperties} className={cx('max-w-full text-center leading-tight text-balance', face(user), ok && 'text-ok')}>
-                {spanish && mode === 'accent' ? <DiffWord correct={correct} user={user} mode="accent" bare /> : user}
+                {spanish && mode === 'accent' && !ok ? <DiffWord correct={correct} user={user} mode="accent" bare /> : user}
               </span>
               {/* 答对：词尾画出一个对勾（挂在字的右边，不挤动字的位置） */}
               {verdict === 'right' && (
@@ -383,35 +320,22 @@ export const AnswerLine = forwardRef<
       <span aria-hidden className="relative block h-0.5 w-full rounded-full bg-line-strong">
         {/* 答对：线下泛起一层柔和的绿光，随后散去 */}
         {verdict === 'right' && <span className="ok-glow pointer-events-none absolute inset-x-[8%] -top-3 h-6 rounded-full bg-ok/35 blur-xl" />}
-        <span key={asking ? 'ask' : 'judged'} className={cx('absolute inset-0 rounded-full transition-colors duration-300', tone, !asking && 'draw-c')} />
+        <span key={asking ? 'ask' : 'judged'} className={cx('absolute inset-0 rounded-full transition-colors duration-(--dur-tap)', tone, !asking && 'draw-c')} />
       </span>
 
       <section aria-live="polite" className="flex min-h-11 w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-4 text-sm">
         {asking ? (
-          spanish && (
-            <div role="group" aria-label="插入西语字母" className="flex flex-wrap items-center justify-center gap-1.5">
-              {SPECIAL_CHARS.map((ch) => (
-                <button
-                  key={ch}
-                  type="button"
-                  tabIndex={-1}
-                  aria-label={`插入 ${ch}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insert(ch)}
-                  className="press size-10 cursor-pointer rounded-[10px] border border-line bg-surface font-display text-[17px] font-semibold text-ink-2 hover:border-ink-3 hover:text-ink"
-                >
-                  {ch}
-                </button>
-              ))}
-            </div>
-          )
-        ) : (
           <>
+          {tip && <span className="fade-up w-full text-center font-semibold text-warn">{tip}</span>}
+          {spanish && <AccentKeys style={{ viewTransitionName: 'keys' }} className="justify-center" />}
+          </>
+        ) : (
+          <div style={{ viewTransitionName: 'vd' }} className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <span className={cx('fade-up flex items-center gap-1.5 rounded-full px-3 py-1 font-bold', fg, ok ? 'bg-ok-soft' : verdict === 'accent' ? 'bg-warn-soft' : 'bg-bad-soft')}>
               <span aria-hidden className="text-[13px]">{ok ? '✓' : verdict === 'accent' ? '!' : '×'}</span>
               {label2}
             </span>
-            {swap && (
+            {swap && user && (
               <span className="flex items-baseline gap-2">
                 <span className="text-ink-3">你写的</span>
                 <span
@@ -424,13 +348,27 @@ export const AnswerLine = forwardRef<
               </span>
             )}
             {note && <span className="fade-up text-ink-3">{note}</span>}
-          </>
+          </div>
         )}
       </section>
       {asking && (
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onSubmit} disabled={!value.trim()} className="press mt-1 min-h-9 cursor-pointer rounded-lg px-3 font-mono text-xs text-ink-3 hover:text-ink disabled:cursor-default disabled:opacity-0">
-          Enter 提交
-        </button>
+        <div style={{ viewTransitionName: 'ask' }} className="mt-1 flex min-h-10 items-center justify-center gap-1">
+          {/* 没写时留着位置、变灰：开始打字时“不会”不会被挤走 */}
+          <button
+            type="button"
+            disabled={!value.trim()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onSubmit}
+            className="press flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-[13px] text-ink-3 enabled:hover:bg-surface-2 enabled:hover:text-ink disabled:cursor-default disabled:opacity-45"
+          >
+            提交 <Kbd>Enter</Kbd>
+          </button>
+          {onGiveUp && (
+            <button type="button" onClick={onGiveUp} className="press min-h-10 cursor-pointer rounded-lg px-3 text-[13px] text-ink-3 hover:bg-surface-2 hover:text-ink">
+              不会
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -501,20 +439,40 @@ export const verdictStyle = (v: Verdict) =>
     wrong: { bg: 'bg-bad-soft', fg: 'text-bad', line: 'border-bad-line', icon: '×', tone: 'bad' as const },
   })[v];
 
-export const VerdictBadge = ({ v, children }: { v: Verdict; children: ReactNode }) => {
-  const s = verdictStyle(v);
-  return (
-    <span className={cx('flex items-center gap-2 text-[15px] font-bold', s.fg)}>
-      <span aria-hidden className={cx('grid size-[22px] place-items-center rounded-full text-[13px] text-surface', s.tone === 'ok' ? 'bg-ok' : s.tone === 'warn' ? 'bg-warn' : 'bg-bad')}>
-        {s.icon}
-      </span>
-      {children}
-    </span>
-  );
+/** 答错后留一小会儿看答案：这期间连按 Enter、连点按钮不算“下一题” */
+export const useLookPause = () => {
+  const until = useRef(0);
+  return useRef({
+    start: (v: Verdict) => void (until.current = v === 'right' ? 0 : Date.now() + 400),
+    over: () => Date.now() >= until.current,
+  }).current;
 };
 
-/** 练习页的全局快捷键：焦点不在输入框 / 按钮上时，Enter / Tab / Delete 仍然有效。 */
-export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; del?: () => void }) => {
+/**
+ * 选项上的键盘操作：方向键在选项间移动；Enter 提交已选中的，焦点在别的选项上时先选中它。
+ * instant：点了就判的（选中 = 作答），方向键只移动焦点，Enter 交给按钮自己
+ */
+export const optionKeys = (e: KeyboardEvent<HTMLButtonElement>, o: { instant: boolean; selected: boolean; pick: () => void; confirm: () => void }) => {
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (step) {
+    e.preventDefault();
+    const all = [...e.currentTarget.parentElement!.querySelectorAll('button')];
+    const to = all[(all.indexOf(e.currentTarget) + step + all.length) % all.length];
+    to.focus();
+    if (!o.instant) to.click();
+  } else if (e.key === 'Enter' && !o.instant) {
+    e.preventDefault();
+    if (!e.repeat) (o.selected ? o.confirm : o.pick)();
+  }
+};
+/** 焦点已经在选项上时，按数字键选了哪个，焦点跟到哪个 */
+export const followFocus = (i: number) => document.activeElement?.closest('[aria-label="选项"]')?.querySelectorAll('button')[i]?.focus();
+
+/** “算我对”：Ctrl / ⌘ + Enter */
+export const isOverrideKey = (e: { key: string; ctrlKey: boolean; metaKey: boolean }) => e.key === 'Enter' && (e.ctrlKey || e.metaKey);
+
+/** 练习页的全局快捷键：焦点不在输入框 / 按钮上时，Enter / Ctrl + Enter / Delete 仍然有效。 */
+export const useQuizKeys = (handlers: { enter?: () => void; override?: () => void; del?: () => void; digit?: (n: number) => void }) => {
   const ref = useRef(handlers);
   ref.current = handlers;
   useEffect(() => {
@@ -522,18 +480,25 @@ export const useQuizKeys = (handlers: { enter?: () => void; tab?: () => void; de
       if (e.isComposing || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       const tag = t?.tagName;
+      // 按住不放：不当成一次次地按（焦点在“下一题”上时会一路跳过去）
+      if (e.key === 'Enter' && e.repeat && tag !== 'TEXTAREA') return e.preventDefault();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
-      if ((tag === 'BUTTON' || tag === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
       if (document.querySelector('dialog[open]')) return;
+      if (isOverrideKey(e) && ref.current.override) {
+        e.preventDefault();
+        ref.current.override();
+        return;
+      }
+      if ((tag === 'BUTTON' || tag === 'A') && (e.key === 'Enter' || e.key === ' ')) return;
       if (e.key === 'Enter' && ref.current.enter) {
         e.preventDefault();
         ref.current.enter();
-      } else if (e.key === 'Tab' && ref.current.tab) {
-        e.preventDefault();
-        ref.current.tab();
       } else if (e.key === 'Delete' && ref.current.del) {
         e.preventDefault();
         ref.current.del();
+      } else if (/^[1-9]$/.test(e.key) && ref.current.digit && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        ref.current.digit(Number(e.key));
+        followFocus(Number(e.key) - 1);
       }
     };
     window.addEventListener('keydown', onKey);

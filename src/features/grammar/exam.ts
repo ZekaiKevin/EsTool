@@ -2,9 +2,9 @@
 //   单项选择：和专项练习同一套单题流水线（engine.ts）；出题方式不是“AI 出题”时先从题库挑
 //   短文：每篇一次请求；开启审题时整篇盲做一遍，有空没通过就整篇重出（最多 3 次）；
 //         3 次都有分歧时用分歧最少的一篇，分歧的空两种答案都给分（disputed）
-// 一次只有一套卷子；离开作答页不会丢，回到“模拟考试”可以继续。
+// 一次只有一套卷子；存在 IndexedDB 里（runs 表，键 exam），离开作答页或刷新都不会丢，回到“模拟考试”可以继续。
 import { useSyncExternalStore } from 'react';
-import { explainAiError, streamChat } from '../../lib/ai/client';
+import { explainAiError, isFinalError, streamChat } from '../../lib/ai/client';
 import { JsonObjectStream, splitThinking } from '../../lib/ai/questions';
 import { passageSlots, planSlots } from '../../lib/ai/scheduler';
 import { normalizePassage, restoresOriginal } from '../../lib/ai/item';
@@ -18,9 +18,11 @@ import { skillName } from '../../lib/ai/skills';
 import { store } from '../../lib/db/store';
 import type { AiSettings, Session } from '../../lib/db/types';
 import { newId } from '../../app/session';
+import { idbGet, runSaver } from '../../lib/listen/storage';
 import { bank } from '../../lib/bank/store';
-import { DEFAULT_SOURCE, bankId, byPriority, type SourcePref } from '../../lib/bank/model';
+import { DEFAULT_SOURCE, bankId, ranked, setLabel, type FinalGrammarEntry, type SourcePref } from '../../lib/bank/model';
 import { shuffle } from '../../lib/spanish/text';
+import { finalGrammarItems } from '../../lib/ai/finalExam';
 import { GEN_TEMPERATURE, VERIFY_TEMPERATURE, cloneCorpus, generateSlots, verifySettingsOf } from './engine';
 
 export interface ExamSection {
@@ -48,15 +50,20 @@ export interface ExamRun {
   brainstorm: boolean;
   /** 从题库页挑的短文 */
   fromBank?: boolean;
+  /** 期末卷：题库条目 id 和第几套 */
+  entryId?: string;
+  set?: number;
 }
 
 let exam: ExamRun | null = null;
 let controller: AbortController | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
+const saver = runSaver('exam', () => exam);
 const emit = () => {
   version++;
   listeners.forEach((l) => l());
+  saver.touch();
 };
 
 export const useExam = () => {
@@ -97,6 +104,19 @@ const overallStatus = (sections: ExamSection[]): ExamRun['status'] => {
   return 'ready';
 };
 
+/** 启动时调用一次：读回没做完的卷子。当时还在出题的部分，出好多少算多少 */
+export const loadExam = async () => {
+  const saved = await idbGet<ExamRun>('runs', 'exam');
+  if (exam || !saved?.sections?.length || !saved.answers) return;
+  const sections = saved.sections.map((s): ExamSection => {
+    if (s.status !== 'generating') return s;
+    const [n, all] = s.spec.kind === 'items' ? [s.items.length, s.spec.count] : [s.passages.filter(Boolean).length, s.passages.length];
+    return { ...s, pending: 0, status: n >= all ? 'done' : n ? 'partial' : 'error', note: n >= all ? '' : '生成中断' };
+  });
+  if (sections.every((s) => s.status === 'error')) return;
+  exam = { ...saved, sections, status: overallStatus(sections) };
+};
+
 /** 从模型输出里找出那篇短文的 JSON（可能带思考过程、代码块） */
 const passageObject = (text: string): unknown => {
   const { answer } = splitThinking(text);
@@ -105,7 +125,7 @@ const passageObject = (text: string): unknown => {
   return hits.length ? hits[hits.length - 1] : null;
 };
 
-export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: boolean; verifyModel?: string; source?: 'ai' | 'corpus'; bank?: SourcePref }): ExamRun => {
+export const startExam = (paper: 4 | 8, settings: AiSettings, opts: { verify: boolean; verifyModel?: string; source?: 'ai' | 'corpus'; bank?: SourcePref }): ExamRun => {
   cancelExam();
   const spec = PAPERS[paper];
   const level = spec.level;
@@ -162,6 +182,8 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
     if (!open.length) return patchSection(si, fromBank.length >= sec.count ? { status: 'done' } : { status: fromBank.length ? 'partial' : 'error', note: `题库只有 ${fromBank.length} 题` });
     const corpus = cloneCorpus();
     fromBank.forEach((it) => corpus.addItem(it));
+    let unverified = '';
+    const noteOf = (s: string) => [s, unverified && `未复核：${unverified}`].filter(Boolean).join('；');
     try {
       await generateSlots(
         {
@@ -183,18 +205,19 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
           onVerified: (item) => patchSection(si, (s) => ({ items: item ? [...s.items, item].slice(0, sec.count) : s.items, pending: Math.max(0, s.pending - 1) })),
           onReject: reject,
           onNote: (note) => patchSection(si, { note }),
+          onVerifierDown: (why) => (unverified = why),
         },
       );
       const got = exam && alive() ? exam.sections[si].items.length : 0;
       patchSection(si, {
         status: got >= sec.count ? 'done' : got ? 'partial' : 'error',
         pending: 0,
-        note: got >= sec.count ? '' : got ? `只生成了 ${got} 题` : 'AI 没有返回可用的题目',
+        note: noteOf(got >= sec.count ? '' : got ? `只生成了 ${got} 题` : 'AI 没有返回可用的题目'),
       });
     } catch (e) {
       if (!alive()) return;
       const got = exam!.sections[si].items.length;
-      patchSection(si, { status: got ? 'partial' : 'error', pending: 0, note: got ? `只生成了 ${got} 题` : explainAiError(e) });
+      patchSection(si, { status: got ? 'partial' : 'error', pending: 0, note: got ? noteOf(`只生成了 ${got} 题`) : explainAiError(e) });
     }
   };
 
@@ -220,10 +243,7 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
         return { passages, status: passages.every(Boolean) ? 'done' : s.status, note: passages.every(Boolean) ? '' : s.note };
       });
     if (src.mode !== 'ai') {
-      const hit = bank
-        .passagePool({ paper, section: sec.id, size, corpus: opts.source === 'corpus' }, src.scope)
-        .filter((e) => !takenPassages.has(e.id))
-        .sort(byPriority)[0];
+      const hit = ranked(bank.passagePool({ paper, section: sec.id, size, corpus: opts.source === 'corpus' }, src.scope).filter((e) => !takenPassages.has(e.id)))[0];
       if (hit) {
         takenPassages.add(hit.id);
         corpus.add(hit.passage.text, hit.passage.gaps.flatMap((g) => [g.answer, ...g.alts, ...(g.options || [])]));
@@ -235,7 +255,7 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
     let best: { p: Passage; failed: number[]; alt: Record<number, string>; notes: Record<number, string> } | null = null;
     const orig = opts.source === 'corpus' ? await pickOriginal(sec) : null;
     if (!alive()) return;
-    if (opts.source === 'corpus' && !orig) patchSection(si, { note: '语料库中没有合适的文章，已改用 AI 生成' });
+    if (opts.source === 'corpus' && !orig) patchSection(si, { note: '没有合适的文章，已改用 AI 生成' });
     let lastErr: unknown = null;
     let plan = passageSlots(sec.pool || {}, level, size, sec.format, history);
     /** 正在返修的那篇，以及要改的空 */
@@ -364,6 +384,7 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
         return parsePassageVerify(vt, p);
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return 'aborted';
+        if (isFinalError(e)) break;
       }
     }
     return 'error';
@@ -388,6 +409,40 @@ export const startExam = (paper: PaperId, settings: AiSettings, opts: { verify: 
   });
   return exam;
 };
+
+/** 题库里的期末语法（按套号） */
+export const finalGrammarEntries = () => bank.list('fgram').sort((a, b) => a.set - b.set);
+
+/** 期末卷：题目从题库来（导入的期末语法），开卷即可作答；条目不在了返回 null */
+export const startFinal = (entryId: string): ExamRun | null => {
+  const e = bank.get(entryId) as FinalGrammarEntry | undefined;
+  if (e?.kind !== 'fgram') return null;
+  cancelExam();
+  const items = finalGrammarItems(e.content);
+  exam = {
+    id: newId(),
+    paper: 'final',
+    entryId: e.id,
+    set: e.set,
+    title: `${e.set >= 1900 ? e.course || '真题' : '期末模拟'} · ${setLabel(e.set)}`,
+    sections: PAPERS.final.sections.flatMap((sec) => {
+      const list = sec.id === 'prep' ? items.prep : items.mix;
+      return list.length ? [{ spec: { ...sec, count: list.length }, items: list, passages: [], status: 'done' as const, pending: 0, note: '' }] : [];
+    }),
+    status: 'ready',
+    error: '',
+    answers: {},
+    startedAt: Date.now(),
+    rejected: {},
+    brainstorm: false,
+  };
+  emit();
+  return exam;
+};
+
+/** 同一种卷子再开一套：期末卷重开同一套，其余重新出题 */
+export const restartExam = (run: { paper: PaperId; entryId?: string }, settings: AiSettings, opts: Parameters<typeof startExam>[2]) =>
+  run.paper === 'final' ? startFinal(run.entryId || '') : startExam(run.paper, settings, opts);
 
 /** 题库页挑的短文：只出这几篇所在的部分，不调 AI */
 export const startExamFromPassages = (paper: PaperId, list: { section: string; passage: Passage }[]): ExamRun | null => {
@@ -428,6 +483,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
   cancelExam();
   const content = contentOf(exam);
   const result = gradeExam(content, exam.answers);
+  if (exam.entryId) Object.assign(result, { entryId: exam.entryId, set: exam.set });
   const { ready } = numberQuestions(content);
   const byKey = new Map(ready.map((q) => [q.key, q]));
   const now = Date.now();
@@ -447,6 +503,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
     } else bank.record(bankId.grammar(item.id), { t: now, right: ok, total: 1, input: q.user, run: exam.id });
   }
   for (const [p, acc] of perPassage) bank.record(bankId.passage(p.id), { t: now, ...acc, run: exam.id });
+  if (exam.entryId) bank.record(exam.entryId, { t: now, right: result.right, total: result.total, run: exam.id });
   for (const sec of content.sections) for (const p of sec.passages) if (p) store.rememberAiText(p.text);
   const spec = PAPERS[exam.paper];
   const rec: Session = {
@@ -461,7 +518,7 @@ export const submitExam = (): { id: string; result: ExamResult } | null => {
     durationMs: Date.now() - exam.startedAt,
     bestStreak: 0,
     items: result.qs.map((q) => ({ prompt: q.prompt, answer: q.answer, user: q.user, verdict: q.verdict, tag: skillName(q.skill), note: q.why })),
-    compareKey: exam.fromBank ? 'exam:bank' : `exam:${spec.id}`,
+    compareKey: exam.fromBank ? 'exam:bank' : exam.entryId ? `exam:final:${exam.entryId}` : `exam:${spec.id}`,
     exam: exam.fromBank ? { ...result, bank: true } : result,
     brainstorm: exam.brainstorm,
   };

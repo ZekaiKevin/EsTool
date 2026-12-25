@@ -1,23 +1,23 @@
 // 句子翻译 · 开始：方向、难度、考点、句数；右侧往次平均分、重练没过关的句子、开始按钮。
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 import { navigate } from '../../app/router';
 import { useDerived, useSettings } from '../../app/hooks';
 import { store } from '../../lib/db/store';
-import { Button, Card, Kbd, Notice, confirmDialog } from '../../components/ui';
+import { Card, Kbd } from '../../components/ui';
 import { IconChevronRight } from '../../components/icons';
-import { PageHeader } from '../common';
-import { CheckChip, useEnterToStart } from '../setupParts';
+import { ConfigNotice, CheckChip, useEnterToStart } from '../setupParts';
 import { Pills } from '../listen/ListenStart';
 import { Spark } from '../read/ReadStart';
 import { MobileStartBar } from '../PartsCard';
 import { TOPICS, type TransLevel } from '../../lib/translate/model';
-import { bankStats, bankStore, loadBank } from '../../lib/translate/bank';
+import { loadBank } from '../../lib/translate/bank';
 import { loadCorpus } from '../../lib/read/corpus';
 import { discardTrans, loadTrans, pickTransFromBank, redoPool, startTranslate, syncImportedSentences, transConfigError, transSessions, useTrans } from './run';
 import { sourceOf } from '../../lib/bank/model';
 import type { TransDir } from '../../lib/translate/model';
-import { bank as qbank } from '../../lib/bank/store';
+import { bank } from '../../lib/bank/store';
 import { SourceCard, sourceLine, useBank } from '../bank/SourceCard';
+import { mayReplace } from '../ResumeStrip';
 
 const fmtDate = (t: number) => {
   const d = new Date(t);
@@ -26,9 +26,10 @@ const fmtDate = (t: number) => {
 
 export const TranslateStart = () => {
   const p = useSettings().translate;
-  const running = useTrans();
+  const active = useTrans();
+  // 另一个分页的练习不在这里“继续”，开始新的时一样要确认
+  const running = !!active && !active.course ? active : null;
   const aside = useRef<HTMLElement>(null);
-  useSyncExternalStore(bankStore.subscribe, bankStore.version);
   useEffect(() => {
     void loadTrans();
     void loadBank().then(syncImportedSentences);
@@ -38,12 +39,13 @@ export const TranslateStart = () => {
   const set = (patch: Partial<typeof p>) => store.updateSettings({ translate: patch });
   const history = useDerived(() => transSessions(), []);
   const redo = useDerived(() => redoPool(), []);
-  const bank = bankStats();
+  const inBank = bank.list('trans');
+  const undone = inBank.filter((e) => !e.attempts.length).length;
   const configErr = transConfigError();
   const src = sourceOf(p.src);
   const take = pickTransFromBank(p, src).length;
   const dirs: TransDir[] = p.dir === 'mix' ? ['zh-es', 'es-zh'] : [p.dir];
-  const pool = src.mode === 'ai' ? 0 : dirs.reduce((k, d) => k + qbank.transPool({ dir: d, level: p.level, topics: p.topics }, src.scope).length, 0);
+  const pool = src.mode === 'ai' ? 0 : dirs.reduce((k, d) => k + bank.transPool({ dir: d, level: p.level, topics: p.topics }, src.scope).length, 0);
   const line = sourceLine(src.mode, pool, take, p.count);
   const n = src.mode === 'bank' ? take : p.count;
   const empty = src.mode === 'bank' && !take;
@@ -51,7 +53,7 @@ export const TranslateStart = () => {
 
   const go = async (useRedo: boolean) => {
     if (configErr || (!useRedo && empty)) return;
-    if (running && doneN && !(await confirmDialog({ title: '放弃这组练习？', body: `已做的 ${doneN} 题不会保存。`, confirmText: '放弃' }))) return;
+    if (!(await mayReplace('trans'))) return;
     await discardTrans();
     startTranslate(p, useRedo ? redo : undefined);
     navigate('/translate/quiz');
@@ -61,7 +63,6 @@ export const TranslateStart = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="翻译" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
           <Card as="section" aria-label="方向" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
@@ -78,7 +79,7 @@ export const TranslateStart = () => {
             />
           </Card>
 
-          <Card as="section" aria-label="难度和题量" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 [animation-delay:40ms] sm:px-6">
+          <Card as="section" aria-label="难度和题量" className="intro flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4.5 sm:px-6">
             <span className="w-16 shrink-0 text-[15px] font-bold">难度</span>
             <Pills
               label="难度"
@@ -89,8 +90,8 @@ export const TranslateStart = () => {
                 { value: '8', label: '专八' },
               ]}
             />
-            <span className="ml-auto flex items-center gap-3">
-              <span className="text-[15px] font-bold">题量</span>
+            <span className="flex items-center gap-x-5 max-sm:basis-full sm:ml-auto sm:gap-3">
+              <span className="shrink-0 text-[15px] font-bold max-sm:w-16">题量</span>
               <Pills
                 label="题量"
                 value={String(p.count) as '5' | '10' | '15'}
@@ -104,7 +105,7 @@ export const TranslateStart = () => {
             </span>
           </Card>
 
-          <Card as="section" aria-labelledby="topics-h" className="intro flex flex-col gap-3.5 px-5 py-4.5 [animation-delay:80ms] sm:px-6">
+          <Card as="section" aria-labelledby="topics-h" className="intro flex flex-col gap-3.5 px-5 py-4.5 sm:px-6">
             <div className="flex items-baseline justify-between gap-3">
               <h2 id="topics-h" className="text-[15px] font-bold">
                 考点
@@ -120,16 +121,14 @@ export const TranslateStart = () => {
             </div>
           </Card>
 
-          <SourceCard value={src} onChange={(v) => set({ src: v })} line={line} className="[animation-delay:120ms]" />
+          <SourceCard value={src} onChange={(v) => set({ src: v })} line={line}  />
 
           {configErr && !running && (
-            <Notice tone="warn" action={<Button size="sm" variant="secondary" onClick={() => navigate('/settings')}>去设置</Button>}>
-              {configErr}
-            </Notice>
+            <ConfigNotice error={configErr} />
           )}
         </div>
 
-        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink [animation-delay:60ms] lg:sticky lg:top-8">
+        <aside ref={aside} className="intro flex min-w-0 flex-[1_1_300px] flex-col gap-5 rounded-[22px] bg-hero p-6 text-hero-ink lg:sticky lg:top-8">
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-hero-ink-2">最近平均</span>
             {history.length ? (
@@ -165,10 +164,10 @@ export const TranslateStart = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/library')}
             className="press flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hero-track px-3.5 text-left text-[13px] text-hero-ink-2 hover:text-hero-ink"
           >
-            <span className="flex-1">{bank?.total ? `翻译题库 ${bank.total} 句 · 未做 ${bank.unused} 句` : '未导入翻译题库'}</span>
+            <span className="flex-1">{inBank.length ? `题库 ${inBank.length} 句 · 未做 ${undone} 句` : '未导入翻译题库'}</span>
             <IconChevronRight size={15} />
           </button>
           {redo.length > 0 && !running && (
@@ -192,7 +191,7 @@ export const TranslateStart = () => {
           )}
         </aside>
       </div>
-      <MobileStartBar watch={aside} label={running ? `继续 · 已做 ${doneN} 题` : empty ? '题库里没有' : `开始 ${n} 题`} disabled={(!!configErr || empty) && !running} onClick={start} big={running ? undefined : n} sub={running ? '' : `题 · ${p.level === 8 ? '专八' : '专四'}`} />
+      <MobileStartBar watch={aside} label={running ? `继续 · 已做 ${doneN} 题` : empty ? '题库里没有' : `开始 ${n} 题`} disabled={(!!configErr || empty) && !running} onClick={start} big={running ? undefined : n} sub={running ? '未完成' : `题 · ${p.level === 8 ? '专八' : '专四'}`} />
     </div>
   );
 };

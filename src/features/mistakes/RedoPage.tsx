@@ -8,6 +8,7 @@ import { KEYS, LETTERS, QTYPE_LABEL, plainBody } from '../../lib/read/model';
 import { plainText } from '../../lib/listen/model';
 import { choiceLabel } from '../../lib/listen/parse';
 import { Button, cx } from '../../components/ui';
+import { Reveal } from '../../components/motion';
 import { IconSpeaker } from '../../components/icons';
 import { QuizFrame, QuizProgress, useQuizKeys, type Seg } from '../quiz/parts';
 import { Para, SourceLine, TextCard, paragraphs, textLabel } from '../read/parts';
@@ -153,8 +154,8 @@ const ListenPanel = ({ x, done }: { x: SavedListen; done: boolean }) => {
           </button>
         )}
       </div>
-      {show && (
-        <div lang="es" className="animate-rise flex flex-col gap-2 border-t border-line pt-4 font-display text-[16.5px] leading-relaxed">
+      <Reveal open={show}>
+        <div lang="es" className="flex flex-col gap-2 border-t border-line pt-4 font-display text-[16.5px] leading-relaxed">
           {x.segment.turns.map((t, k) => {
             const line = plainText(t.text);
             const at = done && ev ? line.toLowerCase().indexOf(ev) : -1;
@@ -174,7 +175,7 @@ const ListenPanel = ({ x, done }: { x: SavedListen; done: boolean }) => {
             );
           })}
         </div>
-      )}
+      </Reveal>
     </div>
   );
 };
@@ -300,7 +301,7 @@ export const RedoPage = () => {
                     disabled={done}
                     onClick={() => choose(n)}
                     className={cx(
-                      'press flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left transition-colors duration-200 disabled:cursor-default',
+                      'press flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left disabled:cursor-default',
                       st === 'idle' && 'border-line bg-surface hover:border-line-strong',
                       st === 'right' && 'border-ok bg-ok-soft',
                       st === 'wrong' && 'animate-pop border-bad bg-bad-soft',

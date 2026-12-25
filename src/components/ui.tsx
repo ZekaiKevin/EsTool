@@ -2,6 +2,7 @@
 // 全部是原生 <button>/<input>/<dialog>，键盘与读屏可用。
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { IconAlert, IconCheck, IconInfo, IconMinus, IconPlus, IconX } from './icons';
+import { Glider, motionMs, useGlider, useLeaving } from './motion';
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
@@ -89,71 +90,76 @@ export const Tag = ({ children, tone = 'neutral', mono, className }: { children:
   return <span className={cx('inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px]', mono && 'font-mono', tones[tone], className)}>{children}</span>;
 };
 
+/**
+ * 并排几个选一个。选中底块是单独的一块，换选项时滑过去；全应用的单选条、分页条都用它，动法一样。
+ * tabs：换的是下面的内容（role=tab）；fill：手机上占满一行、等宽。
+ */
 export function Segmented<T extends string | number>({
   value,
   options,
   onChange,
   label,
   size = 'md',
+  tabs,
+  fill,
   className,
 }: {
   value: T;
-  options: { value: T; label: ReactNode; hint?: string }[];
+  options: { value: T; label: ReactNode; hint?: string; count?: ReactNode }[];
   onChange: (v: T) => void;
   label: string;
   size?: 'sm' | 'md';
+  tabs?: boolean;
+  fill?: boolean;
   className?: string;
 }) {
-  // 选中底块是一块独立的“滑块”：换选项时沿弹簧曲线滑过去，而不是原地换底色
-  const box = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number; animate: boolean } | null>(null);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = (animate: boolean) => {
-      const btn = el.querySelector<HTMLElement>('[aria-checked="true"]');
-      if (!btn) return setPill(null);
-      setPill((prev) => ({ x: btn.offsetLeft, y: btn.offsetTop, w: btn.offsetWidth, h: btn.offsetHeight, animate: animate && !!prev }));
-    };
-    measure(true);
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => measure(false));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [value, options.length]);
+  const { ref, at } = useGlider<HTMLDivElement>((box) => box.querySelector<HTMLElement>('[data-on]'), [value, options.length]);
   return (
-    <div ref={box} role="radiogroup" aria-label={label} className={cx('relative isolate inline-flex w-fit max-w-full flex-wrap gap-0.5 self-start rounded-xl bg-surface-2 p-[3px]', className)}>
-      {pill && (
-        <span
-          aria-hidden
-          className={cx('absolute top-0 left-0 -z-10 rounded-[9px] bg-surface shadow-card', pill.animate && 'transition-[transform,width,height] duration-(--dur-glide) ease-(--spring-glide)')}
-          style={{ transform: `translate(${pill.x}px, ${pill.y}px)`, width: pill.w, height: pill.h }}
-        />
+    <div
+      ref={ref}
+      role={tabs ? 'tablist' : 'radiogroup'}
+      aria-label={label}
+      className={cx(
+        'relative isolate max-w-full gap-0.5 self-start rounded-xl bg-surface-2 p-[3px]',
+        fill ? 'grid w-full auto-cols-fr grid-flow-col sm:inline-flex sm:w-fit sm:flex-wrap' : 'inline-flex w-fit flex-wrap',
+        className,
       )}
+    >
+      <Glider at={at} className="rounded-[9px] bg-surface shadow-card" />
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button
             key={String(o.value)}
             type="button"
-            role="radio"
-            aria-checked={on}
+            role={tabs ? 'tab' : 'radio'}
+            {...(tabs ? { 'aria-selected': on } : { 'aria-checked': on })}
+            data-on={on || undefined}
             title={o.hint}
             onClick={() => onChange(o.value)}
             className={cx(
-              'press cursor-pointer rounded-[9px] font-medium transition-colors duration-200',
-              size === 'sm' ? 'min-h-9 px-3 text-[13px]' : 'min-h-10 px-3.5 text-sm',
+              'press cursor-pointer rounded-[9px] font-medium whitespace-nowrap',
+              size === 'sm' ? 'min-h-9 text-[13px]' : 'min-h-10 text-sm',
+              fill ? 'flex items-center justify-center gap-0.5 px-1 sm:gap-1.5 sm:px-3.5' : size === 'sm' ? 'px-3' : 'px-3.5',
               on ? 'text-ink' : 'text-ink-3 hover:text-ink',
-              on && !pill && 'bg-surface shadow-card',
+              on && !at && 'bg-surface shadow-card',
             )}
           >
             {o.label}
+            {o.count !== undefined && <span className={cx('tabular font-mono font-semibold', fill ? '-mt-2 text-[10px] sm:mt-0 sm:text-xs' : 'ml-1.5 text-xs', fill && !on && 'max-[389px]:hidden', on ? 'text-accent' : 'text-ink-3')}>{o.count}</span>}
           </button>
         );
       })}
     </div>
   );
 }
+
+/** 单选的圆点：选中时从中间长出来。大卡片、列表里的单选都用它 */
+export const RadioDot = ({ on, className, tone = 'accent' }: { on: boolean; className?: string; tone?: 'accent' | 'hero' }) => (
+  <span aria-hidden className={cx('size-[18px] shrink-0 place-items-center rounded-full border-2', on ? (tone === 'hero' ? 'border-hero-ink' : 'border-accent') : 'border-line-strong', className || 'grid')}>
+    <span className={cx('knob size-2 rounded-full', tone === 'hero' ? 'bg-hero-ink' : 'bg-accent', on ? 'scale-100' : 'scale-0')} />
+  </span>
+);
 
 export const Switch = ({ checked, onChange, label, description, tip }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; description?: ReactNode; tip?: ReactNode }) => {
   const id = useId();
@@ -177,8 +183,8 @@ export const Switch = ({ checked, onChange, label, description, tip }: { checked
         className={cx('press relative h-7 w-12 shrink-0 cursor-pointer rounded-full', checked ? 'bg-accent' : 'bg-line-strong')}
       >
         <span
-          className="absolute top-1 left-1 size-5 rounded-full bg-white shadow-card"
-          style={{ transform: checked ? 'translateX(20px)' : 'none', transition: 'transform .35s var(--ease-spring)' }}
+          className="knob absolute top-1 left-1 size-5 rounded-full bg-white shadow-card"
+          style={{ transform: checked ? 'translateX(20px)' : 'none' }}
         />
       </button>
     </div>
@@ -196,6 +202,7 @@ export const InfoTip = ({ children, label = '说明', className }: { children: R
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  const { shown, leaving } = useLeaving(open);
   const hideTimer = useRef<number | undefined>(undefined);
 
   const show = () => {
@@ -212,7 +219,8 @@ export const InfoTip = ({ children, label = '说明', className }: { children: R
   };
 
   useLayoutEffect(() => {
-    if (!open) return setPos(null);
+    if (!shown) return setPos(null);
+    if (!open) return;
     const place = () => {
       const b = btn.current?.getBoundingClientRect();
       const p = pop.current;
@@ -232,18 +240,7 @@ export const InfoTip = ({ children, label = '说明', className }: { children: R
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
     };
-  }, [open]);
-
-  // 出现：从按钮方向轻轻浮出（0.14s 减速），不弹跳
-  const placed = !!pos;
-  useEffect(() => {
-    const el = pop.current;
-    if (!placed || !el || typeof el.animate !== 'function') return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const dy = pos!.below ? -4 : 4;
-    el.animate([{ opacity: 0, transform: `translateY(${dy}px) scale(0.97)` }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'cubic-bezier(0, 0, 0.2, 1)' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placed]);
+  }, [open, shown]);
 
   useEffect(() => {
     if (!open) return;
@@ -287,22 +284,24 @@ export const InfoTip = ({ children, label = '说明', className }: { children: R
           }
         }}
         className={cx(
-          'relative inline-grid size-[17px] shrink-0 cursor-pointer place-items-center rounded-full border border-current font-sans text-[10.5px] leading-none font-bold text-ink-3 transition-colors duration-150 select-none hover:text-ink before:absolute before:-inset-2 before:content-[""]',
+          'press relative inline-grid size-[17px] shrink-0 cursor-pointer place-items-center rounded-full border border-current font-sans text-[10.5px] leading-none font-bold text-ink-3 select-none hover:text-ink before:absolute before:-inset-2 before:content-[""]',
           open && 'text-ink',
           className,
         )}
       >
         ?
       </button>
-      {open && (
+      {shown && (
         <div
           ref={pop}
           id={id}
           role="tooltip"
           onPointerEnter={(e) => e.pointerType === 'mouse' && show()}
           onPointerLeave={(e) => e.pointerType === 'mouse' && hide()}
-          style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, transformOrigin: pos?.below ? 'top center' : 'bottom center' }}
+          style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0 }}
           className={cx(
+            pos && (pos.below ? 'lookup-in-down' : 'lookup-in-up'),
+            leaving && 'leave',
             'fixed z-[60] w-max max-w-[min(260px,calc(100vw-16px))] rounded-xl bg-ink px-3 py-2 text-left text-[12.5px] leading-relaxed font-normal tracking-normal text-bg shadow-lift',
           )}
         >
@@ -360,16 +359,45 @@ export const SectionTitle = ({ children, aside, id }: { children: ReactNode; asi
   </div>
 );
 
-export const ToneDot = ({ tone }: { tone: 'good' | 'ok' | 'weak' | 'none' }) => (
-  <span aria-hidden className={cx('inline-block size-2.5 rounded-[3px]', { good: 'bg-ok', ok: 'bg-accent', weak: 'bg-bad', none: 'bg-line-strong' }[tone])} />
-);
-
 export const toneText = (tone: 'good' | 'ok' | 'weak' | 'none') => ({ good: 'text-ok', ok: 'text-accent', weak: 'text-bad', none: 'text-ink-3' })[tone];
 export const toneBg = (tone: 'good' | 'ok' | 'weak' | 'none') => ({ good: 'bg-ok', ok: 'bg-accent', weak: 'bg-bad', none: 'bg-line-strong' })[tone];
 
+/** 从屏幕底部弹出的一块：手机上的答题卡。点外面、按 Esc 都关 */
+export const Sheet = ({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) => {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { shown, leaving } = useLeaving(open);
+  useEffect(() => {
+    if (shown && !ref.current?.open) ref.current?.showModal();
+  }, [shown]);
+  if (!shown) return null;
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      data-leaving={leaving || undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+      className="mx-auto mt-auto mb-0 w-full max-w-[640px] rounded-t-[22px] border border-b-0 border-line bg-surface p-0 text-ink shadow-lift"
+    >
+      <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-bold">{title}</h2>
+          <button type="button" aria-label="关闭" onClick={onClose} className="press -my-2 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
+            <IconX />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+};
+
 // ---------------------------------------------------------------- Toast
 
-type Toast = { id: number; text: string; tone: 'info' | 'ok' | 'bad' };
+type Toast = { id: number; text: string; tone: 'info' | 'ok' | 'bad'; leaving?: boolean };
 let toasts: Toast[] = [];
 const toastListeners = new Set<() => void>();
 let toastSeq = 0;
@@ -379,8 +407,13 @@ export const toast = (text: string, tone: Toast['tone'] = 'info', ms = 3200) => 
   toasts = [...toasts, { id, text, tone }];
   toastListeners.forEach((l) => l());
   setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== id);
+    // 先淡出、让位，再拿掉
+    toasts = toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t));
     toastListeners.forEach((l) => l());
+    setTimeout(() => {
+      toasts = toasts.filter((t) => t.id !== id);
+      toastListeners.forEach((l) => l());
+    }, motionMs('--dur-fade'));
   }, ms);
 };
 
@@ -393,16 +426,19 @@ export const Toaster = () => {
     () => toasts,
   );
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4 sm:bottom-6">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center px-4 sm:bottom-6">
       {list.map((t) => (
-        <div
-          key={t.id}
-          className={cx(
-            'animate-sheet pointer-events-auto max-w-md rounded-2xl px-4 py-3 text-sm font-medium shadow-lift',
-            t.tone === 'bad' ? 'bg-bad text-white dark:text-bg' : t.tone === 'ok' ? 'bg-ok text-white dark:text-bg' : 'bg-ink text-bg',
-          )}
-        >
-          {t.text}
+        <div key={t.id} className="reveal" data-open={t.leaving ? undefined : ''}>
+          <div>
+            <div
+              className={cx(
+                'animate-sheet pointer-events-auto mt-2 max-w-md rounded-2xl px-4 py-3 text-sm font-medium whitespace-pre-line shadow-lift',
+                t.tone === 'bad' ? 'bg-bad text-white dark:text-bg' : t.tone === 'ok' ? 'bg-ok text-white dark:text-bg' : 'bg-ink text-bg',
+              )}
+            >
+              {t.text}
+            </div>
+          </div>
         </div>
       ))}
     </div>
@@ -412,7 +448,7 @@ export const Toaster = () => {
 // ---------------------------------------------------------------- 对话框（替代 alert / confirm / prompt）
 
 type DialogReq =
-  | { kind: 'confirm'; title: string; body?: ReactNode; confirmText?: string; danger?: boolean; resolve: (v: boolean) => void }
+  | { kind: 'confirm'; title: string; body?: ReactNode; confirmText?: string; otherText?: string; danger?: boolean; resolve: (v: boolean | null) => void }
   | { kind: 'prompt'; title: string; body?: ReactNode; defaultValue?: string; confirmText?: string; resolve: (v: string | null) => void };
 
 let dialogReq: DialogReq | null = null;
@@ -423,7 +459,11 @@ const setDialog = (d: DialogReq | null) => {
 };
 
 export const confirmDialog = (opts: { title: string; body?: ReactNode; confirmText?: string; danger?: boolean }) =>
-  new Promise<boolean>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve }));
+  new Promise<boolean>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve: (v) => resolve(v === true) }));
+
+/** 二选一：主按钮 true，另一个按钮 false；按 Esc 或右上角关掉是 null，什么都不做 */
+export const chooseDialog = (opts: { title: string; body?: ReactNode; confirmText: string; otherText: string }) =>
+  new Promise<boolean | null>((resolve) => setDialog({ kind: 'confirm', ...opts, resolve }));
 
 export const promptDialog = (opts: { title: string; body?: ReactNode; defaultValue?: string; confirmText?: string }) =>
   new Promise<string | null>((resolve) => setDialog({ kind: 'prompt', ...opts, resolve }));
@@ -438,48 +478,69 @@ export const DialogHost = () => {
   );
   const ref = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
+  // 换了一个对话框（上一个刚关、下一个紧接着弹出时 dialog 可能还开着）：输入框换成新的初始值
+  const [shown, setShown] = useState(req);
+  if (req !== shown) {
+    setShown(req);
+    setText(req?.kind === 'prompt' ? req.defaultValue || '' : '');
+  }
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    // 换了一个对话框（上一个刚关、下一个紧接着弹出时 dialog 可能还开着）：都要重置输入框
-    if (req) setText(req.kind === 'prompt' ? req.defaultValue || '' : '');
     if (req && !d.open) d.showModal();
     else if (!req && d.open) d.close();
+    // 打开后焦点默认落在“关闭”上：改到输入框、确定，删除这类落在取消
+    const first = d.querySelector<HTMLElement>('[data-first]');
+    first?.focus();
+    if (first instanceof HTMLInputElement) first.select();
   }, [req]);
-  const finish = (ok: boolean) => {
-    if (!req) return;
-    if (req.kind === 'confirm') req.resolve(ok);
-    else req.resolve(ok ? text.trim() || null : null);
-    setDialog(null);
+  // 先淡出再交结果：后面跟着的跳转、下一个对话框不会和它叠在一起
+  const [leaving, setLeaving] = useState(false);
+  const finish = (ok: boolean | null) => {
+    if (!req || leaving) return;
+    const done = () => {
+      // 先真正关掉，再撤掉离开的状态，不然会闪回一帧
+      ref.current?.close();
+      setLeaving(false);
+      setDialog(null);
+      if (req.kind === 'confirm') req.resolve(ok);
+      else req.resolve(ok ? text.trim() || null : null);
+    };
+    const ms = motionMs('--dur-tap');
+    if (!ms) return done();
+    setLeaving(true);
+    setTimeout(done, ms);
   };
   return (
     <dialog
       ref={ref}
+      aria-labelledby="dialog-title"
+      data-leaving={leaving || undefined}
       onCancel={(e) => {
         e.preventDefault();
-        finish(false);
+        finish(null);
       }}
       className="m-auto w-[min(440px,calc(100vw-32px))] rounded-[22px] border border-line bg-surface p-0 text-ink shadow-lift backdrop:bg-black/40"
     >
       {req && (
         <form
           method="dialog"
-          className="animate-sheet flex flex-col gap-4 p-6"
+          className="flex flex-col gap-4 p-6"
           onSubmit={(e) => {
             e.preventDefault();
             finish(true);
           }}
         >
           <div className="flex items-start justify-between gap-4">
-            <h2 className="text-lg font-bold leading-snug">{req.title}</h2>
-            <button type="button" aria-label="关闭" onClick={() => finish(false)} className="press -mt-1 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
+            <h2 id="dialog-title" className="text-lg font-bold leading-snug">{req.title}</h2>
+            <button type="button" aria-label="关闭" onClick={() => finish(null)} className="press -mt-1 -mr-2 grid size-10 cursor-pointer place-items-center rounded-xl text-ink-3 hover:bg-surface-2">
               <IconX />
             </button>
           </div>
           {req.body && <div className="text-[15px] leading-relaxed text-ink-2">{req.body}</div>}
           {req.kind === 'prompt' && (
             <input
-              autoFocus
+              data-first
               value={text}
               onChange={(e) => setText(e.target.value)}
               aria-label={req.title}
@@ -487,10 +548,10 @@ export const DialogHost = () => {
             />
           )}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <Button variant="ghost" onClick={() => finish(false)}>
-              取消
+            <Button variant="ghost" data-first={(req.kind === 'confirm' && req.danger) || undefined} onClick={() => finish(req.kind === 'confirm' && req.otherText ? false : null)}>
+              {(req.kind === 'confirm' && req.otherText) || '取消'}
             </Button>
-            <Button type="submit" variant={req.kind === 'confirm' && req.danger ? 'danger' : 'primary'} autoFocus={req.kind === 'confirm'}>
+            <Button type="submit" variant={req.kind === 'confirm' && req.danger ? 'danger' : 'primary'} data-first={(req.kind === 'confirm' && !req.danger) || undefined}>
               {req.confirmText || '确定'}
             </Button>
           </div>

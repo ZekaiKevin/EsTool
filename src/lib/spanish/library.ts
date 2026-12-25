@@ -60,9 +60,9 @@ export const toVerbs = (d: LibraryV2): VerbObj[] => {
   };
   const lines = Object.entries(d.verbs).map(([key, v]) => {
     const parts = [key, v.cn || '', ...VERB_TENSES.map((t) => col(v.forms[t]))];
-    // 没写将来时：省掉这一列，由原形推导
-    if (!v.forms.future) parts.pop();
-    return parts.join(' | ');
+    // 没写的列留空，由原形推导
+    if (!v.forms.future) parts[parts.length - 1] = '';
+    return [...parts, v.gerund || '', v.participle || ''].join(' | ');
   });
   return parseVerbData(lines.join('\n'));
 };
@@ -134,7 +134,7 @@ export const readLibraryV2 = (json: unknown): { data: LibraryV2; issues: Issue[]
       const f = (rv?.forms as Record<string, unknown> | undefined)?.[t];
       if (Array.isArray(f)) forms[t] = f.map((x) => str(x) || null);
     }
-    verbs[k] = { forms, ...(str(rv?.cn) ? { cn: str(rv.cn) } : {}) };
+    verbs[k] = { forms, ...(str(rv?.cn) ? { cn: str(rv.cn) } : {}), ...(str(rv?.gerund) ? { gerund: str(rv.gerund) } : {}), ...(str(rv?.participle) ? { participle: str(rv.participle) } : {}) };
   }
   for (const l of lessons) for (const w of l.words) if (w.verb && !verbs[w.verb]) {
     issues.push({ kind: 'verb', lesson: l.n, raw: w.es, note: `动词表里没有 ${w.verb}` });

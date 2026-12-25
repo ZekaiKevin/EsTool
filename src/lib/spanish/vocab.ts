@@ -92,7 +92,8 @@ const normalizeMeaningKey = (value: string): string =>
     .replace(/[\s"'“”‘’。！？!?.]/g, '')
     .trim();
 
-const getTypeFamilyForSynonyms = (type: string): string => {
+/** 词性大类：同义词只在同一类里认 */
+export const typeFamily = (type: string): string => {
   const t = String(type || '').toLowerCase();
   if (t.includes('loc.') || t.includes('adv.')) return 'adverbial';
   if (t.includes('adj.') || t.includes('p.p.')) return 'adjective';
@@ -105,7 +106,7 @@ const getTypeFamilyForSynonyms = (type: string): string => {
 export const groupSynonyms = (allWords: Word[]) => {
   const synonymGroups = new Map<string, Word[]>();
   allWords.forEach((word) => {
-    const key = `${normalizeMeaningKey(word.cn)}::${getTypeFamilyForSynonyms(word.type)}`;
+    const key = `${normalizeMeaningKey(word.cn)}::${typeFamily(word.type)}`;
     if (!synonymGroups.has(key)) synonymGroups.set(key, []);
     synonymGroups.get(key)!.push(word);
   });

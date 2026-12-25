@@ -3,10 +3,11 @@
 //   match：句子选短文字母
 //   gapped：点空，再点片段
 //   cloze：每空三选一
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { navigate, withTransition } from '../../app/router';
 import { sfx } from '../../app/feedback';
 import { Button, Notice, Segmented, confirmDialog, cx } from '../../components/ui';
+import { useHeaderHeight } from '../common';
 import { IconX } from '../../components/icons';
 import { KEYS, LETTERS, PAPERS, type ReadQ } from '../../lib/read/model';
 import { setLookupBlocked } from '../dict/LookupLayer';
@@ -48,6 +49,7 @@ export const ReadExam = () => {
 };
 
 const Body = ({ r }: { r: ReadRun }) => {
+  const { wrap, head } = useHeaderHeight();
   const clock = useClock(r.startedAt);
   const paper = PAPERS[r.paper];
   const ti = Math.min(r.current, r.tasks.length - 1);
@@ -60,10 +62,16 @@ const Body = ({ r }: { r: ReadRun }) => {
   const answered = Object.keys(r.answers).length;
   const [pane, setPaneNow] = useState<'text' | 'qs'>('text');
   // 手机上“原文 / 题目”：页内分页，原文在左、题目在右
+  const scrolled = useRef({ text: 0, qs: 0 });
   const setPane = (v: 'text' | 'qs') => {
     if (v === pane) return;
+    scrolled.current[pane] = window.scrollY;
     withTransition(() => setPaneNow(v), 'tab', v === 'qs' ? 1 : -1);
   };
+  // 换过来时回到这一页刚才看到的地方（宽屏两栏都在，不动）
+  useLayoutEffect(() => {
+    if (window.matchMedia('(max-width: 1023px)').matches) window.scrollTo(0, scrolled.current[pane]);
+  }, [pane]);
   const [active, setActive] = useState(0); // 专四：当前指代题 / 段落还原：当前空
   const val = (qi: number) => r.answers[rKey(t.id, qi)];
   const pick = (qi: number, v: number) => setReadAnswer(rKey(t.id, qi), val(qi) === v ? null : v);
@@ -122,7 +130,7 @@ const Body = ({ r }: { r: ReadRun }) => {
           }}
           className={cx(
             'press mx-0.5 inline-flex min-w-16 cursor-pointer items-center justify-center gap-1 rounded-lg border-[1.5px] px-2 align-baseline font-sans text-[13px] font-semibold',
-            v != null ? 'tap-pop border-ink bg-ink text-bg' : active === qi ? 'border-accent border-dashed bg-accent-soft text-accent-strong' : 'border-dashed border-line-strong text-ink-3',
+            v != null ? 'border-ink bg-ink text-bg' : active === qi ? 'border-accent border-dashed bg-accent-soft text-accent-strong' : 'border-dashed border-line-strong text-ink-3',
           )}
         >
           <span className="font-mono text-[11px] opacity-70">{base + qi}</span>
@@ -172,7 +180,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       role="radio"
       aria-checked={on}
       onClick={onClick}
-      className={cx('press flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left transition-colors duration-200', on ? 'tap-pop border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong')}
+      className={cx('press flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] px-3.5 py-2 text-left', on ? 'border-ink bg-ink text-bg' : 'border-line bg-surface hover:border-line-strong')}
     >
       <span className={cx('grid size-6 shrink-0 place-items-center rounded-[7px] font-mono text-[13px] font-semibold', on ? 'bg-ink-2 text-bg' : 'bg-surface-2 text-ink-2')}>{key}</span>
       <span lang="es" className="font-display text-[16px] leading-snug">
@@ -188,7 +196,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       <section
         key={q.id}
         onClick={isRef ? () => setActive(qi) : undefined}
-        className={cx('flex flex-col gap-3 rounded-[18px] border-[1.5px] bg-surface px-5 py-4 transition-colors duration-200', on ? 'border-accent' : 'border-line')}
+        className={cx('flex flex-col gap-3 rounded-[18px] border-[1.5px] bg-surface px-5 py-4 transition-colors duration-(--dur-tap)', on ? 'border-accent' : 'border-line')}
       >
         <div className="flex items-center gap-2.5">
           <span className="tabular font-mono text-[13px] font-semibold text-ink-3">{base + qi}</span>
@@ -232,7 +240,7 @@ const Body = ({ r }: { r: ReadRun }) => {
                   if (usedElse) setReadAnswer(rKey(t.id, owners.get(k)!), null);
                   pick(qi, k);
                 }}
-                className={cx('press grid h-10 w-10 cursor-pointer place-items-center rounded-[10px] border-[1.5px] font-mono text-sm font-semibold', on ? 'tap-pop border-ink bg-ink text-bg' : usedElse ? 'border-line text-ink-3/60' : 'border-line text-ink-2 hover:border-line-strong')}
+                className={cx('press grid h-10 w-10 cursor-pointer place-items-center rounded-[10px] border-[1.5px] font-mono text-sm font-semibold', on ? 'border-ink bg-ink text-bg' : usedElse ? 'border-line text-ink-3/60' : 'border-line text-ink-2 hover:border-line-strong')}
               >
                 {LETTERS[k]}
               </button>
@@ -280,7 +288,7 @@ const Body = ({ r }: { r: ReadRun }) => {
                 key={k}
                 type="button"
                 onClick={() => assign(k)}
-                className={cx('press flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left transition-[opacity,background-color]', o != null ? (o === active ? 'border-ink bg-surface' : 'border-line bg-surface-2/60 opacity-55') : 'border-line bg-surface hover:border-line-strong')}
+                className={cx('press flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left', o != null ? (o === active ? 'border-ink bg-surface' : 'border-line bg-surface-2/60 opacity-55') : 'border-line bg-surface hover:border-line-strong')}
               >
                 <span className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-surface-2 font-mono text-[13px] font-semibold text-ink-2">{LETTERS[k]}</span>
                 <span lang="es" className="flex-1 font-display text-[15.5px] leading-snug">
@@ -300,7 +308,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       <div key={q.id} role="radiogroup" aria-label={`第 ${base + qi} 空`} className={cx('flex flex-wrap items-center gap-2 rounded-2xl border-[1.5px] bg-surface px-4 py-3', active === qi ? 'border-accent' : 'border-line')} onClick={() => setActive(qi)}>
         <span className="tabular w-8 font-mono text-[13px] font-semibold text-ink-3">{base + qi}</span>
         {q.choices.map((ch, k) => (
-          <button key={k} type="button" role="radio" aria-checked={val(qi) === k} onClick={() => pick(qi, k)} className={cx('press min-h-10 cursor-pointer rounded-[10px] border-[1.5px] px-3 font-display text-[15px]', val(qi) === k ? 'tap-pop border-ink bg-ink text-bg' : 'border-line hover:border-line-strong')}>
+          <button key={k} type="button" role="radio" aria-checked={val(qi) === k} onClick={() => pick(qi, k)} className={cx('press min-h-10 cursor-pointer rounded-[10px] border-[1.5px] px-3 font-display text-[15px]', val(qi) === k ? 'border-ink bg-ink text-bg' : 'border-line hover:border-line-strong')}>
             <span className="mr-1.5 font-mono text-xs opacity-60">{KEYS[k]}</span>
             {ch}
           </button>
@@ -340,8 +348,8 @@ const Body = ({ r }: { r: ReadRun }) => {
   );
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
+    <div ref={wrap} className="flex min-h-dvh flex-col">
+      <header ref={head} className="sticky top-0 z-20 short:static flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur-md sm:px-8">
         <button type="button" aria-label="离开" onClick={() => navigate('/read/prep')} className="press grid size-11 cursor-pointer place-items-center rounded-xl border border-line text-ink-2 hover:bg-surface-2">
           <IconX />
         </button>
@@ -383,7 +391,7 @@ const Body = ({ r }: { r: ReadRun }) => {
       </header>
 
       {c && (
-        <div className="sticky top-[118px] z-10 flex justify-center bg-bg/90 px-4 py-2 backdrop-blur-md lg:hidden">
+        <div className="sticky top-[var(--hdr)] z-10 flex short:top-0 justify-center bg-bg/90 px-4 py-2 backdrop-blur-md lg:hidden">
           <Segmented
             label="看原文还是题目"
             value={pane}

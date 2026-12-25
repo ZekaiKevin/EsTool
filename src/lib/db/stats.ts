@@ -1,6 +1,6 @@
 // 由作答记录推导出的统计：今日复习队列、各课掌握度、薄弱点、连续学习天数。
 // 旧版设置页里的“掌握度”是写死的假数字（mockRate），这里全部来自真实作答。
-import { retrievability, startOfDay, endOfToday, CardState } from '../srs/fsrs';
+import { retrievability, startOfDay, endOfToday, dayKey, CardState, type SrsState } from '../srs/fsrs';
 import { POS_LABELS, type PosCategory, type Word } from '../spanish/vocab';
 import { tenseById } from '../spanish/verbs';
 import { LEGACY_TOPIC_TO_SKILL } from '../ai/model';
@@ -29,12 +29,26 @@ export const effectiveLogs = (logs: LogEntry[]): LogEntry[] => {
 
 const isRight = (l: LogEntry) => l.v === 'right' || l.v === 'override';
 
-export const streakDays = (logs: LogEntry[], now = Date.now()): number => {
-  const days = new Set(logs.map((l) => startOfDay(l.t)));
+/** 练过的日子（本地日期）：单词、变位、语法看作答日志，听力、阅读、翻译、模拟卷看练习记录；更早的在 store.days 里 */
+export const activeDays = (store: Pick<AppStore, 'logs' | 'sessions' | 'days'>): Set<string> => {
+  const days = new Set(store.days);
+  // 日志按时间排好，同一天的不重复换算。换夏令时那天不是 24 小时，结束时间按下一个零点算
+  let [start, end] = [0, 0];
+  for (const l of store.logs) {
+    if (l.t >= start && l.t < end) continue;
+    start = startOfDay(l.t);
+    end = startOfDay(start + 1.5 * DAY);
+    days.add(dayKey(l.t));
+  }
+  for (const s of store.sessions) days.add(dayKey(s.t));
+  return days;
+};
+
+export const streakDays = (days: Set<string>, now = Date.now()): number => {
   let day = startOfDay(now);
-  if (!days.has(day)) day -= DAY; // 今天还没练也不算断
+  if (!days.has(dayKey(day))) day = startOfDay(day - DAY / 2); // 今天还没练也不算断
   let n = 0;
-  while (days.has(day)) {
+  while (days.has(dayKey(day))) {
     n++;
     day = startOfDay(day - DAY / 2);
   }
@@ -48,8 +62,7 @@ export interface WeekDay {
   future: boolean;
 }
 
-export const weekActivity = (logs: LogEntry[], now = Date.now()): WeekDay[] => {
-  const days = new Set(logs.map((l) => startOfDay(l.t)));
+export const weekActivity = (days: Set<string>, now = Date.now()): WeekDay[] => {
   const today = startOfDay(now);
   const d = new Date(today);
   const dow = (d.getDay() + 6) % 7; // 周一 = 0
@@ -57,7 +70,7 @@ export const weekActivity = (logs: LogEntry[], now = Date.now()): WeekDay[] => {
   const labels = ['一', '二', '三', '四', '五', '六', '日'];
   return labels.map((label, i) => {
     const day = startOfDay(monday + i * DAY + DAY / 2);
-    return { label, done: days.has(day), today: day === today, future: day > today };
+    return { label, done: days.has(dayKey(day)), today: day === today, future: day > today };
   });
 };
 
@@ -97,18 +110,23 @@ export interface LessonMastery {
   pct: number | null;
 }
 
+/** 能记住这么多天才算掌握 */
+const KNOWN_DAYS = 7;
+/** 一个词掌握了多少（0–1）：能记多久 × 现在还记得的概率。刚答错的接近 0，隔几天还答对的才到 1 */
+export const wordMastery = (srs: SrsState, now: number) => Math.min(1, srs.stability / KNOWN_DAYS) * retrievability(srs, now);
+
 export const lessonMastery = (store: AppStore, parsed: ParsedLibrary, now = Date.now()): LessonMastery[] =>
   parsed.lessons.map((lesson) => {
     const list = parsed.vocab[lesson] || [];
     let seen = 0;
-    let sumR = 0;
+    let sum = 0;
     for (const w of list) {
       const card = store.cards.get(vocabCardId(parsed.lib.id, w.entryId));
       if (!card || card.srs.state === CardState.New) continue;
       seen++;
-      sumR += retrievability(card.srs, now);
+      sum += wordMastery(card.srs, now);
     }
-    return { lesson, total: list.length, seen, pct: seen ? Math.round((100 * sumR) / list.length) : null };
+    return { lesson, total: list.length, seen, pct: seen ? Math.round((100 * sum) / list.length) : null };
   });
 
 export interface WeakPoint {
@@ -176,13 +194,12 @@ export const weakPoints = (store: AppStore, now = Date.now(), days = 14): WeakPo
 /** 日志里的考点键：新版是 skill id；旧版日志是中文考点名，按映射表换成 skill id */
 export const logSkill = (g: string) => LEGACY_TOPIC_TO_SKILL[g] || g;
 
-/** 每个语法考点（skill id）近 30 天的正确率；少于 3 题返回 null（显示为“新”）。 */
-export const skillAccuracy = (store: AppStore, now = Date.now()): Record<string, number | null> => {
+const accuracyBy = (store: AppStore, kind: LogEntry['k'], keyOf: (g: string) => string, now: number): Record<string, number | null> => {
   const since = now - 30 * DAY;
   const map = new Map<string, { n: number; ok: number }>();
   for (const l of effectiveLogs(store.logs)) {
-    if (l.k !== 'ai' || l.t < since) continue;
-    const key = logSkill(l.g);
+    if (l.k !== kind || l.t < since) continue;
+    const key = keyOf(l.g);
     const g = map.get(key) || { n: 0, ok: 0 };
     g.n++;
     if (isRight(l)) g.ok++;
@@ -193,8 +210,10 @@ export const skillAccuracy = (store: AppStore, now = Date.now()): Record<string,
   return out;
 };
 
-/** @deprecated 用 skillAccuracy（键已改为 skill id） */
-export const topicAccuracy = skillAccuracy;
+/** 每个语法考点（skill id）近 30 天的正确率；少于 3 题返回 null（显示为“新”）。 */
+export const skillAccuracy = (store: AppStore, now = Date.now()) => accuracyBy(store, 'ai', logSkill, now);
+/** 每个时态近 30 天的正确率；少于 3 题是 null */
+export const tenseAccuracy = (store: AppStore, now = Date.now()) => accuracyBy(store, 'verb', (g) => g, now);
 
 export const mistakeCounts = (store: AppStore) => {
   let vocab = 0;

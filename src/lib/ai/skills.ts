@@ -2,7 +2,7 @@
 // 每个考点自带出题要点（guide）、典型错误（traps）、适合的题型、考试特训的出题比例（weight）和示范题；
 // 以及考点指纹的最细一层——触发结构（triggers，附审题用的规则卡）、干扰项配方（recipes）和“不要这样出”（avoid）。
 // 提示词只会带上本次选中考点的这些内容。设计说明见 docs/grammar-v2.md。
-import { SKILL_IDS, type Format, type Level, type Recipe, type Skill, type SkillGroup, type Trigger } from './model';
+import { type Format, type Level, type Recipe, type Skill, type SkillGroup, type Trigger } from './model';
 
 export const GROUPS: SkillGroup[] = [
   { id: 'verb', name: '动词', es: 'El verbo · tiempos y modos' },
@@ -1766,6 +1766,3 @@ for (const sk of SKILLS) {
 export const skillById = (id: string): Skill | undefined => SKILLS.find((s) => s.id === id);
 export const skillName = (id: string): string => skillById(id)?.name ?? id;
 export const groupOf = (id: string): SkillGroup | undefined => GROUPS.find((g) => g.id === skillById(id)?.group);
-
-// 编译期提醒：SKILLS 必须覆盖 SKILL_IDS（运行时由测试保证顺序一致）
-export const SKILL_ORDER: readonly string[] = SKILL_IDS;
