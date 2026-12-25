@@ -485,6 +485,8 @@ const run = async () => {
   await page.waitForSelector('text=开始默写');
 
   log('首页：没做完的今日复习就是主按钮；薄弱点点一下直接开一组；成绩页回车接着练');
+  // 前面抽到的错词可能重样，剩下的不一定够两个：加几个新词进来
+  const perDay = await S(() => { const n = window.__xiyu.store.settings.newPerDay; window.__xiyu.store.updateSettings({ newPerDay: n + 10 }); return n; });
   await page.goto(`${url}#/`);
   await page.waitForSelector('text=Buen');
   assert(await page.getByRole('button', { name: /开始今日复习/ }).count(), '首页应有今日复习');
@@ -503,6 +505,7 @@ const run = async () => {
     await page.waitForSelector('#answer');
     assert((await current()).idx === 1, '首页回车应接着做今日复习');
   }
+  await S((n) => window.__xiyu.store.updateSettings({ newPerDay: n }), perDay);
   // 还没换过去又点了别处：以最后一次为准，地址和页面不能对不上
   await S(() => {
     location.hash = '#/';
